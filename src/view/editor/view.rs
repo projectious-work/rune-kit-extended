@@ -9,7 +9,7 @@ use rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
 
 use super::foot::{Foot, Saving};
 use super::state::{EditorLayout, MarkdownEditorState};
-use super::{source, together, tools};
+use super::{carets, source, tools};
 use crate::model::base::{Id, RequestId};
 use crate::model::editor::{TextChange, TextPlace};
 use crate::view::document::{DocumentEvent, DocumentView, LINK_SCHEMES, LinkTarget};
@@ -436,9 +436,9 @@ impl<S: 'static> MarkdownEditor<S> {
 
     /// The names of the others. A press on one scrolls to their caret.
     fn people(&self, state: &MarkdownEditorState, kit: &Kit) -> Option<El> {
-        together::names(&state.presence, &state.key, kit, |person, _| {
+        carets::names(&state.presence, &state.key, kit, |person, _| {
             let [scroll, field] = [format!("{}/source-scroll", state.key), source::key(state)];
-            let caret = together::caret_key(&state.key, person.id());
+            let caret = carets::caret_key(&state.key, person.id());
             self.link.press(move |_, tx| {
                 tx.scroll_center_highlight_in(scroll.clone(), field.clone(), caret.clone());
             })

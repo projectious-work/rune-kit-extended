@@ -45,7 +45,7 @@ pub struct Window {
 
 impl Window {
     /// From 0 to 1, for a view that sets its window once it knows its size.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     pub(crate) const UNIT: Window = Window {
         start: 0.0,
         end: 1.0,
@@ -88,7 +88,7 @@ impl Window {
     /// The window from `low` to `high`; where they are one value, or so close that 64-bit
     /// arithmetic cannot divide the range, one around them (see [`Window::beside`]). `None` for
     /// values too far apart for one window.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn readable(axis: Axis, low: f64, high: f64) -> Option<Window> {
         // The logarithms of closer values than these can be one number.
         let apart = axis != Axis::Log || high >= low * (1.0 + 1e-9);

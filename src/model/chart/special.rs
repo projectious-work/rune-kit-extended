@@ -7,57 +7,99 @@
 //! Each kind of data is checked once, when it is made, and computes what the chart shows then.
 //! A value that cannot be drawn is kept and named, never left out silently.
 
+#[cfg(feature = "distribution-chart")]
 mod distribution;
+#[cfg(feature = "dumbbell-chart")]
 mod dumbbells;
+#[cfg(feature = "event-chart")]
 mod events;
+#[cfg(feature = "field-chart")]
 mod field;
+#[cfg(feature = "vector-chart")]
 mod flow;
+#[cfg(feature = "xy-chart")]
 mod formula;
+#[cfg(feature = "xy-chart")]
 mod functions;
+#[cfg(feature = "funnel-chart")]
 mod funnel;
+#[cfg(feature = "gauge-chart")]
 mod goals;
+#[cfg(feature = "hexbin-chart")]
 mod hexbin;
+#[cfg(feature = "horizon-chart")]
 mod horizon;
 mod lens;
+#[cfg(feature = "marimekko-chart")]
 mod marimekko;
+#[cfg(feature = "pie-chart")]
 mod pie;
+#[cfg(feature = "polar-chart")]
 mod polar;
+mod quality;
+#[cfg(feature = "radar-chart")]
 mod radar;
 mod records;
+#[cfg(feature = "smith-chart")]
 mod smith;
+#[cfg(feature = "field-chart")]
 mod spectrum;
+#[cfg(feature = "tally-chart")]
 mod tally;
+#[cfg(feature = "ternary-chart")]
 mod ternary;
 #[cfg(test)]
 mod tests;
 mod trace;
+#[cfg(feature = "xy-chart")]
 mod xy;
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
+#[cfg(feature = "distribution-chart")]
 pub use distribution::{Curve, Distribution, DistributionGroup};
+#[cfg(feature = "dumbbell-chart")]
 pub use dumbbells::{Dumbbell, Dumbbells};
+#[cfg(feature = "event-chart")]
 pub use events::{EventRow, Events};
+#[cfg(feature = "field-chart")]
 pub use field::{Contour, Field, FieldBand};
+#[cfg(feature = "vector-chart")]
 pub use flow::Flow;
+#[cfg(feature = "xy-chart")]
 pub use formula::{Formula, FormulaError};
+#[cfg(feature = "xy-chart")]
 pub use functions::{FunctionTextError, Functions};
+#[cfg(feature = "funnel-chart")]
 pub use funnel::{Funnel, Stage, StageFigures};
-pub use goals::{Gauge, Goal, GoalBand, Goals, Quality};
+#[cfg(feature = "gauge-chart")]
+pub use goals::{Gauge, Goal, GoalBand, Goals};
+#[cfg(feature = "hexbin-chart")]
 pub use hexbin::{HexCell, Hexbin};
+#[cfg(feature = "horizon-chart")]
 pub use horizon::Horizon;
 pub use lens::Detail;
+#[cfg(feature = "marimekko-chart")]
 pub use marimekko::{Marimekko, MarimekkoCell};
+#[cfg(feature = "pie-chart")]
 pub use pie::{Pie, PieRest, PieSlice};
+#[cfg(feature = "polar-chart")]
 pub use polar::{Polar, PolarMark, PolarSeries, PolarZero};
+pub use quality::Quality;
+#[cfg(feature = "radar-chart")]
 pub use radar::{Radar, RadarAxis};
 pub use records::{Record, Records, Variable};
+#[cfg(feature = "smith-chart")]
 pub use smith::{Smith, SmithPoint, SmithSeries};
+#[cfg(feature = "field-chart")]
 pub use spectrum::spectrogram;
+#[cfg(feature = "tally-chart")]
 pub use tally::{Tally, TallyGroup, TallyTone};
+#[cfg(feature = "ternary-chart")]
 pub use ternary::{Ternary, TernaryPoint};
 pub(crate) use trace::trace;
+#[cfg(feature = "xy-chart")]
 pub use xy::{Shade, Xy, XyAxis, XyMark, XySeries};
 
 use crate::model::base::{Id, ModelError};
@@ -100,77 +142,96 @@ impl SpecialSeries {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SpecialData {
+    #[cfg(feature = "gauge-chart")]
     /// One value against its goal, on a dial.
     Gauge(Gauge),
+    #[cfg(feature = "gauge-chart")]
     /// Several values against their goals, one bar each.
     Goals(Goals),
+    #[cfg(feature = "funnel-chart")]
     /// What is left after each stage.
     Funnel(Funnel),
+    #[cfg(feature = "radar-chart")]
     /// Profiles over several axes.
     Radar(Radar),
+    #[cfg(feature = "distribution-chart")]
     /// Raw values by group: violins, ridges or a swarm.
     Distribution(Distribution),
+    #[cfg(feature = "marimekko-chart")]
     /// Shares in two directions.
     Marimekko(Marimekko),
+    #[cfg(feature = "horizon-chart")]
     /// Many courses in little room.
     Horizon(Horizon),
+    #[cfg(feature = "multivariate-chart")]
     /// Records of several variables: a matrix of scatter plots or parallel coordinates.
     Records(Records),
+    #[cfg(feature = "field-chart")]
     /// Values on a grid: contours or cells.
     Field(Field),
+    #[cfg(feature = "hexbin-chart")]
     /// Many points, counted in hexagons.
     Hexbin(Hexbin),
+    #[cfg(feature = "polar-chart")]
     /// Values by angle.
     Polar(Polar),
+    #[cfg(feature = "ternary-chart")]
     /// Shares of three parts.
     Ternary(Ternary),
+    #[cfg(feature = "smith-chart")]
     /// Impedances.
     Smith(Smith),
+    #[cfg(feature = "dumbbell-chart")]
     /// Two values for each name on one scale.
     Dumbbells(Dumbbells),
+    #[cfg(feature = "event-chart")]
     /// Single moments or places in rows.
     Events(Events),
+    #[cfg(feature = "xy-chart")]
     /// Points in any order and functions over two axes of numbers.
     Xy(Xy),
+    #[cfg(feature = "vector-chart")]
     /// Vectors on a grid: arrows or lines that follow them.
     Flow(Flow),
+    #[cfg(feature = "tally-chart")]
     /// Counted things as the segments of a ring.
     Tally(Tally),
+    #[cfg(feature = "pie-chart")]
     /// Shares of a whole as slices of a circle or of rings.
     Pie(Pie),
 }
 
 macro_rules! data {
-    ($($kind:ident),+) => {$(
+    ($($feature:literal $($kind:ident)+;)+) => {$($(
+        #[cfg(feature = $feature)]
         impl From<$kind> for SpecialData {
             fn from(data: $kind) -> SpecialData {
                 SpecialData::$kind(data)
             }
         }
-    )+};
+    )+)+};
 }
 
-data!(
-    Gauge,
-    Goals,
-    Funnel,
-    Radar,
-    Distribution,
-    Marimekko,
-    Horizon,
-    Records,
-    Field,
-    Hexbin,
-    Polar,
-    Ternary,
-    Smith,
-    Dumbbells,
-    Events,
-    Xy,
-    Flow,
-    Tally,
-    Pie
-);
+data! {
+    "distribution-chart" Distribution;
+    "dumbbell-chart" Dumbbells;
+    "event-chart" Events;
+    "field-chart" Field;
+    "funnel-chart" Funnel;
+    "gauge-chart" Gauge Goals;
+    "hexbin-chart" Hexbin;
+    "horizon-chart" Horizon;
+    "marimekko-chart" Marimekko;
+    "multivariate-chart" Records;
+    "pie-chart" Pie;
+    "polar-chart" Polar;
+    "radar-chart" Radar;
+    "smith-chart" Smith;
+    "tally-chart" Tally;
+    "ternary-chart" Ternary;
+    "vector-chart" Flow;
+    "xy-chart" Xy;
+}
 
 /// What a special chart shows: its data under a title.
 #[derive(Clone, Debug)]
@@ -226,6 +287,7 @@ impl SpecialSpec {
         self
     }
 
+    #[cfg(feature = "xy-chart")]
     /// Shows a part of the plane a second time, larger and beside the first.
     ///
     /// # Errors

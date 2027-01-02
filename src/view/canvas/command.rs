@@ -216,11 +216,13 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
         ('v', false, true, _) => C::FlipDown,
         ('s', false, _, true) => C::Snap,
         ('?', false, ..) => C::Help,
+        #[cfg(feature = "canvas-create")]
         ('+', false, ..) => C::Panel(CanvasPanel::Create),
         ('s', false, false, false) => C::Panel(CanvasPanel::Look),
         ('m', false, false, false) => C::Map,
         ('c', false, false, false) => C::Comment,
         ('c', false, true, false) => C::ShowComments,
+        #[cfg(feature = "canvas-session")]
         ('t', false, true, _) => C::Panel(CanvasPanel::Session),
         ('q', false, false, false) => C::KeepTool,
         ('u', false, false, false) => C::Others,
@@ -232,6 +234,9 @@ fn of_letter(letter: char, command: bool, shift: bool, alt: bool) -> Option<Canv
 impl CanvasCommand {
     /// Whether it only looks, so that it also works on a drawing that can only be read.
     pub(super) fn looks(self) -> bool {
+        if let CanvasCommand::Panel(panel) = self {
+            return panel.looks();
+        }
         matches!(
             self,
             CanvasCommand::Stop
@@ -248,13 +253,6 @@ impl CanvasCommand {
                 | CanvasCommand::Next
                 | CanvasCommand::Previous
                 | CanvasCommand::Follow(_)
-                | CanvasCommand::Panel(
-                    CanvasPanel::Contents
-                        | CanvasPanel::Slides
-                        | CanvasPanel::Remarks
-                        | CanvasPanel::Poker
-                        | CanvasPanel::Session
-                )
                 | CanvasCommand::Comment
                 | CanvasCommand::ShowComments
                 | CanvasCommand::Take(CanvasTool::Hand | CanvasTool::Laser | CanvasTool::Comment)
@@ -276,7 +274,9 @@ impl CanvasState {
             C::Undo => self.can_undo(),
             C::Redo => self.can_redo(),
             C::Comment | C::Take(CanvasTool::Comment) => self.talks(),
-            C::ShowComments | C::Panel(CanvasPanel::Remarks) => self.hears(),
+            C::ShowComments => self.hears(),
+            #[cfg(feature = "canvas-comments")]
+            C::Panel(CanvasPanel::Remarks) => self.hears(),
             C::Remove | C::Order(_) | C::FlipAcross | C::FlipDown => count > 0 && free,
             C::Duplicate | C::ShowChosen | C::Lock => count > 0,
             C::Group | C::Align(_) => count > 1 && free,

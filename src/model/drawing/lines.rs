@@ -126,3 +126,16 @@ pub(super) fn part_way(points: &[[f32; 2]], share: f32) -> ([f32; 2], [f32; 2]) 
     }
     (points.first().copied().unwrap_or_default(), [1.0, 0.0])
 }
+
+/// How many digits a number needs after its point, at most two.
+pub(super) fn decimals(value: f64) -> usize {
+    let exact = |power: f64| {
+        let near = (value * power).round() / power;
+        (near - value).abs() < 1e-9 * value.abs().max(1.0)
+    };
+    match (exact(1.0), exact(10.0)) {
+        (true, _) => 0,
+        (_, true) => 1,
+        _ => 2,
+    }
+}

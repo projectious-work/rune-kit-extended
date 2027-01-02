@@ -47,7 +47,7 @@ pub(crate) fn key_step(per_point: f64, decimals: u32) -> f64 {
 }
 
 /// Lengths of time that read well, in milliseconds.
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 const TIMES: [f64; 18] = [
     1.0, 10.0, 100.0, 1e3, 5e3, 15e3, 30e3, 6e4, 3e5, 9e5, 18e5, 36e5, 108e5, 216e5, 432e5, 864e5,
     6048e5, 24192e5,
@@ -55,7 +55,7 @@ const TIMES: [f64; 18] = [
 
 /// The step of a pointer along a time axis, in milliseconds: a length that reads well and that is no
 /// finer than what the data count in.
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 pub(crate) fn time_step(per_point: f64, values: impl Iterator<Item = f64> + Clone) -> f64 {
     let whole = |unit: f64| values.clone().all(|v| v % unit == 0.0);
     let finest = [864e5, 36e5, 6e4, 1e3].into_iter().find(|&u| whole(u));
@@ -127,7 +127,7 @@ mod tests {
         assert_eq!(decimals([]), 0);
     }
 
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     #[test]
     fn drv014_a_time_goes_in_minutes_where_the_data_have_no_seconds() {
         let clock = [6e4 * 65.0, 6e4 * 90.0];

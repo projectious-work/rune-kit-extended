@@ -239,7 +239,7 @@ fn command(text: &str, at: usize) -> Option<Mention> {
     })
 }
 
-#[cfg(any(feature = "document-view", feature = "math", test))]
+#[cfg(any(feature = "document-reader", feature = "formulas", test))]
 /// What a formula says about its number.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TexMarks {
@@ -253,11 +253,11 @@ pub(crate) struct TexMarks {
     pub(crate) starred: bool,
 }
 
-#[cfg(any(feature = "document-view", feature = "math", test))]
+#[cfg(any(feature = "document-reader", feature = "formulas", test))]
 /// The most bytes of a number that an author gives.
 const TAG: usize = 40;
 
-#[cfg(any(feature = "document-view", feature = "math", test))]
+#[cfg(any(feature = "document-reader", feature = "formulas", test))]
 /// Finds `\label`, `\tag`, `\notag` and `\nonumber`. A number with commands in it is left where it is.
 pub(crate) fn tex_marks(tex: &str) -> TexMarks {
     let mut out = TexMarks::default();
@@ -307,7 +307,7 @@ pub(crate) fn tex_marks(tex: &str) -> TexMarks {
     out
 }
 
-#[cfg(any(feature = "math", test))]
+#[cfg(any(feature = "formulas", test))]
 /// A formula without its label and number, and the number as it stands beside it.
 pub(crate) fn bare_tex(tex: &str) -> Option<(String, Option<String>)> {
     if !["\\label", "\\tag", "\\notag", "\\nonumber"]

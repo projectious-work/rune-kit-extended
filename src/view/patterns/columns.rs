@@ -8,10 +8,10 @@ use crate::view::tokens::measures;
 
 /// The least and the most width of a column.
 #[cfg(any(
-    feature = "charts-core",
-    feature = "data-grid",
-    feature = "editors",
-    feature = "planning"
+    feature = "charts-base",
+    feature = "data-grid-base",
+    feature = "editors-base",
+    feature = "planning-base"
 ))]
 pub(in crate::view) const COLUMN: [f32; 2] = [40.0, 2_000.0];
 /// How far one key moves the edge, and how far with Shift, as in the data grid.
@@ -45,10 +45,10 @@ pub(in crate::view) struct Edge<'a> {
 impl Edge<'_> {
     /// The element. `change` gets what the user does, also while they drag.
     #[cfg(any(
-        feature = "charts-core",
-        feature = "data-grid",
-        feature = "editors",
-        feature = "planning"
+        feature = "charts-base",
+        feature = "data-grid-base",
+        feature = "editors-base",
+        feature = "planning-base"
     ))]
     pub(in crate::view) fn build<S: 'static>(
         self,
@@ -146,7 +146,11 @@ impl Edge<'_> {
 ///
 /// Until the user changes one, the columns share the room of the table. From then on each keeps the
 /// width that it has, and the table scrolls sideways where they do not fit.
-#[cfg(any(feature = "charts-core", feature = "editors", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-base",
+    feature = "editors-base",
+    feature = "planning-base"
+))]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::view) struct Widths {
     /// As the columns were laid out last.
@@ -157,7 +161,11 @@ pub(in crate::view) struct Widths {
     own: Vec<bool>,
 }
 
-#[cfg(any(feature = "charts-core", feature = "editors", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-base",
+    feature = "editors-base",
+    feature = "planning-base"
+))]
 impl Widths {
     /// The widths that the columns keep, if there are as many.
     pub(in crate::view) fn kept(&self, count: usize) -> Option<&[f32]> {
@@ -212,7 +220,7 @@ impl Widths {
 }
 
 /// The width of the names beside an axis or a grid of times, which the user can change.
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(in crate::view) struct Lead {
     own: Option<f32>,
@@ -220,7 +228,7 @@ pub(in crate::view) struct Lead {
     full: f32,
 }
 
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 impl Lead {
     /// The least width of the names.
     const LEAST: f32 = 60.0;
@@ -256,7 +264,7 @@ impl Lead {
 }
 
 // With `planning` all parts of the module are there.
-#[cfg(all(test, feature = "planning"))]
+#[cfg(all(test, feature = "planning-base"))]
 mod tests {
     use super::*;
 

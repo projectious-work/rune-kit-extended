@@ -1,7 +1,8 @@
 //! The data of the charts as sheets (`chart-export`): the rows of their tables with the values
 //! themselves instead of texts, for a workbook or delimited text.
 
-use super::{Change, ChartState, DonutState, SlopeState};
+#[cfg(feature = "slope-chart")]
+use super::Change;
 use crate::model::chart::{AxisKind, ChartCell, SharePart};
 use crate::model::export::{Sheet, SheetCell, SheetColumn};
 use crate::model::time::{Instant, Zone};
@@ -28,7 +29,8 @@ pub(super) fn time(ms: f64, zone: &Zone) -> SheetCell {
     }
 }
 
-impl ChartState {
+#[cfg(feature = "series-chart")]
+impl super::ChartState {
     /// The shown series with all their data, one row for each x value in ascending order: the rows
     /// of the table of the chart. A sample without a value leaves its cell empty, and so does a
     /// series without a sample there. Times are those on the clock of `zone`.
@@ -69,7 +71,8 @@ impl ChartState {
     }
 }
 
-impl DonutState {
+#[cfg(feature = "donut-chart")]
+impl super::DonutState {
     /// All parts with their values and their shares of the whole from 0 to 1, also those that the
     /// ring shows as one.
     pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
@@ -93,7 +96,8 @@ impl DonutState {
     }
 }
 
-impl SlopeState {
+#[cfg(feature = "slope-chart")]
+impl super::SlopeState {
     /// Every change with its two values and their difference, in the order of the table: from the
     /// highest value after to the lowest.
     pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
@@ -118,7 +122,7 @@ impl SlopeState {
     }
 }
 
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "calendar-heatmap")]
 impl super::CalendarHeatmapState {
     /// Every day with its value; a day without one leaves the cell empty.
     pub fn sheet(&self, texts: &ChartMessages) -> Sheet {
@@ -134,7 +138,7 @@ impl super::CalendarHeatmapState {
     }
 }
 
-#[cfg(feature = "charts-financial")]
+#[cfg(feature = "financial-chart")]
 impl super::FinancialState {
     /// Every period with its values and averages, whatever the chart shows of them. A period
     /// without a volume, and one before the first average, leaves the cell empty. Times are those
@@ -184,7 +188,7 @@ impl super::FinancialState {
     }
 }
 
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "delivery-charts")]
 impl super::FlowState {
     /// The number of items in each state on every day.
     pub fn sheet(&self, messages: &Messages) -> Sheet {
@@ -209,7 +213,7 @@ impl super::FlowState {
     }
 }
 
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "statistical-chart")]
 mod statistical {
     use super::{NARROW, WIDE};
     use crate::model::chart::{
@@ -403,12 +407,15 @@ mod statistical {
     }
 }
 
-#[cfg(feature = "charts-network")]
+#[cfg(feature = "charts-network-base")]
 mod network {
     use super::{NARROW, WIDE};
     use crate::model::chart::Amount;
     use crate::model::export::{Sheet, SheetCell};
-    use crate::view::charts::{HierarchyState, SankeyState};
+    #[cfg(feature = "hierarchy-chart")]
+    use crate::view::charts::HierarchyState;
+    #[cfg(feature = "sankey-chart")]
+    use crate::view::charts::SankeyState;
     use crate::view::messages::{ExportMessages, Messages, fill};
 
     fn amount(value: Amount, m: &Messages) -> SheetCell {
@@ -419,6 +426,7 @@ mod network {
         }
     }
 
+    #[cfg(feature = "hierarchy-chart")]
     impl HierarchyState {
         /// Every item with the groups that it is in, its own value and the sum that the picture
         /// shows for it, whatever group is open. A missing value leaves its cell empty.
@@ -452,6 +460,7 @@ mod network {
         }
     }
 
+    #[cfg(feature = "sankey-chart")]
     impl SankeyState {
         /// Every link with its value.
         pub fn sheet(&self, messages: &Messages, texts: &ExportMessages) -> Sheet {

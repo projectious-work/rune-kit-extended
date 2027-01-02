@@ -2,15 +2,15 @@
 
 use std::rc::Rc;
 
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 use rune::GestureArenaHandler;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 use rune::TapRecognizer;
 use rune::{
     Drag, El, GesturePhase, Haptic, ImpactStrength, MagnifyEvent, Phase, PointerEvent, PointerKind,
     Tx, WheelEvent,
 };
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 use rune::{PanRecognizer, RecognizerOutput};
 
 use crate::model::plot::PlotInput;
@@ -27,22 +27,22 @@ fn drag_input(d: &Drag) -> PlotInput {
 }
 
 /// How much fingers spread for one step of a view whose zoom has steps.
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 const PINCH_STEP: f64 = 1.4;
 
 /// Turns the factors of [`PlotInput::Zoom`] into steps, for a view whose zoom has steps.
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PinchSteps(f64);
 
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 impl Default for PinchSteps {
     fn default() -> PinchSteps {
         PinchSteps(1.0)
     }
 }
 
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 impl PinchSteps {
     /// The steps closer, or farther where negative, that this factor completes.
     pub(crate) fn steps(&mut self, factor: f32) -> isize {
@@ -74,7 +74,7 @@ pub(super) struct Fingers {
     pub(super) page: bool,
 }
 
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 impl Fingers {
     /// On a drawing that nothing zooms; a finger that moves up or down scrolls the page.
     pub(super) const STILL: Fingers = Fingers {
@@ -243,7 +243,7 @@ fn leaves_wheel(within: Option<&str>, e: &WheelEvent, tx: &mut Tx) -> bool {
 
 /// Makes `element` pass its size, pointer and drags to `handler`. The wheel stays with the
 /// page around it.
-#[cfg(any(feature = "charts-network", feature = "charts-special"))]
+#[cfg(any(feature = "charts-network-base", feature = "charts-special-base"))]
 pub(crate) fn pointed<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
@@ -254,7 +254,7 @@ pub(crate) fn pointed<S: 'static>(
 }
 
 /// Like [`pointed`]; `handler` also gets whether a finger did it.
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 pub(crate) fn pointed_by<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
@@ -265,7 +265,7 @@ pub(crate) fn pointed_by<S: 'static>(
 
 /// Makes `element` pass its input to `handler` as a plot that zooms both ways. The wheel stays with
 /// the page until the focus is inside `within` or a modifier key is held.
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 pub(crate) fn plane<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
@@ -283,7 +283,7 @@ pub(crate) fn plane<S: 'static>(
 /// Makes `element` pass the wheel over it to `handler` as an input of a plot beside it, whose
 /// position means nothing then. Where the wheel always belongs to the element, a finger scrolls it
 /// too, also one that starts on a control in it (`TCH-021`).
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub(super) fn wheel<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, PlotInput, &mut Tx) + 'static,
@@ -309,16 +309,16 @@ pub(super) fn wheel<S: 'static>(
 }
 
 /// How far a finger goes before it pulls.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 const FINGER_SLOP: f32 = 8.0;
 
 /// A pointer that pulls an element: where it is in it, how far it went since it was pressed, and
 /// how the pull goes on.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pull {
     pub(crate) phase: Phase,
-    #[cfg(any(feature = "charts-special", feature = "planning"))]
+    #[cfg(any(feature = "charts-special-base", feature = "planning-base"))]
     pub(crate) at: [f32; 2],
     pub(crate) by: [f32; 2],
     pub(crate) cancelled: bool,
@@ -326,7 +326,7 @@ pub(crate) struct Pull {
 
 /// Makes a pointer pull `element`. With `finger` it stands in a surface that one finger scrolls,
 /// and a finger on it pulls it instead.
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub(crate) fn pulled<S: 'static>(
     element: El,
     finger: bool,
@@ -353,7 +353,7 @@ pub(crate) fn pulled<S: 'static>(
 }
 
 /// Tells `handler` of a finger that pulls.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 fn panned<S>(
     s: &mut S,
     out: &RecognizerOutput,
@@ -362,7 +362,7 @@ fn panned<S>(
 ) {
     let &RecognizerOutput::Pan {
         phase,
-        #[cfg(any(feature = "charts-special", feature = "planning"))]
+        #[cfg(any(feature = "charts-special-base", feature = "planning-base"))]
             pos: (x, y),
         total_dx,
         total_dy,
@@ -375,7 +375,7 @@ fn panned<S>(
     let far = total_dx.hypot(total_dy).max(f32::EPSILON);
     let mut pull = Pull {
         phase: Phase::Move,
-        #[cfg(any(feature = "charts-special", feature = "planning"))]
+        #[cfg(any(feature = "charts-special-base", feature = "planning-base"))]
         at: [x, y],
         // The pan leaves out what the finger went before it counted.
         by: [total_dx, total_dy].map(|by| by * (1.0 + FINGER_SLOP / far)),
@@ -395,7 +395,7 @@ fn panned<S>(
 
 /// Makes `element` a handle that a finger pulls, also where it would scroll the page. A tap on it is
 /// for what lies under it: `tapped` gets its place in the element.
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub(crate) fn gripped<S: 'static>(
     element: El,
     handler: impl Fn(&mut S, Pull, &mut Tx) + 'static,
@@ -414,7 +414,7 @@ pub(crate) fn gripped<S: 'static>(
 }
 
 /// Makes one finger scroll `element` as the wheel does. A press of a mouse is left alone.
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 fn finger_scrolls<S: 'static>(
     element: El,
     handler: Rc<impl Fn(&mut S, PlotInput, &mut Tx) + 'static>,
@@ -435,7 +435,7 @@ fn finger_scrolls<S: 'static>(
     )
 }
 
-#[cfg(all(test, feature = "planning"))]
+#[cfg(all(test, feature = "planning-base"))]
 mod tests {
     use super::PinchSteps;
 

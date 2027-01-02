@@ -18,7 +18,7 @@ pub(crate) struct BlockReferences {
     formulas: HashMap<BlockId, String>,
 }
 
-#[cfg_attr(not(feature = "math"), allow(dead_code))] // Only set texts show them.
+#[cfg_attr(not(feature = "formulas"), allow(dead_code))] // Only set texts show them.
 impl BlockReferences {
     pub(crate) fn new(document: &BlockDocument, rules: &ReferenceRules) -> BlockReferences {
         let blocks = document.blocks();

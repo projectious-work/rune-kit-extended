@@ -74,7 +74,7 @@ impl<S: 'static> PrintView<S> {
             let light = Kit::neutral(false)
                 .with_ext(messages.clone().into_owned())
                 .with_ext(kit.ext::<Messages>().into_owned());
-            #[cfg(feature = "planning")]
+            #[cfg(feature = "planning-base")]
             let light = light.with_ext(kit.ext::<crate::view::messages::Locale>().into_owned());
             light
         });

@@ -179,12 +179,12 @@ impl<S: 'static> DocumentView<S> {
                 }
             });
         }
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let text = state.formulas.draw(text, fences, &state.key, kit);
-        #[cfg(not(feature = "math"))]
+        #[cfg(not(feature = "formulas"))]
         let text = text.renderers(fences);
         let text = text.build(kit).w_full().max_w(tokens.content_width);
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let text = state.formulas.watch(text);
         col()
             .key(state.key.clone())

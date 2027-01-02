@@ -7,8 +7,9 @@ use rune::{El, Key, KeyEvent, LiveRegion, Tx, col, el};
 use rune_kit::Kit;
 
 use super::frame;
-use super::geometry::{Label, Place, patches};
+use super::geometry::{Place, patches};
 use super::hierarchy_state::{HierarchyEvent, HierarchyKind, HierarchyState};
+use super::label::Label;
 use super::words;
 use crate::model::base::{Id, Loadable};
 use crate::model::chart::Part;
@@ -487,7 +488,7 @@ fn row_cells(state: &HierarchyState, at: usize, merged: bool, kit: &Kit) -> Vec<
     let cells = [
         words::full_name(state, Part::Node(at), &messages),
         words::node_value(node, &messages),
-        words::share_text(node.total, data.total(state.focus()), &messages),
+        super::say::share_text(node.total, data.total(state.focus()), &messages),
         words::remarks(node, merged, &messages),
     ];
     cells.map(|c| (c.clone(), c)).to_vec()

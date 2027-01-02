@@ -75,7 +75,8 @@ non-goals. The [roadmap](docs-site/content/docs/roadmap.md) shows the order of w
 To draw a first chart, follow the
 [guide](docs-site/content/docs/getting-started.md).
 
-Releases are Git tags, because Rune itself is not on crates.io. Every capability area is a Cargo feature, and none is on by default:
+Releases are Git tags, because Rune itself is not on crates.io. Every capability area is a Cargo feature, and none is on by default.
+Single parts can be [turned on alone](docs-site/content/docs/choose-parts.md):
 
 ```toml
 [dependencies]

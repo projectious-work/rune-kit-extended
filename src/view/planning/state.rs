@@ -163,7 +163,7 @@ fn window(from: f64, width: f64) -> Option<Window> {
 
 impl GanttState {
     /// The time zone that the view shows times in.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn own_zone(&self) -> &Zone {
         &self.zone
     }

@@ -3,7 +3,13 @@
 
 use std::ops::Range;
 
-use super::{Alignment, Membrane, NotationError, Phylogeny};
+#[cfg(feature = "alignments")]
+use super::Alignment;
+#[cfg(feature = "membrane-proteins")]
+use super::Membrane;
+use super::NotationError;
+#[cfg(feature = "phylogenies")]
+use super::Phylogeny;
 use crate::model::base::aid::{Aid, Entry, Say, at_place, hints, whole_line};
 use crate::model::base::{SourceHint, SourceMistake, SourceOption};
 
@@ -27,6 +33,7 @@ fn sequences(text: &str) -> Vec<(usize, usize)> {
     out
 }
 
+#[cfg(feature = "alignments")]
 impl Alignment {
     /// What can stand at the byte `caret` of a text in the format FASTA, which may have mistakes elsewhere.
     /// `say` gives the details in the language of the user, such as
@@ -81,6 +88,7 @@ impl Alignment {
     }
 }
 
+#[cfg(feature = "membrane-proteins")]
 impl Membrane {
     /// Reads a protein and its crossings from one text: lines with residues, and a line such as
     /// `topology: o5-12i` as [`Membrane::parse`] takes it. A line that begins with `>` is a name and
@@ -196,6 +204,7 @@ fn is_name(c: char) -> bool {
     c.is_alphanumeric() || "_-.+/|".contains(c)
 }
 
+#[cfg(feature = "phylogenies")]
 impl Phylogeny {
     /// What can stand at the byte `caret` of a text in the format Newick, as [`Alignment::suggest`] says it
     /// for sequences.

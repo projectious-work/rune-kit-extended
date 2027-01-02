@@ -7,6 +7,7 @@ use rune_kit::Kit;
 
 use super::grip::{RING, arrows, grip};
 use super::head::head;
+use super::head::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use super::link::{Get, GetMut, Handler, Link, Mover, Press};
 use super::notes::{NoteMode, panel, signs};
 use super::overview::overview;
@@ -20,15 +21,10 @@ use crate::model::plot::Axis;
 use crate::view::messages::{ChartMessages, Messages, MoveMessages, fill};
 use crate::view::patterns::loadable;
 use crate::view::render::{Numbers, PlotSurface, clipped, right_room, shortened};
-use crate::view::tokens::{Density, measures, text_roles};
+use crate::view::tokens::{Density, measures};
 
 /// The part of the width that the names of categories beside a chart take at most.
 const NAME_SHARE: f32 = 1.0 / 3.0;
-/// The least width and height at which a chart shows each part (`small`).
-pub(super) const AXIS_TITLES: f32 = 240.0;
-pub(super) const LEGEND: f32 = 200.0;
-pub(super) const TOOLBAR: f32 = 160.0;
-pub(super) const TITLE: f32 = 120.0;
 
 /// A chart of the host's [`ChartState`] with legend, toolbar, tooltip and keyboard.
 ///
@@ -85,7 +81,7 @@ impl<S: 'static> ChartView<S> {
     }
 
     /// The same view of another state, which reports nothing.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn over(mut self, get: Get<S>, get_mut: GetMut<S>) -> ChartView<S> {
         (self.link.get, self.link.get_mut) = (get, get_mut);
         self.link.emit = None;
@@ -475,15 +471,9 @@ pub(super) fn picture(state: &ChartState, kit: &Kit) -> El {
 }
 
 /// The same without the title, for the story of a data block, whose frame has the caption.
-#[cfg(all(feature = "stories", feature = "embeds"))]
+#[cfg(all(feature = "stories", feature = "document-embeds"))]
 pub(super) fn block_picture(state: &ChartState, kit: &Kit) -> El {
     ChartView::<ChartState>::new(|s| s, |s| s)
         .title(false)
         .element(state, kit, false)
-}
-
-/// The style of a title, a heading of the design layer.
-pub(super) fn heading_font(kit: &Kit) -> rune::TextStyle {
-    let roles = text_roles(kit);
-    roles.style(roles.h5)
 }

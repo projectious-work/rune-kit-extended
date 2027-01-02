@@ -24,6 +24,11 @@ use walk::Walk;
 
 pub(super) type Say<'a> = &'a dyn Fn(&str) -> String;
 
+/// The functions, each of one number. Angles are in radians.
+pub(in crate::model::drawing) const FUNCTIONS: [&str; 11] = [
+    "sin", "cos", "tan", "asin", "acos", "atan", "sqrt", "abs", "exp", "ln", "log",
+];
+
 /// What names stand for, one bit for each group.
 pub(super) type Group = u8;
 

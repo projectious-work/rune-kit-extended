@@ -14,13 +14,13 @@ pub(crate) fn measure(kit: &Kit, text: &str) -> (f32, f32) {
 }
 
 /// The same in a style.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 pub(crate) fn measure_in(text: &str, style: rune::TextStyle) -> (f32, f32) {
     rune::text::measure(text, &[], style, None)
 }
 
 /// The same for a name, which stands out from the values beside it.
-#[cfg(any(feature = "charts-network", feature = "maps"))]
+#[cfg(any(feature = "charts-network-base", feature = "map-view"))]
 pub(crate) fn measure_name(kit: &Kit, text: &str) -> (f32, f32) {
     rune::text::measure(text, &[], crate::view::tokens::overline(kit), None)
 }

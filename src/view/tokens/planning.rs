@@ -59,14 +59,14 @@ impl KitExt for PlanningTokens {
 }
 
 /// How much of its color the ground of an entry in a calendar has, also of a chosen one.
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 const TINT: f32 = 0.16;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 const STRONG_TINT: f32 = 0.28;
 
 /// The ground of an entry of the color `ink` in a calendar. It is mixed and not translucent, so
 /// that what is below, such as a weekend, does not change it.
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub(in crate::view) fn entry_ground(kit: &Kit, ink: Color, chosen: bool) -> Color {
     let share = if chosen { STRONG_TINT } else { TINT };
     kit.c.bg_base.mix(ink, share)

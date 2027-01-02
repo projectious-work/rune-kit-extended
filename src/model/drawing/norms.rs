@@ -2,9 +2,18 @@
 
 use std::ops::Range;
 
-use super::gates::Norm;
 use super::notation::NotationError;
 use super::phrase::{Form, Read, Slot, Speech, Start, Value};
+
+/// How gates look.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Norm {
+    /// Rectangles with a sign, after IEC 60617.
+    #[default]
+    Iec,
+    /// The curved shapes that are usual in the United States.
+    Us,
+}
 
 /// The words of the norms.
 const WORDS: [(&str, &str); 2] = [

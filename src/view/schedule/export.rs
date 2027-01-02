@@ -2,7 +2,7 @@
 
 use rune_kit::Kit;
 
-use super::{BookingState, ScheduleState};
+use super::ScheduleState;
 use crate::model::export::{Sheet, SheetCell};
 use crate::model::schedule::{Bookable, Schedule, When};
 use crate::model::time::Zone;
@@ -84,7 +84,8 @@ impl Exportable for ScheduleState {
     }
 }
 
-impl Exportable for BookingState {
+#[cfg(feature = "resource-booking")]
+impl Exportable for super::BookingState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<ExportMessages>().file_bookings.clone()
     }

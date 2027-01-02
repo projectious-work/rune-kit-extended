@@ -7,11 +7,11 @@ use rune::TextStyle;
 use rune_kit::Kit;
 
 use super::document::{Figure, PrintDocument, PrintPart};
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 use super::formulas::SetLine;
 use crate::model::base::ModelError;
 use crate::model::export::{PageSetup, Sheet, SheetCell, lines};
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 use crate::model::plot::Primitive;
 use crate::model::time::{DAY_MS, Date};
 use crate::view::messages::{PrintMessages, Written};
@@ -75,13 +75,13 @@ pub(super) enum Piece {
         rect: [f32; 4],
         figure: Figure,
     },
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     Shapes {
         rect: [f32; 4],
         shapes: Vec<Primitive>,
     },
     /// A line with formulas.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     Set {
         at: [f32; 2],
         line: SetLine,
@@ -94,7 +94,7 @@ pub(super) struct Row {
     pub(super) text: String,
     pub(super) height: f32,
     /// The line if it has formulas.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     pub(super) set: Option<SetLine>,
 }
 
@@ -170,9 +170,9 @@ pub(super) struct Flow<'a> {
     /// The height of the headings right before the next part, which share its page.
     headed: f32,
     /// How many formulas are set so far.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     pub(super) formulas: usize,
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     /// Whether the document wants those in its texts set.
     sets: bool,
 }
@@ -198,9 +198,9 @@ impl<'a> Flow<'a> {
             room: [width - 2.0 * margin, height - 2.0 * margin - foot(kit)],
             y: 0.0,
             headed: 0.0,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             formulas: 0,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             sets: false,
         }
     }
@@ -253,7 +253,7 @@ impl<'a> Flow<'a> {
     /// The lines of running text with their heights, and with formulas where the document wants
     /// them.
     fn rows(&mut self, text: &str, width: f32, face: Face) -> Vec<Row> {
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if self.sets
             && let Some(rows) = self.set_rows(text, width, face)
         {
@@ -267,21 +267,21 @@ impl<'a> Flow<'a> {
         let rows = self.wrap(text, width, face).into_iter().map(|text| Row {
             text,
             height,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             set: None,
         });
         rows.collect()
     }
 
     /// The width of the widest of these texts.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     pub(super) fn widest(&self, texts: impl Iterator<Item = String>, face: Face) -> f32 {
         let font = style(self.kit, face);
         texts.fold(0.0, |most, text| text_width(&text, font).max(most))
     }
 
     /// The first of the lines, cut if there are more.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     pub(super) fn one_line(&mut self, text: &str, width: f32, face: Face) -> String {
         let all = self.wrap(text, width, face);
         if all.len() < 2 {
@@ -324,9 +324,9 @@ impl<'a> Flow<'a> {
         match &mut piece {
             Piece::Line { at, .. } | Piece::Rule { at, .. } => at[1] += self.y,
             Piece::Figure { rect, .. } => rect[1] += self.y,
-            #[cfg(feature = "planning")]
+            #[cfg(feature = "planning-base")]
             Piece::Shapes { rect, .. } => rect[1] += self.y,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             Piece::Set { at, .. } => at[1] += self.y,
         }
         if let Some(page) = self.pages.last_mut() {
@@ -348,11 +348,11 @@ impl<'a> Flow<'a> {
     /// The height of a heading with the distances around it.
     fn heading_height(&mut self, level: u8, text: &str) -> f32 {
         let face = Face::Heading(level);
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let formulas = self.formulas;
         let rows = self.rows(text, self.room[0], face);
         // They are counted where the heading is put.
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         {
             self.formulas = formulas;
         }
@@ -399,7 +399,7 @@ impl<'a> Flow<'a> {
                 let (_, [_, height], label) = self.figure_size(figure);
                 height + label
             }
-            #[cfg(feature = "planning")]
+            #[cfg(feature = "planning-base")]
             Some(PrintPart::Plan(_)) => super::plan::opening(self),
             _ => return COMPANY * self.line_height(Face::Body),
         };
@@ -450,7 +450,7 @@ impl<'a> Flow<'a> {
     }
 
     fn line(&mut self, row: Row, x: f32, face: Face) {
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if let Some(line) = row.set {
             let at = [x, 0.0];
             return self.put(Piece::Set { at, line, face });
@@ -723,7 +723,7 @@ pub(super) fn layout(
     kit: &Kit,
 ) -> Result<Layout, ModelError> {
     let mut flow = Flow::new(kit, setup);
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     {
         flow.sets = document.sets_formulas();
     }
@@ -747,13 +747,13 @@ pub(super) fn layout(
                 flow.points(points)?;
             }
             PrintPart::Table(sheet) => flow.table(sheet)?,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             PrintPart::Formula(tex) => {
                 flow.gap(flow.measures.space.group);
                 flow.formula(tex)?;
                 flow.down(flow.measures.space.related);
             }
-            #[cfg(feature = "planning")]
+            #[cfg(feature = "planning-base")]
             PrintPart::Plan(plan) => {
                 flow.gap(flow.measures.space.group);
                 super::plan::put(&mut flow, plan)?;

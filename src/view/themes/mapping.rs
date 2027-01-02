@@ -112,16 +112,16 @@ pub(super) fn kit(colors: &ThemeColors) -> Kit {
     c.danger = state(colors.red);
     c.info = state(colors.cyan);
 
-    #[cfg(any(feature = "charts-core", feature = "planning"))]
+    #[cfg(any(feature = "charts-base", feature = "planning-base"))]
     let kit = with_series(kit, colors, &surfaces);
     kit
 }
 
 /// The least distance between two series, in OKLab times 100.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 const LEAST_DISTANCE: f32 = 7.0;
 
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 fn with_series(kit: Kit, colors: &ThemeColors, surfaces: &[Color]) -> Kit {
     use crate::view::tokens::ChartTokens;
     use rune_kit::KitExt;
@@ -133,7 +133,7 @@ fn with_series(kit: Kit, colors: &ThemeColors, surfaces: &[Color]) -> Kit {
     kit.with_ext(chart)
 }
 
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 fn distance(a: Color, b: Color) -> f32 {
     let ([l, a, b, _], [m, c, d, _]) = (a.to_oklab(), b.to_oklab());
     100.0 * (l - m).hypot(a - c).hypot(b - d)
@@ -141,7 +141,7 @@ fn distance(a: Color, b: Color) -> f32 {
 
 /// Five colors that stand out from the surfaces and from each other: those of the theme, then, where
 /// too few of them differ enough, other lightnesses of its accent.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 fn series(dark: bool, colors: &ThemeColors, surfaces: &[Color]) -> [Color; 5] {
     let first = legible_on_all(colors.accent, surfaces, MARK);
     let mut taken = vec![first];

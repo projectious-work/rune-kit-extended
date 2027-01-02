@@ -59,7 +59,7 @@ impl Masked {
     }
 }
 
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 impl Masked {
     /// Hides the formulas of a source, if it has some.
     pub(super) fn new(source: &str) -> Option<Masked> {
@@ -106,7 +106,7 @@ impl Masked {
 }
 
 /// The lines of a formula as one text without the breaks at its ends.
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 fn tex(lines: &[&str]) -> String {
     let lines = lines.iter().map(|line| line.trim_end_matches(['\n', '\r']));
     let text = lines.collect::<Vec<_>>().join("\n");

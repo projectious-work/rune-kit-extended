@@ -199,7 +199,7 @@ impl Presence {
 
     /// The text changed: moves the others along until they tell their new place. `follow` gives the
     /// place where a spot is now, or `None` if it is gone.
-    #[cfg(feature = "editors")]
+    #[cfg(feature = "editors-base")]
     pub(crate) fn follow(&mut self, follow: impl Fn(&Spot) -> Option<Spot>) {
         self.spots = std::mem::take(&mut self.spots)
             .into_iter()

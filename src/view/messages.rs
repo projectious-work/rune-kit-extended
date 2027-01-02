@@ -3,246 +3,246 @@
 //! `Locale` holds the conventions of the host's locale; more of them come with the features that
 //! use them.
 
-#[cfg(feature = "drawings")]
+#[cfg(feature = "drawings-base")]
 mod drawing;
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 mod graph;
 
 use rune_kit::{Kit, KitExt};
 
-#[cfg(feature = "algorithms")]
+#[cfg(feature = "pseudocode")]
 mod algorithm;
-#[cfg(feature = "algorithms")]
+#[cfg(feature = "pseudocode")]
 pub use algorithm::AlgorithmMessages;
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 mod assistant;
-#[cfg(feature = "bibliography")]
+#[cfg(feature = "citations")]
 mod bibliography;
-#[cfg(feature = "biology")]
+#[cfg(feature = "biology-base")]
 mod biology;
-#[cfg(feature = "bibliography")]
+#[cfg(feature = "citations")]
 pub use bibliography::BibliographyMessages;
-#[cfg(feature = "chords")]
+#[cfg(feature = "chord-sheets")]
 mod chords;
-#[cfg(feature = "operations")]
+#[cfg(feature = "operations-base")]
 mod operations;
-#[cfg(any(feature = "document-view", feature = "print"))]
+#[cfg(any(feature = "document-reader", feature = "print-view"))]
 mod references;
 #[cfg(any(
-    feature = "assistant",
-    feature = "biology",
-    feature = "canvas",
-    feature = "charts-core",
-    feature = "chords",
-    feature = "document-view",
-    feature = "operations",
-    feature = "print"
+    feature = "ai-conversation",
+    feature = "biology-base",
+    feature = "free-canvas",
+    feature = "charts-base",
+    feature = "chord-sheets",
+    feature = "document-reader",
+    feature = "operations-base",
+    feature = "print-view"
 ))]
 mod set;
 
-#[cfg(any(feature = "document-view", feature = "print"))]
+#[cfg(any(feature = "document-reader", feature = "print-view"))]
 pub use references::ReferenceMessages;
 
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 pub use assistant::AssistantMessages;
-#[cfg(feature = "biology")]
+#[cfg(feature = "biology-base")]
 pub use biology::BiologyMessages;
-#[cfg(feature = "chords")]
+#[cfg(feature = "chord-sheets")]
 pub use chords::ChordMessages;
-#[cfg(feature = "operations")]
+#[cfg(feature = "operations-base")]
 pub use operations::OperationsMessages;
-#[cfg(feature = "chess")]
+#[cfg(feature = "chess-board")]
 mod chess;
-#[cfg(feature = "chess")]
+#[cfg(feature = "chess-board")]
 pub use chess::ChessMessages;
-#[cfg(feature = "chemistry")]
+#[cfg(feature = "chemical-formulas")]
 mod chemistry;
-#[cfg(feature = "chemistry")]
+#[cfg(feature = "chemical-formulas")]
 pub use chemistry::ChemistryMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_remarks;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_remarks::CanvasRemarkMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_mind;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_mind::CanvasMindMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_slides;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_slides::CanvasSlidesMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_notes;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas::CanvasMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_notes::CanvasNoteMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_table;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_table::CanvasTableMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_poker;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_poker::CanvasPokerMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_votes;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_votes::CanvasVoteMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_create;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_create::CanvasCreateMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_library;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_library::CanvasLibraryMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_look;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_look::CanvasLookMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_presence;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_presence::CanvasPresenceMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_records;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub use canvas_records::CanvasRecordsMessages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod notation;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub use notation::NotationMessages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod source;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub use source::SourceMessages;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 mod math_input;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 pub use math_input::MathInputMessages;
-#[cfg(feature = "maps")]
+#[cfg(feature = "map-view")]
 mod map;
-#[cfg(feature = "maps")]
+#[cfg(feature = "map-view")]
 pub use map::MapMessages;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 mod math;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 pub use math::{MathMessages, SignNames};
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "free-canvas", feature = "editors-base"))]
 mod comments;
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 mod editor;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "free-canvas", feature = "editors-base"))]
 pub use comments::CommentMessages;
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 pub use editor::EditorMessages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod mobile;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub use mobile::MobileMessages;
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 mod grid;
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub use grid::GridTexts;
-#[cfg(feature = "viewers")]
+#[cfg(feature = "viewers-base")]
 mod viewers;
-#[cfg(feature = "viewers")]
+#[cfg(feature = "viewers-base")]
 pub use viewers::{FileManagerMessages, ViewerMessages};
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 mod charts;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 mod moves;
 
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub use charts::ChartMessages;
-#[cfg(feature = "drawings")]
+#[cfg(feature = "drawings-base")]
 pub use drawing::DrawingMessages;
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 pub use graph::GraphMessages;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub use moves::MoveMessages;
 
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 use crate::model::time::Weekday;
 
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 mod functions;
 mod german;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod inputs;
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 mod special;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod written;
 
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 pub use functions::FunctionMessages;
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 pub use special::SpecialMessages;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub use export::ExportMessages;
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 pub use export::PrintMessages;
-#[cfg(feature = "scheduling")]
+#[cfg(feature = "scheduling-base")]
 mod schedule;
-#[cfg(feature = "scheduling")]
+#[cfg(feature = "scheduling-base")]
 pub use schedule::ScheduleMessages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod board;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod network_edit;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod people;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod plan_edit;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod plan_work;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod planning;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod portfolio;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod portfolio_edit;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod texts;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub use board::SwimlaneMessages;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub use network_edit::NetworkEditMessages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub use people::PeopleMessages;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub use plan_edit::PlanEditMessages;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub use plan_work::PlanWorkMessages;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub use planning::GanttDetailMessages;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub use portfolio::PortfolioMessages;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub use portfolio_edit::PortfolioEditMessages;
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 mod notices;
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 mod tour;
-#[cfg(feature = "workbench")]
+#[cfg(feature = "workbench-base")]
 mod workbench;
 
 pub use german::{german, german_label};
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub use inputs::{DateStyle, InputMessages};
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 pub use notices::NoticeMessages;
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 pub use tour::TourMessages;
-#[cfg(feature = "workbench")]
+#[cfg(feature = "workbench-base")]
 pub use workbench::WorkbenchMessages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 #[allow(unused_imports)] // The views take it over one after the other.
 pub(crate) use written::Written;
 
@@ -1638,12 +1638,12 @@ impl KitExt for Messages {
 
 /// The conventions of the host's locale (`RKA-082`). The `Kit` carries it, as it does
 /// [`Messages`].
-#[cfg(any(feature = "patterns", feature = "planning"))]
+#[cfg(any(feature = "patterns-base", feature = "planning-base"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Locale {
     /// The day that weeks start on; Monday unless the host says otherwise.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     pub first_day_of_week: Weekday,
     /// Between the whole part of a number and its decimal places; `.` unless the host says
     /// otherwise.
@@ -1653,11 +1653,11 @@ pub struct Locale {
     pub group: Option<char>,
 }
 
-#[cfg(any(feature = "patterns", feature = "planning"))]
+#[cfg(any(feature = "patterns-base", feature = "planning-base"))]
 impl Default for Locale {
     fn default() -> Locale {
         Locale {
-            #[cfg(feature = "planning")]
+            #[cfg(feature = "planning-base")]
             first_day_of_week: Weekday::Monday,
             decimal: '.',
             group: Some(','),
@@ -1665,10 +1665,10 @@ impl Default for Locale {
     }
 }
 
-#[cfg(any(feature = "patterns", feature = "planning"))]
+#[cfg(any(feature = "patterns-base", feature = "planning-base"))]
 impl Locale {
     /// The same conventions with weeks that start on `day`.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     #[must_use]
     pub fn first_day_of_week(mut self, day: Weekday) -> Locale {
         self.first_day_of_week = day;
@@ -1690,7 +1690,7 @@ impl Locale {
     }
 }
 
-#[cfg(any(feature = "patterns", feature = "planning"))]
+#[cfg(any(feature = "patterns-base", feature = "planning-base"))]
 impl KitExt for Locale {
     fn derive(_: &Kit) -> Locale {
         Locale::default()
@@ -1699,7 +1699,7 @@ impl KitExt for Locale {
 
 /// Replaces each `{name}` of `template` by its value. Unknown placeholders stay as written, and
 /// inserted text is not searched again, so that a label may contain braces.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(crate) fn fill(template: &str, values: &[(&str, &str)]) -> String {
     let mut out = String::with_capacity(template.len());
     let mut rest = template;

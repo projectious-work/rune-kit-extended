@@ -1,12 +1,11 @@
 //! The toolbar of the Markdown editor.
 
-use rune::{El, Icon, Tx, TxHandler, icon, row};
-use rune_kit::{
-    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem,
-};
+use rune::{El, Icon, Tx, icon};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem};
 
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 use super::formula;
+use super::line::{line, tool};
 use super::state::MarkdownEditorState;
 use super::view::{Link, MarkdownEditorEvent};
 use super::{icons, link, source};
@@ -46,7 +45,7 @@ pub(super) fn bar<S: 'static>(
     };
     use MarkdownFormat as F;
     let mut inserts = vec![bar.link(&m.link, layer)];
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     inserts.push(bar.formula(layer));
     if pictures {
         let live = state.image.is_none();
@@ -96,63 +95,6 @@ pub(super) fn bar<S: 'static>(
         inserts,
     ];
     line(kit, format!("{}/tools", state.key), groups, scrolls)
-}
-
-/// A toolbar of groups of buttons; one stop of the Tab key, with the arrows between them.
-pub(super) fn line(
-    kit: &Kit,
-    key: String,
-    groups: impl IntoIterator<Item = Vec<El>>,
-    scrolls: bool,
-) -> El {
-    let layout = measures(kit);
-    let groups = groups.into_iter().map(|group| {
-        row()
-            .items_center()
-            .gap(layout.space.related)
-            .children(group)
-    });
-    let line = row()
-        .key(key)
-        .role("toolbar")
-        .label(kit.ext::<EditorMessages>().toolbar.clone())
-        .focus_group()
-        .focus_group_memory(true)
-        .items_center()
-        .gap(layout.space.group);
-    if scrolls {
-        // The scrolling line clips at its edge; the focus rings need room.
-        let groups = groups.map(|group| group.shrink_by(0.0));
-        line.children(groups)
-            .self_stretch()
-            .padding(layout.ring())
-            .scroll_x()
-            .scroll_edge_fade(layout.space.group)
-    } else {
-        line.children(groups).flex_wrap()
-    }
-}
-
-/// A button of a toolbar with a sign; `on` says whether it is pressed in, if it can be.
-pub(super) fn tool(
-    kit: &Kit,
-    key: String,
-    icon: &'static Icon,
-    name: &str,
-    [on, live]: [Option<bool>; 2],
-    press: TxHandler,
-) -> El {
-    let mut button = IconButton::new(icon)
-        .variant(IconButtonVariant::Ghost)
-        .control_size(ControlSize::Small)
-        .help(name)
-        .press_on_return(true)
-        .disabled(live == Some(false))
-        .on_press(press);
-    if let Some(on) = on {
-        button = button.pressed(on);
-    }
-    button.build(kit).key(key).label(name.to_owned())
 }
 
 fn wants_image<S: 'static>(link: &Link<S>, s: &mut S, tx: &mut Tx) {
@@ -218,7 +160,7 @@ impl<S: 'static> Bar<'_, S> {
     }
 
     /// The button for a formula, which opens the box to write it.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     fn formula(&self, layer: &mut Vec<El>) -> El {
         let texts = self.kit.ext::<crate::view::messages::MathInputMessages>();
         let state_mut = self.link.state_mut;

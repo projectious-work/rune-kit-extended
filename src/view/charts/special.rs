@@ -8,7 +8,7 @@
 //! action as one [`SpecialEvent`].
 
 mod chart;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
 mod input;
 mod kind;

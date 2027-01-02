@@ -222,7 +222,7 @@ fn runs_at(
 }
 
 /// The text of a written label without its marks.
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub(super) fn plain(pieces: &[String]) -> String {
     let all: Vec<char> = pieces.concat().chars().collect();
     let runs = runs(&all, 0, all.len()).unwrap_or_default();

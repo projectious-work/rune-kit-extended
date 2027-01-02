@@ -9,34 +9,46 @@
 //! keep, and store with the feature `serde`. [`application_shell`] and [`list_and_detail`] start from Rune Kit's `SplitView` and
 //! `MasterDetail`.
 
+#[cfg(feature = "docking")]
 mod docking;
+#[cfg(feature = "dashboard")]
 mod layout;
+#[cfg(feature = "dashboard")]
 mod maximize;
+#[cfg(feature = "dashboard")]
 mod panels;
 mod recipes;
+#[cfg(feature = "ribbon")]
 mod ribbon;
+#[cfg(feature = "dashboard")]
 mod stack;
+#[cfg(feature = "dashboard")]
 mod state;
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "dashboard", feature = "serde"))]
 mod stored;
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "workbench", feature = "stories"))]
 mod story;
 mod tabs;
 
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "docking", feature = "stories"))]
 pub(in crate::view) use docking::story_docking;
+#[cfg(feature = "docking")]
 pub use docking::{
     ClosedPlace, ClosedTab, DOCKING_VERSION, Docking, DockingEvent, DockingLayout, DockingNode,
     DockingState, FloatPlace, FloatingGroup, GroupId, MAX_DOCKED, PanelGroup, PanelTarget,
 };
+#[cfg(feature = "dashboard")]
 pub use layout::{
     ClosedPanel, DashboardLayout, DashboardNode, MAX_PANELS, PanelAxis, PanelSide, SCHEMA_VERSION,
 };
+#[cfg(feature = "dashboard")]
 pub use panels::{Dashboard, DashboardEvent};
 pub use recipes::{application_shell, list_and_detail};
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "ribbon", feature = "stories"))]
 pub(in crate::view) use ribbon::story_ribbon;
+#[cfg(feature = "ribbon")]
 pub use ribbon::{Ribbon, RibbonEvent, RibbonGroup, RibbonItem, RibbonState, RibbonTab};
+#[cfg(feature = "dashboard")]
 pub use state::DashboardState;
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "workbench", feature = "stories"))]
 pub(in crate::view) use story::story_dashboard;

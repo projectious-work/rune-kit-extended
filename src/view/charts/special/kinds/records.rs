@@ -4,6 +4,7 @@ use crate::model::base::Id;
 use crate::model::chart::{Quality, Records};
 use crate::view::charts::special::kind::{Entry, Kind, Look, Sign, looks};
 use crate::view::charts::special::sheet::{Area, Paint, Sheet, Voice, share};
+use crate::view::charts::special::state::PARALLEL;
 use crate::view::charts::special::state::SpecialItem;
 use crate::view::charts::special::words::{Left, Words};
 use crate::view::messages::{SpecialMessages, fill};
@@ -14,8 +15,6 @@ const BARS: usize = 10;
 const FEW: usize = 40;
 /// How wide the bar of a range is, in signs.
 const RANGE: f32 = 1.4;
-
-pub(in crate::view::charts::special) const PARALLEL: usize = 1;
 
 /// Where the cells of a matrix are.
 struct Cells {

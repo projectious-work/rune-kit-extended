@@ -105,6 +105,43 @@ fn together(state: &CanvasState, kit: &Kit) -> Vec<(ToolItem, CanvasCommand)> {
     ]
 }
 
+/// The panels for what people do together: the comments, planning poker and the session.
+fn meeting(state: &CanvasState, kit: &Kit) -> Vec<(ToolItem, CanvasCommand)> {
+    use CanvasCommand as C;
+    let id = |part: &str| Id::new(part);
+    let panel = |part: &str, name: &str, panel: CanvasPanel| {
+        ToolItem::switch(id(part), name.to_owned(), state.panel_is_open(panel))
+    };
+    let mut items = Vec::new();
+    let mut add = |item: ToolItem, command: CanvasCommand| items.push((item, command));
+    #[cfg(feature = "canvas-comments")]
+    if state.hears() {
+        let name = &kit.ext::<CommentMessages>().title;
+        let list = panel("show-remarks", name, CanvasPanel::Remarks);
+        add(list.in_menu(), C::Panel(CanvasPanel::Remarks));
+        let name = kit.ext::<CanvasRemarkMessages>().show.clone();
+        let marks = ToolItem::switch(id("show-marks"), name, !state.talk.hidden);
+        add(marks.in_menu().shortcut("Shift+C"), C::ShowComments);
+    }
+    #[cfg(feature = "canvas-poker")]
+    {
+        let poker = &kit.ext::<CanvasPokerMessages>().title;
+        let poker = panel("show-poker", poker, CanvasPanel::Poker);
+        add(poker.in_menu(), C::Panel(CanvasPanel::Poker));
+    }
+    #[cfg(feature = "canvas-session")]
+    {
+        let name = &kit.ext::<CanvasVoteMessages>().session;
+        let session =
+            panel("show-session", name, CanvasPanel::Session).icon_only(&super::timer::CLOCK);
+        add(
+            session.keep(4).group(2).shortcut("Shift+T"),
+            C::Panel(CanvasPanel::Session),
+        );
+    }
+    items
+}
+
 pub(super) fn toolbar<S: 'static>(
     link: &Link<S>,
     state: &CanvasState,
@@ -138,9 +175,12 @@ pub(super) fn toolbar<S: 'static>(
         ToolItem::switch(id(part), name.to_owned(), state.panel_is_open(panel))
     };
     if !reads {
-        let name = &kit.ext::<CanvasCreateMessages>().title;
-        let insert = panel("insert", name, CanvasPanel::Create).icon_only(&INSERT);
-        add(insert.keep(9).shortcut("+"), C::Panel(CanvasPanel::Create));
+        #[cfg(feature = "canvas-create")]
+        {
+            let name = &kit.ext::<CanvasCreateMessages>().title;
+            let insert = panel("insert", name, CanvasPanel::Create).icon_only(&INSERT);
+            add(insert.keep(9).shortcut("+"), C::Panel(CanvasPanel::Create));
+        }
         let name = &kit.ext::<CanvasLookMessages>().look;
         let look = panel("show-look", name, CanvasPanel::Look).icon_only(&LOOK);
         add(look.keep(8).shortcut("S"), C::Panel(CanvasPanel::Look));
@@ -174,6 +214,7 @@ pub(super) fn toolbar<S: 'static>(
     for (item, command) in habits(state, messages) {
         add(item.in_menu(), command);
     }
+    #[cfg(feature = "canvas-library")]
     if !state.reads {
         let name = &kit.ext::<CanvasLibraryMessages>().title;
         let library = panel("show-library", name, CanvasPanel::Library);
@@ -182,27 +223,16 @@ pub(super) fn toolbar<S: 'static>(
     let look = ToolItem::action(id("find"), messages.find.clone());
     add(look.in_menu().shortcut("Ctrl+F"), C::Find);
     let words = kit.ext::<CanvasSlidesMessages>();
-    let slides = panel("show-slides", &words.slides, CanvasPanel::Slides);
-    add(slides.in_menu(), C::Panel(CanvasPanel::Slides));
+    #[cfg(feature = "canvas-slides")]
+    {
+        let slides = panel("show-slides", &words.slides, CanvasPanel::Slides);
+        add(slides.in_menu(), C::Panel(CanvasPanel::Slides));
+    }
     let contents = panel("show-contents", &words.contents, CanvasPanel::Contents);
     add(contents.in_menu(), C::Panel(CanvasPanel::Contents));
-    if state.hears() {
-        let name = &kit.ext::<CommentMessages>().title;
-        let list = panel("show-remarks", name, CanvasPanel::Remarks);
-        add(list.in_menu(), C::Panel(CanvasPanel::Remarks));
-        let name = kit.ext::<CanvasRemarkMessages>().show.clone();
-        let marks = ToolItem::switch(id("show-marks"), name, !state.talk.hidden);
-        add(marks.in_menu().shortcut("Shift+C"), C::ShowComments);
+    for (item, command) in meeting(state, kit) {
+        add(item, command);
     }
-    let poker = &kit.ext::<CanvasPokerMessages>().title;
-    let poker = panel("show-poker", poker, CanvasPanel::Poker);
-    add(poker.in_menu(), C::Panel(CanvasPanel::Poker));
-    let name = &kit.ext::<CanvasVoteMessages>().session;
-    let session = panel("show-session", name, CanvasPanel::Session).icon_only(&super::timer::CLOCK);
-    add(
-        session.keep(4).group(2).shortcut("Shift+T"),
-        C::Panel(CanvasPanel::Session),
-    );
     let map = ToolItem::switch(id("show-map"), words.overview.clone(), state.panels.map);
     add(map.in_menu().shortcut("M"), C::Map);
     let keys = ToolItem::action(id("keys"), messages.keys.clone());

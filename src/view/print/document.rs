@@ -4,11 +4,11 @@ use std::fmt;
 
 use rune::Pixels;
 
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 use super::plan::PrintPlan;
 use crate::model::base::ModelError;
 use crate::model::export::{Picture, Sheet, SheetCell};
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 use crate::model::references::tex_marks;
 use crate::model::references::{
     Numbering, PROOF_END, ReferenceKind, ReferenceRules, TextRole, TextSigns, text_signs,
@@ -49,13 +49,13 @@ pub enum PrintPart {
     /// written in its own way gives them as text.
     Table(Sheet),
     /// The tasks of a plan with their bars.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     Plan(Box<PrintPlan>),
     /// A picture, such as that of a chart.
     Figure(Figure),
     /// A formula on a line of its own, as TeX without dollar signs. One that cannot be read
     /// stands there as it is written.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     Formula(String),
     /// What follows begins on a new page.
     PageBreak,
@@ -83,7 +83,7 @@ impl PrintPart {
     fn weight(&self) -> [usize; 3] {
         match self {
             PrintPart::Heading { text, .. } | PrintPart::Text(text) => [0, 0, text.len()],
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             PrintPart::Formula(tex) => [0, 0, tex.len()],
             PrintPart::Points(points) => [0, 0, points.iter().map(String::len).sum()],
             PrintPart::Table(sheet) => {
@@ -97,7 +97,7 @@ impl PrintPart {
                 // An empty row takes room too.
                 [cells.max(sheet.rows.len()) + sheet.columns.len(), 0, text]
             }
-            #[cfg(feature = "planning")]
+            #[cfg(feature = "planning-base")]
             PrintPart::Plan(plan) => {
                 let tasks = plan.plan.tasks();
                 [0, tasks.len(), tasks.iter().map(|t| t.title().len()).sum()]
@@ -113,7 +113,7 @@ impl PrintPart {
 pub struct PrintDocument {
     title: String,
     parts: Vec<PrintPart>,
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     formulas: bool,
 }
 
@@ -138,7 +138,7 @@ fn number(parts: &mut [PrintPart], rules: &ReferenceRules) {
             PrintPart::Text(text) if theorem_sign(text).is_some() => (text, TextRole::Statement),
             PrintPart::Text(text) => (text, TextRole::Paragraph(None)),
             PrintPart::Figure(figure) => (&mut figure.label, TextRole::Paragraph(None)),
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             PrintPart::Formula(tex) => {
                 number_tex(tex, &mut count);
                 signs.push(TextSigns::default());
@@ -176,7 +176,7 @@ fn number(parts: &mut [PrintPart], rules: &ReferenceRules) {
 }
 
 /// Gives a formula with a label its number.
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 fn number_tex(tex: &mut String, count: &mut Numbering<'_>) {
     let marks = tex_marks(tex);
     if let Some(tag) = marks.tag {
@@ -193,7 +193,7 @@ impl PrintDocument {
         PrintDocument {
             title: title.into(),
             parts: Vec::new(),
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             formulas: false,
         }
     }
@@ -219,7 +219,7 @@ impl PrintDocument {
     }
 
     /// The same with a formula on a line of its own at the end, as TeX without dollar signs.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     #[must_use]
     pub fn formula(self, tex: impl Into<String>) -> PrintDocument {
         self.part(PrintPart::Formula(tex.into()))
@@ -227,14 +227,14 @@ impl PrintDocument {
 
     /// Whether `$…$` in headings, paragraphs and points is set as a formula. It is not unless a
     /// host asks for it, because the texts may hold amounts in dollars; `\$` is one in any case.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     #[must_use]
     pub fn with_formulas(mut self, on: bool) -> PrintDocument {
         self.formulas = on;
         self
     }
 
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     pub(super) fn sets_formulas(&self) -> bool {
         self.formulas
     }

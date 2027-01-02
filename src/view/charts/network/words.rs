@@ -1,23 +1,10 @@
 //! What the charts say and write about their parts.
 
 use super::hierarchy_state::{Counts, HierarchyState};
+use super::say::{amount_text, counted, share_text};
 use crate::model::chart::{Amount, HierarchyNode, Part};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
-use crate::view::render::Numbers;
-
-/// The text of a given value: in full, or what it is (`HRC-050`).
-pub(super) fn amount_text(amount: Amount, messages: &Texts<Messages>) -> String {
-    match amount {
-        Amount::Value(v) => messages.numbers.number(v),
-        Amount::Missing => messages.net_missing.clone(),
-        Amount::Negative(v) => fill(
-            &messages.net_negative,
-            &[("value", &messages.numbers.number(v))],
-        ),
-        Amount::NotFinite => messages.net_not_finite.clone(),
-    }
-}
 
 /// The size of an item: its own value where that is the size, otherwise the sum of its parts or
 /// what its value is.
@@ -28,18 +15,6 @@ pub(super) fn node_value(node: &HierarchyNode, messages: &Texts<Messages>) -> St
         _ if node.total > 0.0 => messages.numbers.computed(node.total),
         _ => amount_text(own, messages),
     }
-}
-
-/// A share of a total in percent, to one decimal.
-pub(super) fn share_text(value: f64, total: f64, messages: &Texts<Messages>) -> String {
-    if total <= 0.0 {
-        return String::new();
-    }
-    let percent = (value / total * 1000.0).round() / 10.0;
-    fill(
-        &messages.net_percent,
-        &[("value", &messages.numbers.number(percent))],
-    )
 }
 
 /// The names from below the focus down to `at`.
@@ -135,15 +110,6 @@ pub(super) fn lines(
         }
     }
     lines
-}
-
-/// One sentence for each count that is not zero.
-pub(super) fn counted(counts: &[(&String, usize)], numbers: &Numbers) -> String {
-    let said = counts.iter().filter(|c| c.1 > 0);
-    let said: Vec<String> = said
-        .map(|(template, count)| fill(template, &[("count", &numbers.count(*count))]))
-        .collect();
-    said.join(" ")
 }
 
 /// The note below a treemap or sunburst: what it does not show as given.

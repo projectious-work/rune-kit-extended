@@ -13,10 +13,11 @@ use rune_kit::{
 
 use super::RepeatField;
 use super::input::Ties;
-use super::menu::{REMINDERS, busy_text, covering, date_field};
+use super::menu::{REMINDERS, covering, date_field};
 use super::over::{Then, from_field, to_field};
 use super::state::ScheduleState;
 use super::words::MINUTE_MS;
+use super::words::busy_text;
 use crate::model::base::effort::{self, Room, brief};
 use crate::model::schedule::{
     Answer, Appointment, Busy, Guest, OccurrenceId, Repeat, Rule, Scope, When,

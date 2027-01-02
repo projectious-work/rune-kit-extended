@@ -12,7 +12,7 @@ use rune_kit::search::Fold;
 use rune_kit::{Case, Markdown};
 
 use super::blocks::Blocks;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 use super::formulas::{Formulas, in_line, places};
 use super::references::{Drawn, resolve};
 use super::texts::cells;
@@ -101,7 +101,7 @@ pub struct DocumentState {
     /// The key of the block that each label stands in.
     pub(super) labels: Rc<HashMap<String, String>>,
     pub(super) blocks: Blocks,
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     pub(super) formulas: Formulas,
     outline: Rc<[Heading]>,
     /// The highest level among the headings.
@@ -344,7 +344,7 @@ fn check(source: &str, limits: &DocumentLimits) -> Result<Rc<Vec<Block>>, ModelE
         });
     }
     // Without the feature a diagram is drawn as code, which costs no layout.
-    if cfg!(feature = "diagrams") && diagram_above(&blocks, limits.diagram_bytes) {
+    if cfg!(feature = "diagrams-base") && diagram_above(&blocks, limits.diagram_bytes) {
         return Err(ModelError::LimitExceeded {
             limit: "diagram_bytes",
         });
@@ -367,7 +367,7 @@ impl DocumentState {
             references: References::default(),
             labels: Rc::default(),
             blocks: Blocks::default(),
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             formulas: Formulas::default(),
             outline: Rc::default(),
             top: 1,
@@ -437,7 +437,7 @@ impl DocumentState {
             .and_then(|at| same_heading(&self.outline, at, &outline));
         self.top = outline.iter().map(|h| h.level).min().unwrap_or(1);
         self.outline = outline;
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         self.formulas.set(&source, &blocks);
         self.drawn = source;
         self.source = written;
@@ -485,7 +485,7 @@ impl DocumentState {
     }
 
     /// Whether formulas are set, which they are at first; otherwise their source is shown.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     pub fn set_formulas(&mut self, on: bool) {
         self.formulas.off = !on;
         self.search();
@@ -527,13 +527,13 @@ impl DocumentState {
             let inside = |r: &Range<usize>| slots.iter().any(|s| s.span.contains(&r.start));
             !ranges.iter().any(inside)
         });
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let set = self.hide_formulas();
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let slots = &self.blocks.slots;
         let query = &self.query.text;
         let hidden = |code: &str| {
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             if set.iter().any(|formula| formula == code) {
                 return true;
             }
@@ -559,7 +559,7 @@ impl DocumentState {
     /// How often the query stands in a line outside the formulas that are set.
     fn hits(&self, inline: &Inline, fold: Fold) -> usize {
         let hits = fold.find(&inline.text, &self.query.text);
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if self.formulas.shown() {
             let set: Vec<_> = in_line(inline).collect();
             let inside = |hit: &Range<usize>| {
@@ -573,7 +573,7 @@ impl DocumentState {
 
     /// Takes the matches in formulas away, because none can be marked in one that is set. Gives
     /// those that stand by themselves.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     fn hide_formulas(&mut self) -> Vec<String> {
         if self.matches.is_empty() || !self.formulas.shown() {
             return Vec::new();
@@ -656,7 +656,7 @@ impl DocumentState {
     }
 }
 
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 fn overlap(a: &Range<usize>, b: &Range<usize>) -> bool {
     a.start < b.end && b.start < a.end
 }
@@ -691,7 +691,7 @@ mod tests {
     }
 
     // `DOC-007`: a list and a quote hide nothing, and other code may be longer.
-    #[cfg(feature = "diagrams")]
+    #[cfg(feature = "diagrams-base")]
     #[test]
     fn doc007_a_diagram_above_its_limit_leaves_the_old_document() {
         let limits = DocumentLimits {
@@ -714,7 +714,7 @@ mod tests {
     }
 
     // `DOC-007`: without the feature a diagram is code like any other.
-    #[cfg(not(feature = "diagrams"))]
+    #[cfg(not(feature = "diagrams-base"))]
     #[test]
     fn doc007_without_diagrams_a_long_one_is_only_code() {
         let limits = DocumentLimits {

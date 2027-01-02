@@ -76,7 +76,7 @@ pub struct MarkdownEditorState {
     /// The address that is being typed for a link, and whether it was refused.
     pub(super) link: Option<(TextEdit, bool)>,
     /// The formula that is being written.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     pub(super) formula: Option<super::formula::Writing>,
     /// Whether the last change was refused.
     pub(super) refused: bool,
@@ -138,7 +138,7 @@ impl MarkdownEditorState {
             next: 0,
             menu: false,
             link: None,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             formula: None,
             refused: false,
             size: 0,
@@ -171,7 +171,7 @@ impl MarkdownEditorState {
         self.saving = Saving::No;
         self.image = None;
         self.link = None;
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         {
             self.formula = None;
         }

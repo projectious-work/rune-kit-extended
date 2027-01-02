@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 
 use super::Tone;
-use super::gates::Norm;
+use super::norms::Norm;
 use crate::model::base::{Id, ModelError};
 
 mod drag;
@@ -18,7 +18,6 @@ mod symbols;
 #[cfg(test)]
 mod tests;
 mod text;
-pub(super) mod write;
 
 /// The most parts of a [`Circuit`].
 pub const MOST_CIRCUIT_PARTS: usize = 500;

@@ -6,9 +6,9 @@ use rune::{Color, El, Key, KeyEvent, LiveRegion, Tx, col, el};
 use rune_kit::Kit;
 
 use super::frame;
-use super::geometry::Label;
+use super::label::Label;
 use super::sankey_state::{FlowItem, SankeyEvent, SankeyState, Spot};
-use super::words::counted;
+use super::say::counted;
 use crate::model::base::Loadable;
 use crate::model::chart::{Amount, FlowSizes, NodeBox};
 use crate::model::plot::PlotInput;
@@ -60,7 +60,7 @@ fn link_name(state: &SankeyState, link: usize, messages: &Texts<Messages>) -> St
 }
 
 fn link_value(state: &SankeyState, link: usize, messages: &Texts<Messages>) -> String {
-    super::words::amount_text(state.graph().links()[link].amount, messages)
+    super::say::amount_text(state.graph().links()[link].amount, messages)
 }
 
 fn line(messages: &Texts<Messages>, name: &str, value: &str) -> String {

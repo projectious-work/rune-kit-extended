@@ -2,7 +2,6 @@
 
 use rune_kit::Kit;
 
-use super::{ChartState, DonutState, IndexState, SlopeState};
 use crate::model::export::Sheet;
 use crate::model::time::Zone;
 use crate::view::export::Exportable;
@@ -25,45 +24,49 @@ macro_rules! exportable {
     };
 }
 
+#[cfg(feature = "series-chart")]
 exportable!(
-    ChartState,
+    super::ChartState,
     |chart| chart.spec().title().to_owned(),
     |zone, kit| chart.sheet(zone, &kit.ext::<Messages>())
 );
+#[cfg(feature = "index-chart")]
 exportable!(
-    IndexState,
+    super::IndexState,
     |chart| chart.chart().spec().title().to_owned(),
     |zone, kit| chart.chart().sheet(zone, &kit.ext::<Messages>())
 );
+#[cfg(feature = "donut-chart")]
 exportable!(
-    DonutState,
+    super::DonutState,
     |chart| chart.title().to_owned(),
     |_zone, kit| chart.sheet(&kit.ext::<ChartMessages>())
 );
+#[cfg(feature = "slope-chart")]
 exportable!(
-    SlopeState,
+    super::SlopeState,
     |chart| chart.title().to_owned(),
     |_zone, kit| chart.sheet(&kit.ext::<ChartMessages>())
 );
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "calendar-heatmap")]
 exportable!(
     super::CalendarHeatmapState,
     |chart| chart.title().to_owned(),
     |_zone, kit| chart.sheet(&kit.ext::<ChartMessages>())
 );
-#[cfg(feature = "charts-financial")]
+#[cfg(feature = "financial-chart")]
 exportable!(
     super::FinancialState,
     |chart| chart.spec().title().to_owned(),
     |zone, kit| chart.sheet(zone, &kit.ext::<Messages>())
 );
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "statistical-chart")]
 exportable!(
     super::StatisticalState,
     |chart| chart.spec().title().to_owned(),
     |_zone, kit| chart.sheet(&kit.ext::<Messages>())
 );
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "delivery-charts")]
 impl Exportable for super::FlowState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<Messages>().delivery_flow_title.clone()
@@ -73,13 +76,13 @@ impl Exportable for super::FlowState {
         Some(self.sheet(&kit.ext::<Messages>()))
     }
 }
-#[cfg(feature = "charts-network")]
+#[cfg(feature = "hierarchy-chart")]
 exportable!(
     super::HierarchyState,
     |chart| chart.title.clone(),
     |_zone, kit| chart.sheet(&kit.ext::<Messages>())
 );
-#[cfg(feature = "charts-network")]
+#[cfg(feature = "sankey-chart")]
 exportable!(
     super::SankeyState,
     |chart| chart.title.clone(),
@@ -88,7 +91,7 @@ exportable!(
         &kit.ext::<crate::view::messages::ExportMessages>()
     )
 );
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 exportable!(
     super::SpecialState,
     |chart| chart.spec().title().to_owned(),

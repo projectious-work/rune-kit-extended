@@ -20,13 +20,13 @@ pub(super) enum Data {
     /// A line or band along an axis, from one value to another.
     Reference(Along, f64, f64),
     /// Bars with a base of their own.
-    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    #[cfg_attr(not(feature = "charts-base"), allow(dead_code))]
     Spans(Spans),
     /// The area between two lines.
-    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    #[cfg_attr(not(feature = "charts-base"), allow(dead_code))]
     Ribbon(Ribbon),
     /// Markers with sizes of their own.
-    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    #[cfg_attr(not(feature = "charts-base"), allow(dead_code))]
     Bubbles(Bubbles),
 }
 
@@ -74,7 +74,7 @@ pub(super) enum CandleLook {
     /// The same without the opening, in one color (`SPR-030`).
     Closes,
     /// A filled body without a direction: a volume beside such a line.
-    #[cfg_attr(not(feature = "charts-financial"), allow(dead_code))]
+    #[cfg_attr(not(feature = "financial-chart"), allow(dead_code))]
     Plain,
 }
 
@@ -135,7 +135,7 @@ impl Layer {
 
     /// The same layer with other samples, which the caller has checked: ordered by `x`, with
     /// finite values. It has no effect on candles, intervals and references.
-    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    #[cfg_attr(not(feature = "charts-base"), allow(dead_code))]
     pub(crate) fn with_samples(&mut self, samples: Samples, bar_width: Option<f64>) {
         match &mut self.data {
             Data::Line(s) | Data::Scatter(s) | Data::Area(s, _) => *s = samples,
@@ -154,7 +154,7 @@ impl Layer {
     }
 
     /// Checks samples as the constructor of this layer does.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn check_samples(&self, samples: &[Sample]) -> Result<(), ModelError> {
         match self.data {
             Data::Line(_) | Data::Area(..) => ordered(samples),
@@ -224,7 +224,7 @@ impl Layer {
     }
 
     /// The same candles, filled in one color.
-    #[cfg(feature = "charts-financial")]
+    #[cfg(feature = "financial-chart")]
     #[must_use]
     pub(crate) fn plain(mut self) -> Layer {
         self.look = CandleLook::Plain;

@@ -23,7 +23,7 @@ pub(crate) fn fits(words: &str, style: rune::TextStyle, width: f32) -> bool {
 }
 
 /// Rectangles in the given colors, over the whole of the parent.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 pub(crate) fn fills(rects: &[([f32; 4], rune::Color)]) -> El {
     rune::canvas(super::paint::filled(rects))
         .absolute(0.0, 0.0)

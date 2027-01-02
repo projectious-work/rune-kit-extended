@@ -5,12 +5,12 @@
 //! rows, where no box stands, so no line needs points of its own in the layers it passes and the
 //! work stays near linear. The gaps grow with the lines that run in them.
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::VecDeque;
 use std::ops::Range;
 
 use super::ways::{Way, Ways, ways};
-use super::{Plan, Spans};
-use crate::model::base::{Id, ModelError};
+use super::{Critical, Plan, Spans};
+use crate::model::base::ModelError;
 
 /// The most tasks that a network shows.
 pub const MOST_NETWORK_TASKS: usize = 2_000;
@@ -18,15 +18,6 @@ pub const MOST_NETWORK_TASKS: usize = 2_000;
 pub const MOST_NETWORK_LINKS: usize = 8_000;
 /// How often the order within the layers is improved, to and fro.
 const CROSSING_PASSES: usize = 4;
-
-/// Which tasks and dependencies the host marks as critical. The library calculates none of them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Critical {
-    /// The identities of the tasks.
-    pub tasks: BTreeSet<Id>,
-    /// The identities of the dependencies.
-    pub links: BTreeSet<Id>,
-}
 
 /// The box of one task.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -15,7 +15,8 @@ This table describes the development version. The [changelog](https://github.com
 under "Unreleased" what is not in v0.2.2.
 {{< /callout >}}
 
-No feature is on by default. Each one turns on the features it needs.
+No feature is on by default. Each one turns on the features it needs. The table lists the areas. Each component, chart and drawing in them
+also has a feature of its own; [Choose the parts you need](choose-parts.md) lists them. `full` turns on everything.
 
 | Feature | Contains | Modules |
 |---|---|---|

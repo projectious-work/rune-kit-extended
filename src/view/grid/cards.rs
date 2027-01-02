@@ -14,8 +14,8 @@ use rune_kit::{
     glyphs,
 };
 
-use super::controls::{next_sort, sort_state};
 use super::link::Link;
+use super::order::{next_sort, sort_state};
 use super::painter::Painter;
 use super::state::DataGridState;
 use super::surface::{DataGrid, table_style, touchable, within};

@@ -1,23 +1,23 @@
 //! The pane that large networks, tree diagrams and topologies share: it zooms and pans, says what a
 //! tap hit and shows an overview map. It draws anew at each step, so that only what is near is built.
 
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 mod overview;
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use rune::{Cursor, Drag, El, Phase, Tx, el};
-#[cfg(any(feature = "drawings", feature = "node-editor"))]
+#[cfg(any(feature = "drawings-base", feature = "node-editor-base"))]
 use rune_kit::Kit;
 use rune_kit::zoom_pan::{CanvasBounds, DRAG_THRESHOLD, ZoomPan, ZoomPanGeom, ZoomPanView};
 
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 pub(super) use self::overview::{Overview, bar, overview, overview_map, overview_tool};
 use super::pane::{self, MAX_SCALE, MIN_SCALE, Move};
 use crate::view::patterns::Fold;
 use crate::view::render::{Roll, rolled};
-#[cfg(any(feature = "drawings", feature = "node-editor"))]
+#[cfg(any(feature = "drawings-base", feature = "node-editor-base"))]
 use crate::view::tokens::measures;
 
 /// How a drawing is looked at.
@@ -282,7 +282,7 @@ impl Board {
     }
 
     /// Pans while something is dragged near an edge, so that it can go to a place out of view.
-    #[cfg(any(feature = "drawings", feature = "node-editor"))]
+    #[cfg(any(feature = "drawings-base", feature = "node-editor-base"))]
     pub(super) fn follow_edge(&mut self, drag: &Drag, kit: &Kit, tx: &mut Tx) {
         let layout = measures(kit);
         let (edge, step) = (layout.space.section, layout.space.control);

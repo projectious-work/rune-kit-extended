@@ -1,8 +1,8 @@
 //! How a circuit diagram looks: symbols, wires, joints and the texts beside them.
 
 use super::symbols::Symbol;
-use super::write::{listed, said, spoken, width, write};
 use super::{Circuit, CircuitPart, DeviceKind, GridPoint, PartKind, Stand, turned};
+use crate::model::drawing::over::{listed, said, spoken, width, write};
 use crate::model::drawing::{Anchor, Area, Picture, Sketch, Stroke, Tip, Tone, Type, Weight};
 
 /// The length of a step of the grid.

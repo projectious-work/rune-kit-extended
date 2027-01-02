@@ -114,7 +114,7 @@ impl<S: 'static> BlockViews<S> {
     }
 
     /// Draws every block as a picture that takes no input, for the stories.
-    #[cfg(all(feature = "stories", feature = "embeds"))]
+    #[cfg(all(feature = "stories", feature = "document-embeds"))]
     pub(in crate::view) fn still(mut self) -> BlockViews<S> {
         self.still = true;
         self
@@ -168,7 +168,7 @@ fn place<S: 'static, T: Clone + 'static>(content: Rc<T>, given: Given<'_, S>) ->
 }
 
 /// The height of a drawn chart, and the most that the rows of a plan take.
-#[cfg(feature = "embeds")]
+#[cfg(feature = "document-embeds")]
 pub(in crate::view) fn embed_height(kit: &Kit) -> f32 {
     kit.ext::<DocumentTokens>().embed_height
 }

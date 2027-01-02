@@ -543,7 +543,7 @@ impl PropertySheet {
 
     /// A stamp that changes when the value of a setting does, so that a view can tell what it
     /// knew about an earlier value.
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     pub(crate) fn value_stamp(&self, setting: &str) -> SheetStamp {
         self.summary(setting)
             .map_or_else(SheetStamp::default, |s| s.stamp.clone())

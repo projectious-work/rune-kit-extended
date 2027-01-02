@@ -206,13 +206,13 @@ impl CommentsState {
     }
 
     /// The start of the keys of all parts, for a view that is part of another one.
-    #[cfg_attr(not(feature = "canvas"), allow(dead_code))]
+    #[cfg_attr(not(feature = "free-canvas"), allow(dead_code))]
     pub(in crate::view) fn set_key(&mut self, key: String) {
         self.key = key;
     }
 
     /// Takes the field for a new place away if nothing was written in it. Whether it is gone.
-    #[cfg_attr(not(feature = "canvas"), allow(dead_code))]
+    #[cfg_attr(not(feature = "free-canvas"), allow(dead_code))]
     pub(in crate::view) fn drop_empty_draft(&mut self) -> bool {
         let empty = |draft: &mut Draft| draft.edit.text.trim().is_empty();
         self.draft.take_if(empty).is_some()

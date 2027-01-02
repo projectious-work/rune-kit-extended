@@ -2,7 +2,7 @@
 //! (`algorithms`).
 
 mod compose;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
 #[cfg(feature = "stories")]
 mod story;

@@ -108,7 +108,7 @@ pub struct NetworkState {
 
 impl NetworkState {
     /// The time zone that the view shows times in.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn own_zone(&self) -> &Zone {
         &self.zone
     }

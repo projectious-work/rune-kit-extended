@@ -1,6 +1,6 @@
 //! Names with a line over them, as negated signals have.
 
-use crate::model::drawing::{Anchor, Sketch, Stroke, Tone, Type, Weight};
+use super::{Anchor, Sketch, Stroke, Tone, Type, Weight};
 
 /// The sign that Unicode puts over the letter before it.
 const OVER: char = '\u{305}';
@@ -13,12 +13,12 @@ fn plain(name: &str) -> (String, bool) {
 }
 
 /// The width of a name.
-pub(in crate::model::drawing) fn width(pen: &Sketch<'_>, name: &str, style: Type) -> f32 {
+pub(super) fn width(pen: &Sketch<'_>, name: &str, style: Type) -> f32 {
     pen.measure(&plain(name).0, style)[0]
 }
 
 /// Writes a name. If a letter of it has a line over it (U+0305), the whole name gets one.
-pub(in crate::model::drawing) fn write(
+pub(super) fn write(
     pen: &mut Sketch<'_>,
     at: [f32; 2],
     anchor: Anchor,
@@ -38,7 +38,7 @@ pub(in crate::model::drawing) fn write(
 }
 
 /// Joins what there is to say about a part.
-pub(in crate::model::drawing) fn said(parts: &[String]) -> String {
+pub(super) fn said(parts: &[String]) -> String {
     let there = parts.iter().filter(|part| !part.is_empty());
     there.map(String::as_str).collect::<Vec<_>>().join("; ")
 }
@@ -47,10 +47,7 @@ pub(in crate::model::drawing) fn said(parts: &[String]) -> String {
 const MOST_LISTED: usize = 10;
 
 /// Names without the later ones that are the same. Of many, only the number of the last ones.
-pub(in crate::model::drawing) fn listed(
-    pen: &Sketch<'_>,
-    names: impl IntoIterator<Item = String>,
-) -> String {
+pub(super) fn listed(pen: &Sketch<'_>, names: impl IntoIterator<Item = String>) -> String {
     let mut all: Vec<String> = Vec::new();
     let mut more = 0_usize;
     for name in names {
@@ -75,7 +72,7 @@ pub(in crate::model::drawing) fn listed(
 }
 
 /// A name as it is read out: one with a line over it is "not" that name.
-pub(in crate::model::drawing) fn spoken(pen: &Sketch<'_>, name: &str) -> String {
+pub(super) fn spoken(pen: &Sketch<'_>, name: &str) -> String {
     match plain(name) {
         (name, true) => pen.words("not {name}", &[("name", &name)]),
         (name, false) => name,

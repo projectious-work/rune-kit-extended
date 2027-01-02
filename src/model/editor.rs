@@ -7,7 +7,7 @@
 mod blocks;
 mod change;
 mod delta;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 mod formulas;
 mod inline;
 mod lines;

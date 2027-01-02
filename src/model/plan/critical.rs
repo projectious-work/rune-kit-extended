@@ -5,11 +5,22 @@
 //! length: a gate for its start, which the tasks below it wait for, and one for its finish, which
 //! waits for them. So every rule is the same edge, and both passes are linear.
 
+use std::collections::BTreeSet;
+
 use super::axis::Axis;
-use super::{Critical, DependencyKind, Kind, Plan, Scheduled};
+use super::{DependencyKind, Kind, Plan, Scheduled};
 use crate::model::base::{Id, ModelError};
 use crate::model::plot::Span;
 use crate::model::time::{DAY_MS, Date, WorkCalendar, Zone};
+
+/// Which tasks and dependencies the host marks as critical. The library calculates none of them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Critical {
+    /// The identities of the tasks.
+    pub tasks: BTreeSet<Id>,
+    /// The identities of the dependencies.
+    pub links: BTreeSet<Id>,
+}
 
 const MINUTE_MS: i64 = 60_000;
 /// The early time of a gate that waits for nothing.

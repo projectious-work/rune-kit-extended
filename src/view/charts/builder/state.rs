@@ -263,7 +263,7 @@ fn change(from: BuiltChange) -> Change {
 }
 
 /// The export of the chart that is shown (`chart-export`).
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 impl crate::view::export::Exportable for BuilderState {
     fn export_name(&self, _: &rune_kit::Kit) -> String {
         self.title.clone()

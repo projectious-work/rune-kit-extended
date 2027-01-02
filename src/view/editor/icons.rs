@@ -40,7 +40,7 @@ icons! {
     /// Two links of a chain.
     LINK: "link", "M6.8 9.2A2.6 2.6 0 0 0 10.5 9.2L12.7 7A2.6 2.6 0 0 0 9 3.3L8.2 4.1M9.2 6.8A2.6 2.6 0 0 0 5.5 6.8L3.3 9A2.6 2.6 0 0 0 7 12.7L7.8 11.9",
     /// A capital sigma, the sign of a sum.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     FORMULA: "formula", "M11.5 5V3.5H4.5L8.5 8L4.5 12.5H11.5V11",
     /// A landscape in a frame.
     IMAGE: "image", "M2.5 3H13.5V13H2.5ZM2.5 11L6 7.5L9 10.5L10.5 9L13.5 12M10.3 5.8H10.4",

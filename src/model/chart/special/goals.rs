@@ -1,18 +1,8 @@
 //! Values against a goal: the dial of a gauge and the bars of a bullet chart.
 
+use super::quality::Quality;
 use super::{PARTS, finite, limit, range, unique};
 use crate::model::base::{Id, ModelError};
-
-/// How good it is for a value to be in a band.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Quality {
-    /// Something has to be done.
-    Poor,
-    /// It will do.
-    Fair,
-    /// As wished.
-    Good,
-}
 
 /// A part of the scale, from the end of the band before to `to`.
 #[derive(Clone, Debug, PartialEq)]

@@ -157,7 +157,7 @@ impl Composed {
 }
 
 /// The text of a line without styles, with its formulas as they are written.
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub(super) fn plain(pieces: &[AlgorithmPiece], hand_back: &str) -> String {
     let mut out = String::new();
     for piece in pieces {

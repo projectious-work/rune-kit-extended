@@ -19,7 +19,7 @@ mod tab_text;
 #[cfg(test)]
 mod tests;
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(crate) use arrange::{Metrics, Part, Role, Sheet, diagram, systems};
 pub use chord::Chord;
 pub use fingering::{Barre, Fingering, Stop, Tuning};

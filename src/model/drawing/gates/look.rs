@@ -6,8 +6,8 @@ use super::arrange::{BUBBLE, Measured, OR_BACK, ROW, ROW_STEP, places};
 use super::{
     FARTHEST_LOGIC_COLUMN, FARTHEST_LOGIC_ROW, GateKind, Logic, LogicKind, LogicPart, Norm,
 };
-use crate::model::drawing::circuit::write::{listed, said, spoken, width, write};
 use crate::model::drawing::grip::Lane;
+use crate::model::drawing::over::{listed, said, spoken, width, write};
 use crate::model::drawing::{
     Anchor, Area, Paint, Picture, Sketch, Stroke, Tip, Tone, Type, Weight, arc, bezier,
 };

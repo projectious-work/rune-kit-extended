@@ -139,7 +139,7 @@ fn all_kinds(m: &EditorMessages, images: bool) -> Vec<Offer> {
         let address = String::new();
         more("image", &icons::IMAGE, BlockKind::Image { address });
     }
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     more("formula", &icons::FORMULA, BlockKind::Formula);
     more("rule", &icons::RULE, BlockKind::Divider);
     out

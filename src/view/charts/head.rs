@@ -6,12 +6,17 @@ use crate::view::tokens::Readable;
 use rune::{El, Icon, Tx, TxHandler, col, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonMetrics, IconButtonVariant, Kit, glyphs};
 
-use super::chart::heading_font;
 use crate::model::base::effort::brief;
 use crate::view::messages::{ChartMessages, Messages, MobileMessages};
 use crate::view::patterns::MORE;
 use crate::view::render::text_width;
-use crate::view::tokens::measures;
+use crate::view::tokens::{measures, text_roles};
+
+/// The least width and height at which a chart shows each part (`small`).
+pub(super) const AXIS_TITLES: f32 = 240.0;
+pub(super) const LEGEND: f32 = 200.0;
+pub(super) const TOOLBAR: f32 = 160.0;
+pub(super) const TITLE: f32 = 120.0;
 
 /// A lens with a plus.
 static ZOOM_IN: Icon = Icon {
@@ -20,7 +25,7 @@ static ZOOM_IN: Icon = Icon {
     body: r#"<path d="M7 2.5A4.5 4.5 0 1 0 7 11.5A4.5 4.5 0 1 0 7 2.5M10.3 10.3L13.5 13.5M5 7H9M7 5V9" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
 };
 /// A lens over a line.
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 static MAGNIFIER: Icon = Icon {
     name: "chart-magnifier",
     view: 16.0,
@@ -53,14 +58,14 @@ static NOTE: Icon = Icon {
 };
 
 /// An arrow to the level above.
-#[cfg(feature = "charts-network")]
+#[cfg(feature = "charts-network-base")]
 static UP: Icon = Icon {
     name: "chart-up",
     view: 16.0,
     body: r#"<path d="M8 13V3.5M4 7.5L8 3.5L12 7.5" stroke="currentColor" stroke-width="1.2" fill="none"/>"#,
 };
 /// Two rings, of which the outer one is cut into parts.
-#[cfg(feature = "charts-network")]
+#[cfg(feature = "charts-network-base")]
 static RINGS: Icon = Icon {
     name: "chart-rings",
     view: 16.0,
@@ -73,14 +78,14 @@ pub(in crate::view) enum Tool {
     ZoomIn,
     ZoomOut,
     All,
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     Magnifier,
     Select,
     Table,
     Note,
-    #[cfg(feature = "charts-network")]
+    #[cfg(feature = "charts-network-base")]
     Up,
-    #[cfg(feature = "charts-network")]
+    #[cfg(feature = "charts-network-base")]
     Sunburst,
 }
 
@@ -95,14 +100,14 @@ impl Tool {
             Tool::ZoomIn => ("zoom-in", &ZOOM_IN, &messages.chart_zoom_in),
             Tool::ZoomOut => ("zoom-out", &ZOOM_OUT, &messages.chart_zoom_out),
             Tool::All => ("all", &glyphs::FIT, &messages.chart_show_all),
-            #[cfg(feature = "charts-special")]
+            #[cfg(feature = "charts-special-base")]
             Tool::Magnifier => ("magnifier", &MAGNIFIER, &more.magnifier),
             Tool::Select => ("select", &SELECT, &messages.chart_select),
             Tool::Table => ("table", &TABLE, &messages.chart_table),
             Tool::Note => ("note", &NOTE, &more.note_begin),
-            #[cfg(feature = "charts-network")]
+            #[cfg(feature = "charts-network-base")]
             Tool::Up => ("up", &UP, &messages.net_up),
-            #[cfg(feature = "charts-network")]
+            #[cfg(feature = "charts-network-base")]
             Tool::Sunburst => ("sunburst", &RINGS, &messages.net_sunburst),
         }
     }
@@ -165,7 +170,7 @@ enum Fold {
     /// A button with three points shows and hides them in a line of their own.
     Behind(bool, TxHandler),
     /// They stand in a line of their own, with this width.
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     Below(f32),
 }
 
@@ -211,7 +216,7 @@ impl Bar {
         self
     }
 
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     /// A choice `wide` points wide before the buttons, which goes into a line of its own where it
     /// has no room.
     pub(in crate::view) fn choice(mut self, choice: El, wide: f32) -> Bar {
@@ -231,7 +236,7 @@ impl Bar {
     fn width(&self, kit: &Kit) -> f32 {
         let count = (self.first.len() + self.kept.len()) as f32;
         let wider = match self.fold {
-            #[cfg(feature = "charts-special")]
+            #[cfg(feature = "charts-special-base")]
             Fold::Below(wide) => wide - side(kit),
             _ => 0.0,
         };
@@ -303,7 +308,7 @@ pub(in crate::view) fn head(
     } else {
         match fold {
             Fold::Never => {}
-            #[cfg(feature = "charts-special")]
+            #[cfg(feature = "charts-special-base")]
             Fold::Below(_) => {
                 below = Some(
                     row()
@@ -353,4 +358,10 @@ pub(in crate::view) fn head(
         .child(col().grow(1.0).flex_basis(0.0).min_w(0.0).children(title))
         .child(buttons(kit, format!("{chart}/toolbar"), named(), kept));
     std::iter::once(line).chain(below).collect()
+}
+
+/// The style of a title, a heading of the design layer.
+pub(super) fn heading_font(kit: &Kit) -> rune::TextStyle {
+    let roles = text_roles(kit);
+    roles.style(roles.h5)
 }

@@ -2,7 +2,7 @@
 //! their words (`chords`).
 
 mod diagram;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
 mod lyrics;
 mod song;

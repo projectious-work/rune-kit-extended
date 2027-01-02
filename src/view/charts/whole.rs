@@ -6,8 +6,8 @@ use std::rc::Rc;
 use rune::{El, Key, KeyEvent, LiveRegion, Tx, col, el};
 use rune_kit::Kit;
 
-use super::chart::{TITLE, TOOLBAR};
 use super::head::{Bar, Tool, head, tool};
+use super::head::{TITLE, TOOLBAR};
 use super::parts::{Line, card};
 use super::table::{Sheet, scroll_table};
 use crate::model::base::Loadable;

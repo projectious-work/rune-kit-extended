@@ -14,7 +14,7 @@ use super::text::{Formats, Words};
 use crate::model::base::Loadable;
 use crate::model::chart::Figures;
 use crate::model::plot::Axis;
-use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
+use crate::view::charts::head::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card, start_of_plot, titled};
 use crate::view::messages::{Messages, fill};

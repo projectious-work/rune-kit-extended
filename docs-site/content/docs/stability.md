@@ -23,7 +23,8 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ## What is covered
 
 - All items that the API documentation of `rune-kit-extended` shows: modules, types, fields, functions and traits.
-- The names of the Cargo features, and that each of them is off until you turn it on.
+- The names of the Cargo features, and that each of them is off until you turn it on. Names that end in `-base` are internal and can
+  change.
 - The codes of errors, the names of the [design tokens](reference.md#design-tokens) and the identities of stories.
 - Stored data, such as table arrangements, dashboards and canvases. Every 1.x version reads what v0.2.1 and any
   earlier 1.x version stored. An older version may not read what a newer one stored: it then says so and changes nothing.

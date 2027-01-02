@@ -130,7 +130,7 @@ impl SongState {
     }
 
     /// How the notes are called.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn names(&self) -> Naming {
         self.naming
     }

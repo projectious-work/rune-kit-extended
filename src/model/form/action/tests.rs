@@ -2,7 +2,11 @@
 
 #![allow(clippy::unwrap_used)]
 
+use std::borrow::Cow;
+
 use super::*;
+use crate::model::base::unseen::is_unseen;
+use crate::model::form::revealed;
 
 fn option(id: &str, label: &str) -> ChoiceOption {
     ChoiceOption {

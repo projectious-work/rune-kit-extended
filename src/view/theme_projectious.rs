@@ -45,12 +45,12 @@ use rune_kit::{DialogMetrics, Kit, KitEnv, KitExt as _, KitTheme, MenuMetrics, P
 use rune_theme_projectious::ThemeOptions;
 use rune_theme_projectious::values::{self, BrandValues};
 
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 use crate::view::tokens::ChartTokens;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 use crate::view::tokens::PlanningTokens;
 
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 use crate::view::tokens::{GridFormatTokens, GridTokens};
 
 pub use rune_theme_projectious;
@@ -130,12 +130,12 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
         },
         ..neutral
     };
-    #[cfg(any(feature = "charts-core", feature = "planning"))]
+    #[cfg(any(feature = "charts-base", feature = "planning-base"))]
     let kit = {
         let chart = chart(&kit, &values);
         kit.with_ext(chart)
     };
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     let kit = {
         let neutral = PlanningTokens::derive(&kit);
         // The band of the neutral look is too close to the blue of the bars in the dark appearances.
@@ -152,7 +152,7 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
         kit.with_ext(plan)
     };
     let kit = kit.with_ext(design);
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     let kit = {
         let (grid, formats) = grid(&kit, values.charts.series[0]);
         kit.with_ext(grid).with_ext(formats)
@@ -163,7 +163,7 @@ fn attach(kit: Kit, appearance: Appearance) -> Kit {
 /// The marks of a table in `mark` instead of the accent, which is too close to the red of a refused
 /// value: selected rows and cells, and the bars and color scales behind values. Each keeps the strength
 /// of the neutral look.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 fn grid(kit: &Kit, mark: Color) -> (GridTokens, GridFormatTokens) {
     let (grid, formats) = (GridTokens::derive(kit), GridFormatTokens::derive(kit));
     let like = |neutral: Color| mark.alpha(neutral.a);
@@ -253,7 +253,7 @@ fn levels(kit: &Kit, l: values::Levels) -> [Level; 4] {
 /// Series, gains, losses and the ends of ramps; axes, labels and the rest follow `kit`. Ordered data runs
 /// from step 3 of the brand's primary color to its step 11, because the steps 6 to 8 are too close to a
 /// card in the dark appearances to stand out as the highest value.
-#[cfg(any(feature = "charts-core", feature = "planning"))]
+#[cfg(any(feature = "charts-base", feature = "planning-base"))]
 fn chart(kit: &Kit, values: &BrandValues) -> ChartTokens {
     let c = values.charts;
     let series = c.series;
@@ -283,7 +283,7 @@ fn rim(white: Color, opacity: f32) -> Vec<Shadow> {
     (opacity > 0.0).then_some(edge).into_iter().collect()
 }
 
-#[cfg(all(test, feature = "charts-statistical"))]
+#[cfg(all(test, feature = "charts-statistical-base"))]
 mod tests {
     use crate::view::theme_projectious::{AppearanceChoice, kit};
     use crate::view::tokens::cells_hard_to_read;

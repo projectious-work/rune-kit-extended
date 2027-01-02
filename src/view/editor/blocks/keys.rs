@@ -201,7 +201,7 @@ fn enter<S: 'static>(link: &Link<S>, s: &mut S, field: Field, shift: bool, tx: &
                 document.set_kind(field.block, code_of(language))
             });
         }
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         BlockKind::Paragraph if from == to && &**text == "$$" => {
             link.act(s, tx, |document| {
                 document.set_text(field.block, "".into());
@@ -343,7 +343,7 @@ pub(super) fn leave<S: 'static>(
 
 /// What a fence with this name begins.
 pub(super) fn code_of(language: String) -> BlockKind {
-    if cfg!(feature = "math") && language.eq_ignore_ascii_case("math") {
+    if cfg!(feature = "formulas") && language.eq_ignore_ascii_case("math") {
         BlockKind::Formula
     } else {
         BlockKind::Code { language }

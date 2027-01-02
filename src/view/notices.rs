@@ -4,30 +4,46 @@
 //! The components store nothing and read no clock. The host passes the entries and the present
 //! time ([`NoticeClock`]), and applies or ignores what the handlers report.
 
+#[cfg(feature = "activity-history")]
 mod activity;
+#[cfg(feature = "notice-center")]
 mod bell;
+#[cfg(feature = "notice-center")]
 mod center;
+#[cfg(feature = "notice-center")]
 mod clock;
 mod notice;
+#[cfg(feature = "quick-start")]
 mod quick_start;
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "notices", feature = "stories"))]
 mod story;
 #[cfg(test)]
+#[cfg(feature = "notices")]
 mod tests;
+#[cfg(feature = "guided-tour")]
 mod tour;
 
 use std::rc::Rc;
 
-use rune::Tx;
+use rune::{El, Tx, text};
+use rune_kit::Kit;
 
+use crate::view::tokens::caption;
+
+#[cfg(feature = "activity-history")]
 pub use activity::{Activity, ActivityEvent, ActivityHistory, ActivityMore, ActivityState};
+#[cfg(feature = "notice-center")]
 pub use bell::{NoticeBell, NoticePopover};
+#[cfg(feature = "notice-center")]
 pub use center::{NoticeCenter, NoticeEvent, NoticeFilter};
+#[cfg(feature = "notice-center")]
 pub use clock::NoticeClock;
 pub use notice::{MAX_SHOWN, Notice, NoticeLevel};
+#[cfg(feature = "quick-start")]
 pub use quick_start::{QuickStart, QuickStartEvent, QuickStartTask};
-#[cfg(feature = "stories")]
+#[cfg(all(feature = "notices", feature = "stories"))]
 pub(super) use story::{story_activity, story_center, story_quick_start, story_tour};
+#[cfg(feature = "guided-tour")]
 pub use tour::{Tour, TourEvent, TourState, TourStep};
 
 /// The way of an event to the host.
@@ -52,4 +68,20 @@ impl<S, E> Report<S, E> {
             handler(s, event, tx);
         }
     }
+}
+
+/// Small text in the quiet color.
+fn quiet(kit: &Kit, words: String) -> El {
+    small(kit, text(words))
+}
+
+/// The same for a text that is there already.
+fn small(kit: &Kit, words: El) -> El {
+    words
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+        .selectable(true)
+        .selection_color(kit.selection())
+        .wrap()
+        .self_stretch()
 }

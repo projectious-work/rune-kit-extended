@@ -163,19 +163,19 @@ impl SlopeState {
         Some(&self.at(self.frame.current?)?.id)
     }
 
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn title(&self) -> &str {
         &self.frame.title
     }
 
     /// The names of both times.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn times(&self) -> &[String; 2] {
         &self.times
     }
 
     /// The changes in the order of the table.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn ordered(&self) -> impl Iterator<Item = &Change> {
         self.order.iter().map(|&at| &self.changes[at])
     }
@@ -528,7 +528,7 @@ impl<S: 'static> SlopeChart<S> {
     }
 
     /// A chart whose state the closures find, such as one inside another state.
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     pub(super) fn found(
         get: Rc<dyn Fn(&S) -> &SlopeState>,
         get_mut: Rc<dyn Fn(&mut S) -> &mut SlopeState>,

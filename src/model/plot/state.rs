@@ -8,7 +8,7 @@ use super::overlay;
 use super::primitive::{END, MARKER, Primitive};
 use super::project::Projection;
 use super::reach::{Kinds, Reach};
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 use super::samples::Samples;
 use super::scene::{self, Axes, EngineStats, Scene};
 use super::select::{Selection, select};
@@ -114,7 +114,7 @@ impl PlotState {
 
     /// Lets go of the samples of every layer named, so that their owner can append to them
     /// without a copy. [`PlotState::refill`] must follow.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn let_go(&mut self, layers: &[Id]) {
         for slot in &mut self.layers {
             if layers.contains(&slot.layer.id) {
@@ -126,7 +126,7 @@ impl PlotState {
     /// Gives layers their samples again, with a bar width for bars, and shows `viewport` if it
     /// is given and allowed. One pass of every step, however many samples are new. Following
     /// does not move the window here: the owner has decided it.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn refill(
         &mut self,
         fills: Vec<(Id, Samples, Option<f64>)>,
@@ -183,7 +183,7 @@ impl PlotState {
 
     /// Shows a window taken from the data. Unlike a zoom of the user it may be narrower than
     /// one can zoom to, so that values close together are still shown.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn fit_viewport(&mut self, viewport: Viewport) {
         if self.holds(viewport) && viewport != self.viewport {
             self.viewport = viewport;
@@ -220,18 +220,18 @@ impl PlotState {
 
     /// The kinds of the x and the y axis, for a view that writes the tick labels.
     #[cfg(any(
-        feature = "charts-core",
-        feature = "node-editor",
-        feature = "planning",
-        feature = "special-inputs",
-        feature = "viewers"
+        feature = "charts-base",
+        feature = "node-editor-base",
+        feature = "planning-base",
+        feature = "special-inputs-base",
+        feature = "viewers-base"
     ))]
     pub(crate) fn axes(&self) -> (Axis, Axis) {
         (self.x, self.y)
     }
 
     /// Where the upright axis lines stand.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn set_upright(&mut self, upright: scene::Upright) {
         self.upright = upright;
         self.rebuild();

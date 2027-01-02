@@ -7,7 +7,7 @@ use super::{
     Stand, Turn,
 };
 use crate::model::base::{SourceHint, SourceOption};
-use crate::model::drawing::gates::Norm;
+use crate::model::drawing::norms::Norm;
 use crate::model::drawing::norms::{SYMBOLS, norm, with_symbols, written_norm};
 use crate::model::drawing::notation::{NotationError, quotes};
 use crate::model::drawing::phrase::{

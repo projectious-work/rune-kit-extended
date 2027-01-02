@@ -143,7 +143,7 @@ impl<S: 'static> Rows<S> {
                     .min_w(0.0);
                 row().child(self.sign(state, block, at)).child(words)
             }
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             BlockKind::Formula => self.formula(state, block),
             kind => self.words(state, field, kind, room),
         }
@@ -253,13 +253,13 @@ impl<S: 'static> Rows<S> {
         face: Face,
         room: f32,
     ) -> El {
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if let Some(words) = state.text(field)
             && let Some(set) = self.set_words(state, field, words, &face, room)
         {
             return Self::layered(set, self.input(state, field, face));
         }
-        #[cfg(not(feature = "math"))]
+        #[cfg(not(feature = "formulas"))]
         let _ = room;
         self.input(state, field, face)
     }

@@ -36,7 +36,7 @@ impl Anchors {
     }
 
     /// The same, moved by a distance.
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     pub(crate) fn moved(self, by: f32) -> Anchors {
         Anchors {
             at: self.at + by,

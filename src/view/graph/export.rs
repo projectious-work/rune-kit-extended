@@ -2,7 +2,6 @@
 
 use rune_kit::Kit;
 
-use super::{DiagramState, GraphState};
 use crate::model::export::{Sheet, SheetCell};
 use crate::model::time::Zone;
 use crate::view::export::Exportable;
@@ -47,7 +46,8 @@ fn network(
     out
 }
 
-impl Exportable for GraphState {
+#[cfg(feature = "node-graph")]
+impl Exportable for super::GraphState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<ExportMessages>().file_network.clone()
     }
@@ -72,7 +72,8 @@ impl Exportable for GraphState {
     }
 }
 
-impl Exportable for DiagramState {
+#[cfg(feature = "mermaid-diagrams")]
+impl Exportable for super::DiagramState {
     fn export_name(&self, kit: &Kit) -> String {
         let title = self.title.clone().filter(|t| !t.is_empty());
         title.unwrap_or_else(|| kit.ext::<ExportMessages>().file_diagram.clone())
@@ -87,19 +88,17 @@ impl Exportable for DiagramState {
     }
 }
 
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 mod large {
     use super::{SheetCell, maybe, network, text};
     use crate::model::export::Sheet;
-    use crate::model::graph::PortRef;
     use crate::model::time::Zone;
     use crate::view::export::Exportable;
-    use crate::view::graph::systems::word;
-    use crate::view::graph::{NetworkMapState, NodeEditorState, TopologyState, TreeDiagramState};
     use crate::view::messages::{ExportMessages, GraphMessages};
     use rune_kit::Kit;
 
-    impl Exportable for NetworkMapState {
+    #[cfg(feature = "network-map")]
+    impl Exportable for crate::view::graph::NetworkMapState {
         fn export_name(&self, kit: &Kit) -> String {
             kit.ext::<ExportMessages>().file_network.clone()
         }
@@ -124,7 +123,8 @@ mod large {
         }
     }
 
-    impl Exportable for NodeEditorState {
+    #[cfg(feature = "flow-editor")]
+    impl Exportable for crate::view::graph::NodeEditorState {
         fn export_name(&self, kit: &Kit) -> String {
             kit.ext::<ExportMessages>().file_flow.clone()
         }
@@ -136,7 +136,8 @@ mod large {
                 let [id, name] = [n.id().as_str(), n.name()].map(text);
                 [id, name, maybe(kind), SheetCell::Empty]
             });
-            let end = |port: &PortRef| text(&format!("{}/{}", port.node, port.port));
+            let end =
+                |port: &crate::model::graph::PortRef| text(&format!("{}/{}", port.node, port.port));
             let links = flow.links().map(|l| {
                 let id = text(l.id().as_str());
                 [id, SheetCell::Empty, end(l.from()), end(l.to())]
@@ -146,7 +147,8 @@ mod large {
         }
     }
 
-    impl Exportable for TopologyState {
+    #[cfg(feature = "topology")]
+    impl Exportable for crate::view::graph::TopologyState {
         fn export_name(&self, kit: &Kit) -> String {
             kit.ext::<ExportMessages>().file_systems.clone()
         }
@@ -179,13 +181,14 @@ mod large {
             let states_of = own.chain(topology.connections().iter().map(|c| c.health()));
             for (row, health) in out.rows.iter_mut().zip(states_of) {
                 row.resize(last, SheetCell::Empty);
-                row.push(text(word(health, &states)));
+                row.push(text(crate::view::graph::systems::word(health, &states)));
             }
             Some(out)
         }
     }
 
-    impl Exportable for TreeDiagramState {
+    #[cfg(feature = "tree-diagram")]
+    impl Exportable for crate::view::graph::TreeDiagramState {
         fn export_name(&self, kit: &Kit) -> String {
             kit.ext::<ExportMessages>().file_tree.clone()
         }

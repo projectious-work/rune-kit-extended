@@ -4,10 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::walk::{Expect, far_enough};
 use super::{
-    Group, Read, Say, SourceOption, Speech, Start, Value, Walk, Word, before_caret, lines,
-    notation, option,
+    FUNCTIONS, Group, Read, Say, SourceOption, Speech, Start, Value, Walk, Word, before_caret,
+    lines, notation, option,
 };
-use crate::model::drawing::figure::FUNCTIONS;
 
 pub(super) const POINT: &str = "to the right and down";
 pub(super) const JOINT: &str = "a point of another line";

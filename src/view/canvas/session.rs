@@ -327,6 +327,7 @@ fn part(sign: &'static Icon, words: String, strong: bool, kit: &Kit) -> El {
         )
 }
 
+#[cfg(feature = "canvas-session")]
 /// How the session stands, above the drawing. A press opens the panel.
 pub(super) fn strip<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> Vec<El> {
     let messages = kit.ext::<CanvasVoteMessages>();
@@ -509,6 +510,7 @@ fn hidden<S: 'static>(
     section(&messages.hidden, parts, kit)
 }
 
+#[cfg(feature = "canvas-session")]
 /// The panel.
 pub(super) fn panel<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
     let messages = kit.ext::<CanvasVoteMessages>();

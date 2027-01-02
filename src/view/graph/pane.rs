@@ -102,7 +102,7 @@ pub(super) fn least(viewport: [f32; 2], kit: &Kit) -> f32 {
 }
 
 /// Whether the pane `key` is that of a phone.
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 pub(super) fn narrow(key: &str, kit: &Kit) -> bool {
     viewport(key, kit)[0] < phone(kit)
 }

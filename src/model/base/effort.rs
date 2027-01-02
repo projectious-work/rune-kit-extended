@@ -4,19 +4,19 @@
 //! Everyday text stays far below the limits. What stands together is measured together, because many
 //! texts below a limit can be too much as well as one above it.
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use std::borrow::Cow;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use std::collections::VecDeque;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::OnceLock;
 
 mod orphans;
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use super::unseen::code;
 use super::unseen::is_unseen;
 use orphans::{Orphans, RARE, STANDS};
@@ -25,40 +25,40 @@ use orphans::{Orphans, RARE, STANDS};
 const MOST: usize = 300_000_000;
 
 /// Work that no number of texts in view turns into a stop.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const LITTLE: usize = 100_000;
 
 /// The most letters that are shown of a text over the limit, or that one piece of it holds.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const SHOWN: usize = 1_000;
 
 /// The most letters of a name on one line, those of them that make room for marks, and how many such names are
 /// in view at the same time.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const NAME: usize = 200;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const NAME_PLACES: usize = 60;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const NAMES: usize = 50;
 
 /// The work of the texts in one row of a long list: two everyday sentences in every script.
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 const ROW: usize = MOST / 25;
 
 /// The most marks that cost much each in a text that ends early.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const MARKS: usize = 10;
 
 /// A text of a cell up to this many bytes is drawn whole unless it is slow.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 const SHORT: usize = 200;
 
 /// The most marks and rare signs in a narrow cell that is too much with the others in view.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 const CELL_MARKS: usize = 4;
 
 /// The letters of one piece of a text that is shown in part.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 const PIECE: usize = 100;
 
 /// Whether two neighbours can become one glyph, which moves all that follows. Signs, invisible
@@ -236,14 +236,14 @@ const PILED_ALL: usize = 500 * MARK_UNITS;
 
 /// The most marks of texts that do not break into lines and are laid out together. There letters without
 /// marks make no room, because they can stand beside the view.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const PILED_BESIDE: usize = 2_000 * MARK_UNITS;
 
 /// How many letters without marks have a place in a line of unknown width: in a table and its headers,
 /// and in the title of a task or a row.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 const PLACES: usize = 25;
-#[cfg(feature = "embeds")]
+#[cfg(feature = "document-embeds")]
 const TITLE_PLACES: usize = 60;
 
 impl Piled {
@@ -254,7 +254,7 @@ impl Piled {
     }
 
     /// The same for a text that may take one of so many equal shares.
-    #[cfg(feature = "notices")]
+    #[cfg(feature = "notices-base")]
     fn add_share(&mut self, text: &str, shares: usize) -> bool {
         (self.word, self.after_space) = (0, false);
         text.chars().any(|c| {
@@ -277,7 +277,7 @@ impl Piled {
     }
 
     /// Adds a text on one line, of which this many letters have a place. Whether it is too much.
-    #[cfg(any(feature = "embeds", feature = "data-grid"))]
+    #[cfg(any(feature = "document-embeds", feature = "data-grid-base"))]
     fn add_line(&mut self, text: &str, places: usize) -> bool {
         self.over += text.chars().map(above_units).sum::<usize>();
         text.chars().for_each(|c| self.pile(c));
@@ -351,7 +351,7 @@ impl Piled {
 
 /// Whether the lines of a text, which break where they are too long, hold too many marks. Of each line
 /// this many bytes are drawn.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(crate) fn too_many_marks(text: &str, line_bytes: usize) -> bool {
     let mut piled = Piled::default();
     let drawn = |line: &str| line.floor_char_boundary(line_bytes);
@@ -487,7 +487,7 @@ fn script(c: char) -> usize {
 
 /// What a mark counts in a cell that is too much with the others in view: at least one mark of no
 /// single script for each of its parts, and two where few fonts can draw it.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 fn shown_units(c: char) -> usize {
     let rare = if is_rare(c) { 2 * MARK_UNITS } else { 0 };
     (parts(c) * MARK_UNITS).max(mark_units(c)).max(rare)
@@ -605,9 +605,9 @@ fn measure(text: &str) -> Measure {
 /// The work to lay out one paragraph.
 #[cfg(any(
     test,
-    feature = "data-grid",
-    feature = "diagrams",
-    feature = "document-view"
+    feature = "data-grid-base",
+    feature = "diagrams-base",
+    feature = "document-reader"
 ))]
 fn layout_work(text: &str) -> usize {
     // So short that it does not matter how many there are.
@@ -618,15 +618,15 @@ fn layout_work(text: &str) -> usize {
 }
 
 /// The lines of code that are drawn together at most.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 const LINES: usize = 64;
 
 /// The letters of a word that is much longer than a line.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 const LONG_WORD: usize = 1_000;
 
 /// Whether a line can end at this letter: at a space, and anywhere in scripts without spaces.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 fn breaks(c: char) -> bool {
     c.is_whitespace()
         || c.is_ascii()
@@ -634,7 +634,7 @@ fn breaks(c: char) -> bool {
 }
 
 /// The work to lay out letters that nothing makes slow, and for each beyond ASCII this much.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 fn letters_work(text: &str, letter: usize) -> usize {
     let work = |c: char| match c {
         'a'..='z' | 'A'..='Z' | '0'..='9' | ' ' => 200,
@@ -648,7 +648,7 @@ fn letters_work(text: &str, letter: usize) -> usize {
 }
 
 /// The work of a line of code. Its letters never join, so only marks count.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 fn code_work(line: &str) -> usize {
     if line.is_ascii() {
         return 0;
@@ -659,7 +659,7 @@ fn code_work(line: &str) -> usize {
 
 /// The rows of a table that are in view together, with their marks. A wide table is scrolled to the side,
 /// so other columns make no room for the marks of one.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 #[derive(Default)]
 pub(crate) struct Rows {
     /// The lines and the marks of each of the last rows.
@@ -668,7 +668,7 @@ pub(crate) struct Rows {
     marks: usize,
 }
 
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 impl Rows {
     /// The lines that are in view together.
     const LINES: usize = 40;
@@ -699,7 +699,7 @@ impl Rows {
 }
 
 /// The letters of a text without those that stand beside the view because their word is too long.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 fn broken_letters(text: &str) -> usize {
     let mut word = 0;
     let fits = |&c: &char| {
@@ -713,13 +713,17 @@ fn broken_letters(text: &str) -> usize {
 }
 
 /// Adds up the work of texts that are read or drawn together.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 #[derive(Default)]
 pub(crate) struct Sum {
     work: usize,
-    #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+    #[cfg(any(
+        feature = "data-grid-base",
+        feature = "diagrams-base",
+        feature = "document-reader"
+    ))]
     rare: Rare,
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     piled: Piled,
     /// The marks of the texts that do not break into lines.
     beside: usize,
@@ -727,11 +731,11 @@ pub(crate) struct Sum {
     lines: VecDeque<usize>,
 }
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 impl Sum {
     /// Adds a text of a data block. Whether it is too much: several blocks are in view together, and
     /// each writes some of its texts more than once.
-    #[cfg(feature = "embeds")]
+    #[cfg(feature = "document-embeds")]
     pub(crate) fn block_text(&mut self, text: &str) -> bool {
         self.work = self.work.saturating_add(layout_work(text));
         // Marks of rare scripts are laid out once, however often their text is written.
@@ -742,7 +746,11 @@ impl Sum {
 
     /// Adds a text that is in view with all the others, such as a label of a diagram. Whether it is
     /// too much.
-    #[cfg(any(feature = "data-grid", feature = "diagrams", feature = "document-view"))]
+    #[cfg(any(
+        feature = "data-grid-base",
+        feature = "diagrams-base",
+        feature = "document-reader"
+    ))]
     pub(crate) fn text(&mut self, text: &str) -> bool {
         let work = layout_work(text).saturating_add(self.rare.work(text));
         self.work = self.work.saturating_add(work);
@@ -752,7 +760,7 @@ impl Sum {
 
     /// Adds the search for the web addresses of a text, which is done for the whole document at
     /// once. Whether it is too much.
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     pub(crate) fn links(&mut self, text: &str) -> bool {
         self.work = self.work.saturating_add(link_work(text));
         self.work > MOST
@@ -760,7 +768,7 @@ impl Sum {
 
     /// Adds a text that is laid out whole with all the others, however far it is from the view. Here
     /// the letters count too. Whether it is too much.
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     pub(crate) fn whole(&mut self, text: &str) -> bool {
         // Marks of rare scripts cost much only where they are drawn, which `paragraph` counts.
         self.work = self.work.saturating_add(letters_work(text, 2_000));
@@ -778,7 +786,7 @@ impl Sum {
 
     /// Adds a paragraph of a document with this number of styles. Whether it is too much. Most
     /// paragraphs count alone; those with marks without a letter count together.
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     pub(crate) fn paragraph(&mut self, text: &str, styles: usize) -> bool {
         let measure = measure(text);
         let work = measure.work();
@@ -806,7 +814,7 @@ impl Sum {
 
     /// Adds the words for a picture. They are shown only if the picture is missing, so they make no room for
     /// the marks of other texts.
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     pub(crate) fn picture(&mut self, words: &str) -> bool {
         let before = self.piled;
         let slow = self.paragraph(words, 0);
@@ -830,7 +838,7 @@ impl Sum {
 }
 
 /// The work of finding the web addresses of a text.
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 fn link_work(text: &str) -> usize {
     let work = |word: &str| {
         let starts = word.matches("://").count() + word.matches("www.").count();
@@ -847,7 +855,7 @@ fn link_work(text: &str) -> usize {
 }
 
 /// The first letters of a text and an ellipsis.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 fn begin(text: &mut String, letters: usize) {
     if let Some((end, _)) = text.char_indices().nth(letters) {
         text.truncate(end);
@@ -856,7 +864,7 @@ fn begin(text: &mut String, letters: usize) {
 }
 
 /// The text to show where others stand beside it: one that is much work ends early.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(crate) fn brief(mut text: String) -> String {
     let (mut measure, mut rare) = (Measure::new(), 0);
     let fits = text.chars().take(SHOWN).take_while(|&c| {
@@ -875,7 +883,7 @@ pub(crate) fn brief(mut text: String) -> String {
 /// A name on one line, such as the title of a task. It ends where no line shows more of it, and one with
 /// more marks than letters have room for earlier. As many as a view has lines are no work together,
 /// so a view needs no [`Room`] for them.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(crate) fn name(text: &str) -> Cow<'_, str> {
     name_of(text, MARKS, NAME).0
 }
@@ -883,10 +891,10 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
 /// The texts in one row of a table or on one card, of which a view shows many at the same time.
 /// Together they have about as many marks that cost much as one name, and each of them may have
 /// [`RowTexts::LEAST`]. So a row looks the same wherever it stands in the view.
-#[cfg(any(feature = "charts-core", feature = "operations"))]
+#[cfg(any(feature = "charts-base", feature = "operations-base"))]
 pub(crate) struct RowTexts(usize);
 
-#[cfg(any(feature = "charts-core", feature = "operations"))]
+#[cfg(any(feature = "charts-base", feature = "operations-base"))]
 impl RowTexts {
     const LEAST: usize = 3;
 
@@ -909,7 +917,7 @@ impl RowTexts {
 
 /// A name with at most this many marks that cost much and this many letters, and how many of the marks it
 /// has.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 fn name_of(text: &str, most: usize, letters: usize) -> (Cow<'_, str>, usize) {
     let mut marks = 0;
     let (mut measure, mut piled, mut rare, mut wide) = (Measure::new(), Piled::default(), 0, 0);
@@ -945,17 +953,17 @@ fn name_of(text: &str, most: usize, letters: usize) -> (Cow<'_, str>, usize) {
 }
 
 /// All that one document may hold of marks that cost much, in the parts of [`density`].
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 pub(crate) const DENSE: usize = 1_000;
 
 /// From this part on a text counts with the others of its view. Everyday text stays below it in every script.
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 const DENSE_LEAST: usize = DENSE / NAMES;
 
 /// How much a text that breaks into lines takes of what one document may hold of marks that no letter makes
 /// room for, in parts of [`DENSE`]. Everyday text takes nothing, however long it is: each letter makes a
 /// little more room here than in a document, where the marks of a long text may add up.
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 pub(crate) fn density(text: &str) -> usize {
     if text.is_ascii() {
         return 0;
@@ -976,18 +984,18 @@ pub(crate) fn density(text: &str) -> usize {
 
 /// The text with a code in place of each mark that no letter makes room for, but for a few. It is then as
 /// quick to draw as everyday text, and nothing of it is lost.
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 pub(crate) fn thinned(text: &str) -> String {
     thinned_from(text, DENSE_LEAST, MARKS)
 }
 
 /// The same for a name that stands with hundreds of others: fewer of its marks stay.
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 pub(crate) fn thinned_name(text: &str) -> String {
     thinned_from(text, DENSE_LEAST / 2, 2)
 }
 
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 fn thinned_from(text: &str, least: usize, most_alone: usize) -> String {
     let (mut dense, mut alone) = (Dense::default(), 0);
     let mut out = String::with_capacity(text.len());
@@ -1010,7 +1018,7 @@ fn thinned_from(text: &str, least: usize, most_alone: usize) -> String {
 }
 
 /// The marks of a text so far.
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 #[derive(Default)]
 struct Dense {
     piled: Piled,
@@ -1019,7 +1027,7 @@ struct Dense {
     letters: u8,
 }
 
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 impl Dense {
     fn begin_line(&mut self) {
         self.measure = Measure::new();
@@ -1047,7 +1055,7 @@ impl Dense {
 
 /// How many everyday letters a text counts as when it gets another size. Those of scripts that join, or
 /// that carry their vowels, are more work.
-#[cfg(feature = "diagrams")]
+#[cfg(feature = "diagrams-base")]
 pub(crate) fn letters(text: &str) -> usize {
     let one = |c: char| match u32::from(c) {
         0x0900..=0x109F | 0x1700..=0x1CFF | 0xA800..=0xABFF | 0x1_0A00..=0x1_EFFF => 40,
@@ -1058,10 +1066,10 @@ pub(crate) fn letters(text: &str) -> usize {
 }
 
 /// What the texts that one view shows at the same time may cost together.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(crate) struct Room(Cell<usize>, RefCell<Rare>, Cell<Piled>);
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 impl Room {
     /// The room of a view that is built now.
     pub(crate) fn new() -> Room {
@@ -1069,20 +1077,20 @@ impl Room {
     }
 
     /// The room for the summary of a data block, of which several are in view.
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     pub(crate) fn of_block() -> Room {
         Room(Cell::new(MOST / 30), RefCell::default(), Cell::default())
     }
 
     /// The room of one row of a long list, of which about [`NAMES`] are built at the same time. Rows with
     /// rooms of their own look the same wherever the user scrolls.
-    #[cfg(feature = "notices")]
+    #[cfg(feature = "notices-base")]
     pub(crate) fn of_row() -> Room {
         Room(Cell::new(ROW), RefCell::default(), Cell::default())
     }
 
     /// The text of such a row to show.
-    #[cfg(feature = "notices")]
+    #[cfg(feature = "notices-base")]
     pub(crate) fn row_text(&self, text: String) -> String {
         let fits = self.holds(|piled| piled.add_share(&text, NAMES)) && self.lays_out(&text);
         if fits { text } else { brief(text) }
@@ -1094,7 +1102,7 @@ impl Room {
     }
 
     /// The same for a text on one line, of which this many letters have a place.
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     fn takes_line(&self, text: &str, places: usize) -> bool {
         self.holds(|piled| piled.add_line(text, places)) && self.lays_out(text)
     }
@@ -1131,7 +1139,7 @@ impl Room {
     }
 
     /// The text to show on one line: a long one ends early too, because the rest has no place.
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     pub(crate) fn line(&self, mut text: String) -> String {
         if text.chars().nth(SHOWN).is_some() {
             begin(&mut text, SHOWN);
@@ -1146,7 +1154,7 @@ impl Room {
     /// The text of a cell that is `width` points wide and one line high. Of a long or slow text only
     /// the letters that have a place are drawn. Of one that is too much work with the others in view,
     /// `text` holds the first 1,000 letters (`DGR-043`).
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     pub(crate) fn cell(&self, mut text: String, width: f32) -> CellText {
         let seen = seen(&text, width);
         let (drawn, hidden) = text.split_at_checked(seen).unwrap_or((&text, ""));
@@ -1184,7 +1192,7 @@ impl Room {
 }
 
 /// The everyday letters that have a place in this width.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 fn letters_in(width: f32) -> usize {
     (1..=SHOWN)
         .take_while(|&letters| letters as f32 * 6.0 <= width)
@@ -1193,7 +1201,7 @@ fn letters_in(width: f32) -> usize {
 }
 
 /// Where the letters end that have a place in this width, as a number of bytes.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 fn seen(text: &str, width: f32) -> usize {
     let mut orphans = Orphans::default();
     let (mut left, mut alone) = (width, 0);
@@ -1225,7 +1233,7 @@ fn seen(text: &str, width: f32) -> usize {
 }
 
 /// The text of a cell.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(crate) enum CellText {
     /// All of it.
     Whole(String),
@@ -1238,7 +1246,7 @@ pub(crate) enum CellText {
     },
 }
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 impl Room {
     /// The text with a code in place of each mark that is too much with the others in view. Nothing of it
     /// is lost, and it is quick to draw.
@@ -1273,13 +1281,17 @@ impl Room {
 }
 
 /// Whether a text that stands alone, such as in a field, is too much work.
-#[cfg(any(feature = "assistant", feature = "canvas", feature = "editors"))]
+#[cfg(any(
+    feature = "ai-conversation",
+    feature = "free-canvas",
+    feature = "editors-base"
+))]
 pub(crate) fn slow_layout(text: &str) -> bool {
     !Room::new().takes(text)
 }
 
 /// Whether a text of lines, of which those near the view are laid out together, is too much work.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(crate) fn slow_code(text: &str) -> bool {
     let mut sum = Sum::default();
     if text.lines().any(|line| sum.code_line(line)) {
@@ -1297,14 +1309,14 @@ pub(crate) fn slow_code(text: &str) -> bool {
 
 /// Whether a text has a line with so many invisible characters and marks that reading it takes long. How
 /// many are drawn together does not count.
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 pub(crate) fn slow_line(text: &str) -> bool {
     text.lines().any(|line| code_work(line) > MOST)
 }
 
 /// Whether blocks of texts that break into lines, each text with the number of its styles, are too much
 /// work. The blocks near the view are laid out together.
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 pub(crate) fn slow_prose<'a, T>(blocks: impl Iterator<Item = T>) -> bool
 where
     T: IntoIterator<Item = (&'a str, usize)>,
@@ -1341,7 +1353,7 @@ where
 }
 
 /// The work of the signs that join in a paragraph. Its marks count in `Piled`, for all paragraphs together.
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 fn joined_work(text: &str) -> usize {
     let (mut long, mut joined, mut last) = (0_usize, 0_usize, ' ');
     for c in text.chars() {
@@ -1353,10 +1365,10 @@ fn joined_work(text: &str) -> usize {
 }
 
 /// The most dollar signs and backslashes of one text, which bound the time to find its formulas.
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 const FORMULA_SIGNS: usize = 4_000;
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 fn pieces(text: &str) -> Vec<&str> {
     let (mut out, mut rest) = (Vec::new(), text);
     while let Some((most, _)) = rest.char_indices().nth(SHOWN) {
@@ -1378,7 +1390,7 @@ mod tests {
         layout_work(text) > MOST
     }
 
-    #[cfg(any(feature = "charts-core", feature = "operations"))]
+    #[cfg(any(feature = "charts-base", feature = "operations-base"))]
     #[test]
     fn sec006_the_texts_of_a_row_share_the_marks_that_cost_much() {
         let dense = "క్ష్మ్యై".repeat(50);
@@ -1402,7 +1414,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "notices")]
+    #[cfg(feature = "notices-base")]
     #[test]
     fn a_row_of_a_long_list_holds_everyday_texts_whole_and_ends_dense_ones_early() {
         for part in [
@@ -1456,7 +1468,7 @@ mod tests {
             let text: String = part.chars().cycle().take(5_000).collect();
             assert!(!slow_layout(&text), "{part}");
         }
-        #[cfg(feature = "document-view")]
+        #[cfg(feature = "document-reader")]
         assert!(!Sum::default().links(&prose.repeat(10_000)));
     }
 
@@ -1481,7 +1493,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     #[test]
     fn code_may_hold_long_lines_but_not_of_marks() {
         assert_eq!(code_work(&"a => b;".repeat(500_000)), 0);
@@ -1489,7 +1501,7 @@ mod tests {
         assert!(code_work(&"\u{200d}\t".repeat(20_000)) > MOST);
     }
 
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     #[test]
     fn texts_that_stop_the_link_reader_are_found() {
         assert!(Sum::default().links(&"http://a.b".repeat(15_000)));
@@ -1498,7 +1510,7 @@ mod tests {
         assert!(Sum::default().links(&closed));
     }
 
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     #[test]
     fn the_pieces_of_a_slow_text_are_quick_and_hold_all_of_it() {
         assert_eq!(Room::new().whole(&"a ".repeat(50_000)).len(), 1);
@@ -1510,7 +1522,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     #[test]
     fn a_slow_text_is_shown_in_part() {
         let room = Room::new();
@@ -1523,7 +1535,7 @@ mod tests {
     }
 
     // Many texts, each of which would be quick alone, share the room of the view.
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     #[test]
     fn texts_in_view_together_share_their_room() {
         let (room, text) = (Room::new(), "<-".repeat(4_000));
@@ -1535,7 +1547,7 @@ mod tests {
         assert!((0..100_000).all(|_| room.text(prose.clone()) == prose));
     }
 
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     #[test]
     fn dgr043_a_cell_over_the_room_shows_its_first_thousand_letters() {
         let room = Room::new();
@@ -1564,7 +1576,7 @@ mod tests {
         assert_eq!(pieces.concat().chars().count(), 5);
     }
 
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     #[test]
     fn dgr043_a_long_everyday_text_keeps_all_of_it() {
         let room = Room::new();
@@ -1583,7 +1595,7 @@ mod tests {
     }
 
     // Long texts of letters that nothing makes slow.
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     #[test]
     fn what_is_laid_out_together_is_added_up() {
         // Everyday text of any script fills 60 long paragraphs.
@@ -1721,7 +1733,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     #[test]
     fn cells_with_too_many_marks_in_view_show_few_of_them() {
         for part in PILES {
@@ -1749,7 +1761,7 @@ mod tests {
     }
 
     /// Where the room is used up, a wide cell shows more marks, but fewer of those that count more.
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     #[test]
     fn dgr050_a_wide_cell_shows_few_marks_that_count_much() {
         let shown = |part: &str, width: f32| {
@@ -1779,7 +1791,7 @@ mod tests {
     fn letters_beside_the_view_make_no_room_for_marks() {
         for part in PILES {
             let line = format!("{}{}", part.repeat(50), "a".repeat(2_000));
-            #[cfg(feature = "document-view")]
+            #[cfg(feature = "document-reader")]
             {
                 let many = |sum: &mut Sum| (0..60).any(|_| sum.code_line(&line));
                 assert!(many(&mut Sum::default()), "{part}");
@@ -1793,12 +1805,12 @@ mod tests {
                 let mut sum = Sum::default();
                 assert!((0..200).any(|_| sum.paragraph(&part.repeat(20), 0) || sum.picture(&line)));
             }
-            #[cfg(feature = "diagrams")]
+            #[cfg(feature = "diagrams-base")]
             {
                 let mut sum = Sum::default();
                 assert!((0..100).any(|_| sum.text(&line)), "{part}");
             }
-            #[cfg(feature = "data-grid")]
+            #[cfg(feature = "data-grid-base")]
             {
                 let room = Room::new();
                 let shown = (0..300).map(|_| room.line(part.repeat(20) + &"a".repeat(900)));
@@ -1809,7 +1821,7 @@ mod tests {
                 );
             }
         }
-        #[cfg(feature = "document-view")]
+        #[cfg(feature = "document-reader")]
         {
             let row = ["漢\u{302a}\u{302b}\u{302c}".repeat(40), "a".repeat(9_000)];
             let mut rows = Rows::default();
@@ -1828,7 +1840,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     #[test]
     fn too_many_marks_are_written_as_codes_and_none_is_lost() {
         for part in PILES {
@@ -1850,7 +1862,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     #[test]
     fn a_document_may_hold_any_number_of_everyday_paragraphs() {
         let mut sum = Sum::default();
@@ -1868,7 +1880,7 @@ mod tests {
         assert!((0..100).any(|_| sum.paragraph(&short, 0)));
     }
 
-    #[cfg(feature = "assistant")]
+    #[cfg(feature = "ai-conversation")]
     #[test]
     fn everyday_text_takes_nothing_of_a_conversation() {
         for part in [
@@ -1889,7 +1901,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "assistant")]
+    #[cfg(feature = "ai-conversation")]
     #[test]
     fn a_dense_text_keeps_all_of_it_and_is_everyday_work_when_thinned() {
         for part in [

@@ -12,6 +12,7 @@ use super::month::dot;
 use super::over::{Quick, Submenu, Target, Then};
 use super::sheet::reminder_text;
 use super::state::{SCALES, ScheduleEvent, ScheduleMode, ScheduleState};
+use super::words::busy_text;
 use crate::model::base::effort::{self, name};
 use crate::model::schedule::{Answer, Busy, OccurrenceId, Scope, When};
 use crate::view::messages::{DateStyle, InputMessages, ScheduleMessages, fill};
@@ -21,16 +22,6 @@ use crate::view::tokens::{Design, measures};
 const ASK: f32 = 440.0;
 /// The reminders to choose from, in minutes.
 pub(super) const REMINDERS: [u32; 7] = [0, 5, 10, 15, 30, 60, 1_440];
-
-pub(super) fn busy_text(own: &ScheduleMessages, busy: Busy) -> &String {
-    match busy {
-        Busy::Free => &own.free,
-        Busy::Elsewhere => &own.elsewhere,
-        Busy::Tentative => &own.tentative,
-        Busy::Busy => &own.busy,
-        Busy::Away => &own.away,
-    }
-}
 
 fn mode_text(own: &ScheduleMessages, mode: ScheduleMode) -> (&'static str, &String) {
     match mode {

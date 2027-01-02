@@ -149,7 +149,7 @@ texts! {
     }
 }
 
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 texts! {
     /// The texts of the print view and of the pages, in English by default.
     PrintMessages {

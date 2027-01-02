@@ -9,7 +9,7 @@ use crate::model::math::MathStyle;
 use crate::view::render::formula_drawing;
 use crate::view::tokens::text_roles;
 
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
 mod input;
 mod kept;
@@ -85,7 +85,7 @@ impl MathView {
     }
 
     /// What a copy holds instead of the source alone, for a formula among the text of a document.
-    #[cfg(feature = "document-view")]
+    #[cfg(feature = "document-reader")]
     pub(in crate::view) fn copied(mut self, text: String) -> Self {
         self.copied = Some(text);
         self

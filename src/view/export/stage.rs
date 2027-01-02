@@ -136,7 +136,7 @@ impl PictureState {
 
     /// The same as [`PictureState::request`] for content that looks the same from its first layout
     /// on.
-    #[cfg(feature = "print")]
+    #[cfg(feature = "print-view")]
     pub(in crate::view) fn request_still(
         &mut self,
         size: [f32; 2],

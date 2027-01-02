@@ -8,15 +8,20 @@ use rune::{El, Key, KeyEvent, LiveRegion, ScrollSpec, TextEdit, Tx, col, el, row
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, TextInput, glyphs};
 
 use super::camera::Camera;
+#[cfg(feature = "canvas-create")]
 use super::create_panel::{CreateItem, CreatePanel, CreateState};
+#[cfg(feature = "canvas-library")]
 use super::library_panel::{LibraryEvent, LibraryPanel, LibraryState};
 use super::look_panel::{LOOK_PANEL_WIDTH, LookPanel, LookPanelState};
 use super::object::ObjectState;
 use super::overview::{ContentsList, OverviewMap, OverviewState};
 use super::paint::Colors;
+#[cfg(feature = "canvas-poker")]
 use super::poker::{self, PokerPanel};
 use super::presence;
+#[cfg(feature = "canvas-comments")]
 use super::remarks;
+#[cfg(feature = "canvas-slides")]
 use super::slides::{DrawPart, Presentation, SlideList, SlidesEvent, SlidesState};
 use super::state::CanvasState;
 use super::tool::CanvasTool;
@@ -46,21 +51,49 @@ const SHARE: f32 = 0.45;
 #[non_exhaustive]
 pub enum CanvasPanel {
     /// Shapes, objects and templates to put on the canvas.
+    #[cfg(feature = "canvas-create")]
     Create,
     /// All that stands on the canvas, in the order in which one reads it.
     Contents,
     /// The frames as slides, and the start of the presentation.
+    #[cfg(feature = "canvas-slides")]
     Slides,
     /// Drawings that the user keeps, to put them on a canvas again.
+    #[cfg(feature = "canvas-library")]
     Library,
     /// The conversations about places of the drawing.
+    #[cfg(feature = "canvas-comments")]
     Remarks,
     /// The timer, votings and hidden writing.
+    #[cfg(feature = "canvas-session")]
     Session,
     /// The look of what is chosen, or of what is drawn next.
     Look,
     /// Planning poker for what is chosen.
+    #[cfg(feature = "canvas-poker")]
     Poker,
+}
+
+impl CanvasPanel {
+    /// Whether it is there on a drawing that can only be read.
+    pub(super) fn looks(self) -> bool {
+        match self {
+            CanvasPanel::Contents => true,
+            CanvasPanel::Look => false,
+            #[cfg(feature = "canvas-create")]
+            CanvasPanel::Create => false,
+            #[cfg(feature = "canvas-library")]
+            CanvasPanel::Library => false,
+            #[cfg(feature = "canvas-slides")]
+            CanvasPanel::Slides => true,
+            #[cfg(feature = "canvas-comments")]
+            CanvasPanel::Remarks => true,
+            #[cfg(feature = "canvas-session")]
+            CanvasPanel::Session => true,
+            #[cfg(feature = "canvas-poker")]
+            CanvasPanel::Poker => true,
+        }
+    }
 }
 
 /// Which panels are open, and what the user does in them.
@@ -70,15 +103,20 @@ pub(super) struct Panels {
     side: Option<CanvasPanel>,
     look_open: bool,
     pub(super) map: bool,
+    #[cfg(feature = "canvas-create")]
     create: CreateState,
+    #[cfg(feature = "canvas-library")]
     library: LibraryState,
+    #[cfg(feature = "canvas-library")]
     /// Whether the library is that of the host, or that of this crate with the names of the language.
     named: bool,
     /// What the user looks for on the canvas.
     pub(super) query: TextEdit,
     look: LookPanelState,
+    #[cfg(feature = "canvas-slides")]
     pub(super) slides: SlidesState,
     pub(super) overview: OverviewState,
+    #[cfg(feature = "canvas-poker")]
     pub(super) poker: PokerPanel,
 }
 
@@ -88,19 +126,32 @@ impl Default for Panels {
             side: None,
             look_open: false,
             map: false,
+            #[cfg(feature = "canvas-create")]
             create: CreateState::default(),
+            #[cfg(feature = "canvas-library")]
             library: LibraryState::default(),
+            #[cfg(feature = "canvas-library")]
             named: false,
             query: TextEdit::default(),
             look: LookPanelState::default(),
+            #[cfg(feature = "canvas-slides")]
             slides: SlidesState::default(),
             overview: OverviewState::default(),
+            #[cfg(feature = "canvas-poker")]
             poker: PokerPanel::new(),
         }
     }
 }
 
 impl Panels {
+    /// Whether the presentation runs.
+    pub(super) fn presents(&self) -> bool {
+        #[cfg(feature = "canvas-slides")]
+        return self.slides.presents().is_some();
+        #[cfg(not(feature = "canvas-slides"))]
+        false
+    }
+
     pub(super) fn is_open(&self, panel: CanvasPanel) -> bool {
         match panel {
             CanvasPanel::Look => self.look_open,
@@ -115,17 +166,20 @@ impl Panels {
 }
 
 impl CanvasState {
+    #[cfg(feature = "canvas-library")]
     /// The library of drawings beside the canvas. It begins with some of this crate.
     pub fn library(&self) -> &LibraryState {
         &self.panels.library
     }
 
+    #[cfg(feature = "canvas-library")]
     /// The library, to set another one or to read a file into it.
     pub fn library_mut(&mut self) -> &mut LibraryState {
         self.panels.named = true;
         &mut self.panels.library
     }
 
+    #[cfg(feature = "canvas-library")]
     /// Gives the drawings of this crate the names of the language, before they show for the first time.
     pub(super) fn name_library(&mut self, messages: &CanvasLibraryMessages) {
         if !std::mem::replace(&mut self.panels.named, true) {
@@ -144,10 +198,13 @@ impl CanvasState {
         let alone = self.room.get()[0] < TWO;
         let name = Rc::clone(&self.name.borrow());
         let panels = &mut self.panels;
+        #[cfg(feature = "canvas-create")]
         panels.create.set_key(format!("{name}/create"));
         panels.look.set_key(format!("{name}/look"));
+        #[cfg(feature = "canvas-library")]
         panels.library.set_key(format!("{name}/library"));
         self.talk.set_key(format!("{name}/remarks"));
+        #[cfg(feature = "canvas-comments")]
         let had = panels.side == Some(CanvasPanel::Remarks);
         match (panel, open) {
             (CanvasPanel::Look, true) => {
@@ -167,6 +224,7 @@ impl CanvasState {
                 }
             }
         }
+        #[cfg(feature = "canvas-comments")]
         if had && panels.side != Some(CanvasPanel::Remarks) {
             self.talk.put_away();
         }
@@ -265,6 +323,7 @@ impl CanvasState {
 /// The least width in which two panels stand beside the drawing, in points.
 const TWO: f32 = 920.0;
 
+#[cfg(feature = "canvas-slides")]
 /// What draws a part of the drawing for the slides.
 fn draw_part<S: 'static>(
     link: &Link<S>,
@@ -299,6 +358,7 @@ fn draw_part<S: 'static>(
     })
 }
 
+#[cfg(feature = "canvas-slides")]
 /// The presentation over all, while one runs.
 pub(super) fn presentation<S: 'static>(
     link: &Link<S>,
@@ -366,6 +426,14 @@ pub(super) fn beside<S: 'static>(
     let state = (link.get)(s);
     let space = measures(kit).space;
     let map = state.panels.map.then(|| map(link, state, kit));
+    #[cfg(feature = "canvas-session")]
+    let above = super::session::strip(link, state, kit);
+    #[cfg(not(feature = "canvas-session"))]
+    let above: Option<El> = None;
+    #[cfg(feature = "canvas-poker")]
+    let invites = poker::invitation(link, state, kit);
+    #[cfg(not(feature = "canvas-poker"))]
+    let invites: Option<El> = None;
     // With a key it stays the same element, and keeps the focus, when a panel opens beside it.
     let drawing = col()
         .key(format!("{}/drawing", link.key))
@@ -373,11 +441,11 @@ pub(super) fn beside<S: 'static>(
         .min_w(0.0)
         .min_h(0.0)
         .self_stretch()
-        .children(super::session::strip(link, state, kit))
+        .children(above)
         .child(drawing)
         .children(map)
         .children(presence::notices(link, state, kit))
-        .children(poker::invitation(link, state, kit));
+        .children(invites);
     let [wide, high] = state.room.get();
     let narrow = wide < kit.ext::<Design>().breakpoint.small;
     let side = state.panels.side;
@@ -407,6 +475,48 @@ pub(super) fn beside<S: 'static>(
         .gap(space.related)
 }
 
+impl CanvasPanel {
+    /// The part of its key.
+    fn part(self) -> &'static str {
+        match self {
+            #[cfg(feature = "canvas-create")]
+            CanvasPanel::Create => "create",
+            CanvasPanel::Contents => "contents",
+            #[cfg(feature = "canvas-slides")]
+            CanvasPanel::Slides => "slides",
+            #[cfg(feature = "canvas-library")]
+            CanvasPanel::Library => "library",
+            #[cfg(feature = "canvas-comments")]
+            CanvasPanel::Remarks => "remarks",
+            #[cfg(feature = "canvas-session")]
+            CanvasPanel::Session => "session",
+            CanvasPanel::Look => "look",
+            #[cfg(feature = "canvas-poker")]
+            CanvasPanel::Poker => "poker",
+        }
+    }
+
+    fn title(self, kit: &Kit) -> String {
+        let slides = kit.ext::<CanvasSlidesMessages>();
+        match self {
+            #[cfg(feature = "canvas-create")]
+            CanvasPanel::Create => kit.ext::<CanvasCreateMessages>().title.clone(),
+            CanvasPanel::Contents => slides.contents.clone(),
+            #[cfg(feature = "canvas-slides")]
+            CanvasPanel::Slides => slides.slides.clone(),
+            #[cfg(feature = "canvas-library")]
+            CanvasPanel::Library => kit.ext::<CanvasLibraryMessages>().title.clone(),
+            #[cfg(feature = "canvas-comments")]
+            CanvasPanel::Remarks => kit.ext::<CommentMessages>().title.clone(),
+            #[cfg(feature = "canvas-session")]
+            CanvasPanel::Session => kit.ext::<CanvasVoteMessages>().session.clone(),
+            CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
+            #[cfg(feature = "canvas-poker")]
+            CanvasPanel::Poker => kit.ext::<CanvasPokerMessages>().title.clone(),
+        }
+    }
+}
+
 /// A panel with its name and the button that closes it. A height of 0 is that of the drawing.
 fn framed<S: 'static>(
     panel: CanvasPanel,
@@ -418,46 +528,36 @@ fn framed<S: 'static>(
 ) -> El {
     let layout = measures(kit);
     let state = (link.get)(s);
-    let slides = kit.ext::<CanvasSlidesMessages>();
-    let name = match panel {
-        CanvasPanel::Create => kit.ext::<CanvasCreateMessages>().title.clone(),
-        CanvasPanel::Contents => slides.contents.clone(),
-        CanvasPanel::Slides => slides.slides.clone(),
-        CanvasPanel::Library => kit.ext::<CanvasLibraryMessages>().title.clone(),
-        CanvasPanel::Remarks => kit.ext::<CommentMessages>().title.clone(),
-        CanvasPanel::Session => kit.ext::<CanvasVoteMessages>().session.clone(),
-        CanvasPanel::Look => kit.ext::<CanvasLookMessages>().look.clone(),
-        CanvasPanel::Poker => kit.ext::<CanvasPokerMessages>().title.clone(),
-    };
+    let (name, part) = (panel.title(kit), panel.part());
     // The list of the comments has less room at its sides.
-    let padding = if panel == CanvasPanel::Remarks {
+    #[cfg(feature = "canvas-comments")]
+    let narrow = panel == CanvasPanel::Remarks;
+    #[cfg(not(feature = "canvas-comments"))]
+    let narrow = false;
+    let padding = if narrow {
         layout.space.group
     } else {
         layout.space.page
     };
     let body = match panel {
+        #[cfg(feature = "canvas-create")]
         CanvasPanel::Create => create(link, s, width - 2.0 * padding, kit),
         CanvasPanel::Contents => contents(link, state, kit),
+        #[cfg(feature = "canvas-slides")]
         CanvasPanel::Slides => slide_list(link, s, slot, kit),
+        #[cfg(feature = "canvas-library")]
         CanvasPanel::Library => library(link, s, width - 2.0 * padding, kit),
+        #[cfg(feature = "canvas-comments")]
         CanvasPanel::Remarks => remarks::list(link, s, kit),
+        #[cfg(feature = "canvas-session")]
         CanvasPanel::Session => super::session::panel(link, state, kit),
         CanvasPanel::Look => look(link, state, kit),
+        #[cfg(feature = "canvas-poker")]
         CanvasPanel::Poker => poker::panel(link, s, width - 2.0 * padding, kit),
     };
     // These scroll with their edges.
-    let edged = matches!(panel, CanvasPanel::Look | CanvasPanel::Remarks);
+    let edged = narrow || panel == CanvasPanel::Look;
     let body = if edged { body } else { body.min_w(0.0) };
-    let part = match panel {
-        CanvasPanel::Create => "create",
-        CanvasPanel::Contents => "contents",
-        CanvasPanel::Slides => "slides",
-        CanvasPanel::Library => "library",
-        CanvasPanel::Remarks => "remarks",
-        CanvasPanel::Session => "session",
-        CanvasPanel::Look => "look",
-        CanvasPanel::Poker => "poker",
-    };
     let closes = link.clone();
     let least = layout.target;
     let close = IconButton::new(&glyphs::CLOSE)
@@ -510,6 +610,7 @@ fn framed<S: 'static>(
     if height > 0.0 { all.h(height) } else { all }
 }
 
+#[cfg(feature = "canvas-create")]
 fn create<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) -> El {
     let (get, get_mut) = (link.get, link.get_mut);
     let picks = link.clone();
@@ -545,6 +646,7 @@ fn create<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) -> El {
     .build(s, kit)
 }
 
+#[cfg(feature = "canvas-library")]
 fn library<S: 'static>(link: &Link<S>, s: &S, width: f32, kit: &Kit) -> El {
     let (get, get_mut) = (link.get, link.get_mut);
     let does = link.clone();
@@ -716,6 +818,7 @@ fn stops<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
     .build(kit)
 }
 
+#[cfg(feature = "canvas-slides")]
 fn slide_list<S: 'static>(link: &Link<S>, s: &S, slot: Option<&SlotView<S>>, kit: &Kit) -> El {
     let state = (link.get)(s);
     let deck = &state.canvas.deck;

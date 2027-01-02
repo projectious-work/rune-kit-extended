@@ -51,7 +51,7 @@ fn history_key(event: &KeyEvent) -> Option<DataGridEvent> {
 pub(super) type Check<S> = Rc<dyn Fn(&S, &Id, &Id, &CellValue) -> Option<String>>;
 
 /// Takes the chart of a block.
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub(super) type Charts<S> = Rc<dyn Fn(&mut S, crate::model::chart::ChartSpec, &mut Tx)>;
 
 /// Draws the editor of the host for a value.
@@ -72,7 +72,7 @@ pub(super) struct Link<S, R> {
     pub(super) texts: Rc<GridTexts>,
     /// How counts are written; the grid sets it with the texts.
     pub(super) words: Option<Rc<Words>>,
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(super) charts: Option<Charts<S>>,
 }
 
@@ -90,7 +90,7 @@ impl<S, R> Clone for Link<S, R> {
             details: self.details,
             texts: Rc::clone(&self.texts),
             words: self.words.clone(),
-            #[cfg(feature = "charts-core")]
+            #[cfg(feature = "charts-base")]
             charts: self.charts.clone(),
         }
     }
@@ -114,7 +114,7 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
             details: false,
             texts: Rc::default(),
             words: None,
-            #[cfg(feature = "charts-core")]
+            #[cfg(feature = "charts-base")]
             charts: None,
         }
     }

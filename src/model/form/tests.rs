@@ -211,7 +211,11 @@ fn rules_read_text_by_characters_and_shape() {
     assert_eq!(rule(even, "a"), Some(FieldError::Custom("odd".into())));
 }
 
-#[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-base",
+    feature = "data-grid-base",
+    feature = "planning-base"
+))]
 #[test]
 fn date_rules_compare_dates() {
     let specs = vec![

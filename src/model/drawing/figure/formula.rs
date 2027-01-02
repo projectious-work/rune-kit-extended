@@ -1,16 +1,12 @@
 //! A formula in one variable, as a text describes a curve. It holds numbers, x, `+ - * / ^`, parentheses
 //! and a few functions, and nothing else can be called.
 
+use crate::model::drawing::phrase::FUNCTIONS;
 use std::f64::consts::{E, PI};
 use std::ops::Range;
 
 /// The most bytes of a formula, which also limits how deep it goes.
 pub(super) const MOST_FORMULA: usize = 200;
-
-/// The functions, each of one number. Angles are in radians.
-pub(in crate::model::drawing) const FUNCTIONS: [&str; 11] = [
-    "sin", "cos", "tan", "asin", "acos", "atan", "sqrt", "abs", "exp", "ln", "log",
-];
 
 const LONG: &str = "This formula is too long.";
 const SIGN: &str = "This sign cannot stand here in a formula.";

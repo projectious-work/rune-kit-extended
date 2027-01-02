@@ -6,7 +6,7 @@ icon: sitemap
 ---
 
 This page follows the frozen architecture,
-[`rune-kit-extended-architecture@v8`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v8),
+[`rune-kit-extended-architecture@v9`](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/specs/rune-kit-extended-architecture/v9),
 and its [decision records](https://github.com/projectious-work/rune-kit-extended/tree/main/docs/adrs).
 
 ## Dependency direction
@@ -50,7 +50,8 @@ rules of their own to it.
 ## Cargo features
 
 Everything beyond the basics is optional, so an application compiles only what it
-uses. The [reference](reference.md#cargo-features) lists the features.
+uses. Each component, chart and drawing [has a feature](choose-parts.md), and each area turns on all its parts.
+The [reference](reference.md#cargo-features) lists the areas.
 
 ## Design tokens
 

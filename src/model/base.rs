@@ -3,70 +3,70 @@
 //! So far: identities, `Loadable` and the errors of the models. `RequestId`, `Applied`, `Limits` and
 //! `LinkContext` come with the features that use them.
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use std::borrow::Cow;
 use std::fmt;
 
 #[cfg(any(
-    feature = "algorithms",
-    feature = "bibliography",
-    feature = "biology",
-    feature = "chemistry",
-    feature = "chess",
-    feature = "chords",
-    feature = "diagrams",
-    feature = "document-view",
-    feature = "drawings",
-    feature = "math",
-    feature = "viewers",
+    feature = "pseudocode",
+    feature = "citations",
+    feature = "biology-base",
+    feature = "chemical-formulas",
+    feature = "chess-board",
+    feature = "chord-sheets",
+    feature = "diagrams-base",
+    feature = "document-reader",
+    feature = "drawings-base",
+    feature = "formulas",
+    feature = "viewers-base",
 ))]
 // Each notation uses a part of it.
 #[cfg_attr(
     not(all(
-        feature = "algorithms",
-        feature = "biology",
-        feature = "chemistry",
-        feature = "chess",
-        feature = "chords",
-        feature = "diagrams",
-        feature = "drawings",
-        feature = "viewers"
+        feature = "pseudocode",
+        feature = "biology-base",
+        feature = "chemical-formulas",
+        feature = "chess-board",
+        feature = "chord-sheets",
+        feature = "diagrams-base",
+        feature = "drawings-base",
+        feature = "viewers-base"
     )),
     allow(dead_code)
 )]
 pub(crate) mod aid;
 mod block;
 #[cfg(any(
-    feature = "data-grid",
-    feature = "diagrams",
-    feature = "document-view",
-    feature = "patterns"
+    feature = "data-grid-base",
+    feature = "diagrams-base",
+    feature = "document-reader",
+    feature = "patterns-base"
 ))]
 pub(crate) mod effort;
 mod joint;
 mod link;
-#[cfg(any(feature = "drawings", feature = "viewers"))]
+#[cfg(any(feature = "drawings-base", feature = "viewers-base"))]
 // Only the texts of timing diagrams and bit fields ask for the path.
-#[cfg_attr(not(feature = "drawings"), allow(dead_code))]
+#[cfg_attr(not(feature = "drawings-base"), allow(dead_code))]
 pub(crate) mod nested;
 mod people;
 mod presence;
 mod rows;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod source;
-#[cfg(any(feature = "canvas", feature = "document-view"))]
+#[cfg(any(feature = "free-canvas", feature = "document-reader"))]
 pub(crate) mod target;
 pub(crate) mod unseen;
 
 pub use block::{BlockError, BlockFault};
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub(crate) use joint::CHANGES;
 pub use joint::{Edit, Joint, Received, Sent, Shared, Snapshot};
 pub use link::{LinkChange, LinkContext, LinkEvent, LinkFilter, LinkRange};
 pub use people::{PEOPLE, People, Person};
 pub use presence::{Presence, Spot};
 pub use rows::{JointRows, RowChange};
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub use source::{MOST_AIDED, SourceHint, SourceMistake, SourceOption, fitting};
 
 /// The identity of a layer, an item or another member of a collection: an opaque string
@@ -87,7 +87,7 @@ impl Id {
 
     /// The identity as one part of an element key, whose parts `/` separates: without that sign,
     /// so that no identity can make the key of another element.
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     pub(crate) fn key_part(&self) -> Cow<'_, str> {
         if self.0.contains(['%', '/']) {
             self.0.replace('%', "%25").replace('/', "%2F").into()

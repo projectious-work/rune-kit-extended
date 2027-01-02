@@ -169,7 +169,7 @@ pub fn family_theme(family: &str, appearance: ThemeAppearance) -> Option<&'stati
         .find(|t| t.default && t.family == family && t.appearance == appearance)
 }
 
-#[cfg(all(test, feature = "charts-statistical"))]
+#[cfg(all(test, feature = "charts-statistical-base"))]
 mod tests {
     use crate::view::themes::color_themes;
     use crate::view::tokens::cells_hard_to_read;
