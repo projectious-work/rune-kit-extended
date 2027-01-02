@@ -68,7 +68,8 @@ let tokens = GridTokens { focus: my_color, ..GridTokens::derive(&kit) };
 Where you take a struct apart, end the pattern with `..` for the same reason.
 
 All other structs with public fields, such as `Candle`, get new fields only in a major version, unless the documentation calls
-them non-exhaustive. Those come from the library, and you only read them.
+them non-exhaustive. Most of those come from the library, and you only read them. `FieldSpec` is the exception: build it with
+`FieldSpec::new` and its methods, because `..FieldSpec::new(…)` does not compile outside the library.
 
 ## When something goes away
 
