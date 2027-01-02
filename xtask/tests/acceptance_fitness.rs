@@ -57,7 +57,7 @@ const ADDED: [&str; 4] = [
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml";
 
 /// Repository inputs copied for a violation test. `crates/` and `xtask/` are copied too, because Cargo needs every
 /// workspace member to read the workspace (`no-theme-dependency` runs `cargo metadata`).
