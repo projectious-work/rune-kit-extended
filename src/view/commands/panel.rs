@@ -13,7 +13,7 @@ use crate::model::command::{
 };
 use crate::view::messages::{CommandMessages, fill};
 use crate::view::patterns::{Access, AccessList, AccessState};
-use crate::view::tokens::{caption, measures, segments, text_roles};
+use crate::view::tokens::{caption, measures, scrolling, segments, text_roles};
 
 /// What a person wants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +159,11 @@ impl<'a, S: 'static> CommandPanel<'a, S> {
             .self_stretch()
             .items_start()
             .gap(space.related)
-            .child(control.build(&segments(kit)))
+            .child(
+                row()
+                    .max_w_full()
+                    .child(scrolling(kit, control).build(&segments(kit))),
+            )
             .child(line)
     }
 
