@@ -435,7 +435,10 @@ fn each_line_has_its_number() {
     rt.set_viewport((360.0, SIZE.1), 2.0);
     settle(&mut rt);
     numbered(&rt);
-    assert!(top(&rt, FIELD, 4 + long.len()) > wide, "the lines did not break anew");
+    assert!(
+        top(&rt, FIELD, 4 + long.len()) > wide,
+        "the lines did not break anew"
+    );
 }
 
 #[test]
@@ -494,5 +497,31 @@ fn a_press_on_the_numbers_goes_into_the_field() {
         rt.pointer_up(x + 8.0, y + 20.0);
         settle(&mut rt);
         assert_eq!(focused(&rt), "input");
+    }
+}
+
+#[test]
+fn the_tab_key_and_a_screen_reader_pass_the_numbers() {
+    for listens in [true, false] {
+        let mut rt = run("red\ngreen", listens);
+        let [x, y, width, _] = rect(&rt, "gutter");
+        let within = window::nodes(&mut rt).into_iter().filter(|node| {
+            let [left, top] = [0, 1].map(|at| node["bounds"][at].as_f64().unwrap() as f32);
+            let wide = node["bounds"][2].as_f64().unwrap() as f32;
+            (left - x).abs() < 2.0 && top >= y - 2.0 && wide <= width + 2.0 && top < y + 60.0
+        });
+        let within: Vec<_> = within.collect();
+        assert!(within.is_empty(), "{within:?}");
+        let mut stops = Vec::new();
+        for _ in 0..12 {
+            press(&mut rt, Key::Tab);
+            stops.push(focused(&rt));
+        }
+        assert_eq!(stops.iter().any(|key| key == "input"), listens, "{stops:?}");
+        assert!(!stops.iter().any(|key| key.contains("gutter")), "{stops:?}");
+        if listens {
+            tab_to(&mut rt, "input");
+            save(&mut rt, SIZE, "editing", "numbers-tab");
+        }
     }
 }

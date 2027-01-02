@@ -63,7 +63,9 @@ impl Numbered<'_> {
                 numbers
                     .build(kit)
                     .preserve_focus_on_press(true)
-                    .on_press(self.press),
+                    .on_press(self.press)
+                    // Only for a pointer: the field beside it is the stop of the Tab key.
+                    .focusable(false),
             )
             .child(area.grow(1.0).w(0.0).min_w(0.0));
         let scroll = col()
