@@ -55,6 +55,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `SourceEditor`, a text beside a drawing, with suggestions at the caret, a help and marked mistakes. Automata are written and
   read as text, and users drag their states (`DrawingView::editable`). `EntryEditor` holds the values of a chart in a table
   beside it.
+- Each line of a source text has its number, in `SourceEditor` and in the Markdown editor; the number of the line with a
+  mistake is red.
 - Algorithms in pseudocode with formulas, from the notation of `algpseudocode` or from steps, with a line to mark (feature
   `algorithms`).
 - Citations and a list of works: `CitedView` reads BibTeX and leads from a citation to its work and back (feature
