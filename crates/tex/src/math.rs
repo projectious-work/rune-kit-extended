@@ -32,6 +32,23 @@ fn half(x: Scaled) -> Scaled {
     super::mlist::half(x)
 }
 
+/// The kind of atom that a command makes of what follows it.
+fn atom_of(prim: Prim) -> Option<Atom> {
+    Some(match prim {
+        Prim::MathOrd => Atom::Ord,
+        Prim::MathOp => Atom::Op(Limits::ByStyle),
+        Prim::MathBin => Atom::Bin,
+        Prim::MathRel => Atom::Rel,
+        Prim::MathOpen => Atom::Open,
+        Prim::MathClose => Atom::Close,
+        Prim::MathPunct => Atom::Punct,
+        Prim::MathInner => Atom::Inner,
+        Prim::Underline => Atom::Under,
+        Prim::Overline => Atom::Over,
+        _ => return None,
+    })
+}
+
 impl Machine<'_> {
     pub fn is_math(&self) -> bool {
         self.cur.mode == Mode::Math
@@ -476,6 +493,22 @@ impl Machine<'_> {
         self.append(Node::Style(style))
     }
 
+    /// `\limits` and its relatives
+    fn set_limits(&mut self, prim: Prim) -> Run<()> {
+        let limits = match prim {
+            Prim::Limits => Limits::Above,
+            Prim::NoLimits => Limits::Beside,
+            _ => Limits::ByStyle,
+        };
+        match self.cur.nodes.last_mut() {
+            Some(Node::Noad(n)) if matches!(n.atom, Atom::Op(_)) => {
+                n.atom = Atom::Op(limits);
+                Ok(())
+            }
+            _ => self.error("Limit controls must follow a math operator"),
+        }
+    }
+
     /// The commands that mean something in formulas only, or something else there. True if this
     /// was one.
     pub fn build_math(&mut self, prim: Prim) -> Run<bool> {
@@ -490,6 +523,10 @@ impl Machine<'_> {
             }
             return Ok(false);
         }
+        if let Some(atom) = atom_of(prim) {
+            self.atom_with_field(atom)?;
+            return Ok(true);
+        }
         match prim {
             Prim::Char => {
                 let sign = self.scan_letter()?;
@@ -503,29 +540,7 @@ impl Machine<'_> {
                 let code = self.scan_delimiter_code()? >> 12;
                 self.math_sign(code)?;
             }
-            Prim::MathOrd => self.atom_with_field(Atom::Ord)?,
-            Prim::MathOp => self.atom_with_field(Atom::Op(Limits::ByStyle))?,
-            Prim::MathBin => self.atom_with_field(Atom::Bin)?,
-            Prim::MathRel => self.atom_with_field(Atom::Rel)?,
-            Prim::MathOpen => self.atom_with_field(Atom::Open)?,
-            Prim::MathClose => self.atom_with_field(Atom::Close)?,
-            Prim::MathPunct => self.atom_with_field(Atom::Punct)?,
-            Prim::MathInner => self.atom_with_field(Atom::Inner)?,
-            Prim::Underline => self.atom_with_field(Atom::Under)?,
-            Prim::Overline => self.atom_with_field(Atom::Over)?,
-            Prim::DisplayLimits | Prim::Limits | Prim::NoLimits => {
-                let limits = match prim {
-                    Prim::Limits => Limits::Above,
-                    Prim::NoLimits => Limits::Beside,
-                    _ => Limits::ByStyle,
-                };
-                match self.cur.nodes.last_mut() {
-                    Some(Node::Noad(n)) if matches!(n.atom, Atom::Op(_)) => {
-                        n.atom = Atom::Op(limits);
-                    }
-                    _ => self.error("Limit controls must follow a math operator")?,
-                }
-            }
+            Prim::DisplayLimits | Prim::Limits | Prim::NoLimits => self.set_limits(prim)?,
             Prim::Radical => {
                 let code = self.scan_delimiter_code()? & 0x00FF_FFFF;
                 self.atom_with_field(Atom::Radical(u32::try_from(code).unwrap_or(0)))?;

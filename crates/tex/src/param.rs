@@ -229,7 +229,7 @@ pub(crate) mod at {
     pub const BELOWDISPLAYSKIP: u32 = REGISTERS + 4;
     pub const ABOVEDISPLAYSHORTSKIP: u32 = REGISTERS + 5;
     pub const BELOWDISPLAYSHORTSKIP: u32 = REGISTERS + 6;
-    pub const THINMUSKIP: u32 = REGISTERS + 0;
+    pub const THINMUSKIP: u32 = REGISTERS;
     pub const MEDMUSKIP: u32 = REGISTERS + 1;
     pub const THICKMUSKIP: u32 = REGISTERS + 2;
     pub const EVERYMATH: u32 = REGISTERS + 2;

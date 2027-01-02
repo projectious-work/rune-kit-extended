@@ -201,6 +201,13 @@ impl Machine<'_> {
                 self.show_list(&i.list, '.', view);
             }
             Node::Penalty(n) => view.out.push_str(&format!("\\penalty {n}")),
+            Node::Math(..) | Node::Style(_) | Node::Choice(_) => self.show_math(node, view),
+            Node::Noad(noad) => self.show_noad(noad, view),
+        }
+    }
+
+    fn show_math(&self, node: &Node, view: &mut View) {
+        match node {
             Node::Math(w, end) => {
                 view.out
                     .push_str(if *end { "\\mathoff" } else { "\\mathon" });
@@ -221,7 +228,7 @@ impl Machine<'_> {
                     self.show_list(list, mark, view);
                 }
             }
-            Node::Noad(noad) => self.show_noad(noad, view),
+            _ => {}
         }
     }
 
