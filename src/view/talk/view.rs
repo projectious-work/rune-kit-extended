@@ -258,7 +258,7 @@ impl<S: 'static> TalkView<S> {
         self
     }
 
-    /// The picture of a person, as wide and high as the number says. For someone without one their
+    /// The picture of a person, as wide and high as the number says. The host makes it round. For someone without one their
     /// first letters stand on their color.
     pub fn picture(
         mut self,

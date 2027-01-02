@@ -44,14 +44,7 @@ pub(super) fn start(words: &str, thin: bool) -> String {
 /// The picture of a person from the host, or their letters on their color.
 pub(super) fn portrait(kit: &Kit, person: &Person, size: f32, picture: Option<&Picture>) -> El {
     let own = picture.and_then(|picture| picture(person, size));
-    let own = own.map(|own| {
-        row()
-            .size(size, size)
-            .radius(size / 2.0)
-            .clip_rounded(size / 2.0)
-            .a11y_hidden()
-            .child(own)
-    });
+    let own = own.map(|own| row().size(size, size).a11y_hidden().child(own));
     own.unwrap_or_else(|| disc(kit, person, size))
 }
 

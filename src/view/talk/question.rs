@@ -217,7 +217,7 @@ impl<S: 'static> QuestionPage<S> {
         self
     }
 
-    /// The picture of a person, as wide and high as the number says.
+    /// The picture of a person, as wide and high as the number says. The host makes it round.
     pub fn picture(
         mut self,
         picture: impl Fn(&Person, f32) -> Option<El> + 'static,

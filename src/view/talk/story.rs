@@ -17,13 +17,14 @@ use crate::view::tokens::measures;
 
 /// Room for a view that fills its place, in rows.
 const HEIGHT: f32 = 16.0;
+const MINUTE: i64 = 60_000;
 
 fn person(id: &str, name: &str) -> Person {
     Person::new(Id::new(id), name)
 }
 
 fn at(minute: i64) -> Instant {
-    Instant::from_millis(minute * 60_000).unwrap_or(Instant::EPOCH)
+    Instant::from_millis(minute * MINUTE).unwrap_or(Instant::EPOCH)
 }
 
 fn frame(view: El, kit: &Kit) -> El {

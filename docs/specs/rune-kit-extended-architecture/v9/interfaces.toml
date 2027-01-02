@@ -636,6 +636,7 @@ name = "talks"
 enables = ["patterns"]
 modules = ["model.time", "model.talk", "view.talk"]
 rune_kit_features = []
+dependencies = ["jiff"]
 
 [[feature]]
 name = "operations"

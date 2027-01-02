@@ -222,7 +222,7 @@ impl Locale {
 
 /// The texts of the free canvas.
 #[cfg(feature = "canvas")]
-fn canvas(kit: Kit) -> Kit {
+fn with_canvas(kit: Kit) -> Kit {
     kit.with_ext(CanvasMessages::german())
         .with_ext(CanvasTableMessages::german())
         .with_ext(CanvasPokerMessages::german())
@@ -280,7 +280,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
-    let kit = canvas(kit);
+    let kit = with_canvas(kit);
     #[cfg(feature = "charts-core")]
     let kit = kit
         .with_ext(ChartMessages::german())

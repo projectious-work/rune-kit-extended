@@ -554,7 +554,7 @@ fn sign(talk: &Talk, kit: &Kit) -> El {
             };
             col()
                 .size(dot, dot)
-                .radius(dot / 2.0)
+                .radius(layout.shape.full)
                 .fill(fill)
                 .border(layout.shape.line, line)
                 .absolute(size - dot, size - dot)

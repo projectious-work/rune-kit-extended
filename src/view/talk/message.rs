@@ -89,7 +89,7 @@ fn quote<S: 'static>(
     let bar = col()
         .w(layout.shape.line_strong.max(2.0))
         .self_stretch()
-        .radius(1.0)
+        .radius(layout.shape.small)
         .fill(kit.c.border_strong);
     row()
         .key(format!("{key}/quote"))
