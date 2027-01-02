@@ -9,6 +9,8 @@ use rune_kit::Kit;
 use super::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "patterns")]
+use super::AttachmentMessages;
 #[cfg(feature = "bibliography")]
 use super::BibliographyMessages;
 #[cfg(feature = "biology")]
@@ -47,22 +49,34 @@ use super::ChemistryMessages;
 use super::ChessMessages;
 #[cfg(feature = "chords")]
 use super::ChordMessages;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(feature = "commands")]
+use super::CommandMessages;
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 use super::CommentMessages;
+#[cfg(feature = "conditions")]
+use super::ConditionMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
 #[cfg(feature = "editors")]
 use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
+#[cfg(feature = "form-designer")]
+use super::FormDesignerMessages;
 #[cfg(feature = "node-editor")]
 use super::GraphMessages;
 #[cfg(feature = "data-grid")]
 use super::GridTexts;
+#[cfg(feature = "latex")]
+use super::LatexMessages;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
+#[cfg(feature = "mailbox")]
+use super::MailMessages;
 #[cfg(feature = "maps")]
 use super::MapMessages;
+#[cfg(feature = "marks")]
+use super::MarkMessages;
 use super::Messages;
 #[cfg(feature = "patterns")]
 use super::MobileMessages;
@@ -74,8 +88,12 @@ use super::OperationsMessages;
 use super::PrintMessages;
 #[cfg(any(feature = "document-view", feature = "print"))]
 use super::ReferenceMessages;
+#[cfg(feature = "rule-editor")]
+use super::RuleMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
+#[cfg(feature = "talks")]
+use super::TalkMessages;
 #[cfg(feature = "workbench")]
 use super::WorkbenchMessages;
 #[cfg(feature = "patterns")]
@@ -114,6 +132,8 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "patterns")]
+mod attachments;
 #[cfg(feature = "bibliography")]
 mod bibliography;
 #[cfg(feature = "biology")]
@@ -154,18 +174,30 @@ mod chemistry;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(feature = "commands")]
+mod commands;
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 mod comments;
+#[cfg(feature = "conditions")]
+mod conditions;
 #[cfg(feature = "editors")]
 mod editor;
 #[cfg(feature = "export")]
 mod export;
+#[cfg(feature = "form-designer")]
+mod form_designer;
 #[cfg(feature = "data-grid")]
 mod grid;
 mod labels;
+#[cfg(feature = "latex")]
+mod latex;
 mod library;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "maps")]
 mod map;
+#[cfg(feature = "marks")]
+mod marks;
 #[cfg(feature = "math")]
 mod math_input;
 #[cfg(feature = "patterns")]
@@ -182,12 +214,16 @@ mod people;
 mod planning;
 #[cfg(any(feature = "document-view", feature = "print"))]
 mod references;
+#[cfg(feature = "rule-editor")]
+mod rules;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "patterns")]
 mod source;
 #[cfg(feature = "charts-special")]
 mod special;
+#[cfg(feature = "talks")]
+mod talks;
 #[cfg(feature = "notices")]
 mod tour;
 #[cfg(feature = "viewers")]
@@ -231,40 +267,21 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(any(feature = "patterns", feature = "planning"))]
     let kit = kit.with_ext(Locale::german());
     #[cfg(feature = "patterns")]
-    let kit = kit
-        .with_ext(InputMessages::german())
-        .with_ext(DateStyle::german());
+    let kit = common(kit);
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
     #[cfg(feature = "canvas")]
     let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
-    #[cfg(feature = "patterns")]
-    let kit = kit
-        .with_ext(PeopleMessages::german())
-        .with_ext(SourceMessages::german())
-        .with_ext(NotationMessages::german())
-        .with_ext(SwimlaneMessages::german())
-        .with_ext(MobileMessages::german());
+    #[cfg(feature = "talks")]
+    let kit = kit.with_ext(TalkMessages::german());
+    #[cfg(feature = "mailbox")]
+    let kit = kit.with_ext(MailMessages::german());
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
-    let kit = kit
-        .with_ext(CanvasMessages::german())
-        .with_ext(CanvasTableMessages::german())
-        .with_ext(CanvasPokerMessages::german())
-        .with_ext(CanvasVoteMessages::german())
-        .with_ext(CanvasRecordsMessages::german())
-        .with_ext(CanvasSlidesMessages::german())
-        .with_ext(CanvasMindMessages::german())
-        .with_ext(CanvasRemarkMessages::german())
-        .with_ext(CommentMessages::german())
-        .with_ext(CanvasNoteMessages::german())
-        .with_ext(CanvasCreateMessages::german())
-        .with_ext(CanvasLibraryMessages::german())
-        .with_ext(CanvasPresenceMessages::german())
-        .with_ext(crate::model::canvas::TemplateWords::german());
+    let kit = german_canvas(kit);
     #[cfg(feature = "charts-core")]
     let kit = kit
         .with_ext(ChartMessages::german())
@@ -275,10 +292,9 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(BibliographyMessages::german());
     #[cfg(feature = "chemistry")]
     let kit = kit.with_ext(ChemistryMessages::german());
-    #[cfg(feature = "editors")]
-    let kit = kit
-        .with_ext(CommentMessages::german())
-        .with_ext(EditorMessages::german());
+    let kit = german_documents(kit);
+    #[cfg(feature = "commands")]
+    let kit = kit.with_ext(CommandMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]
@@ -325,5 +341,63 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
+    of_rules(kit)
+}
+
+/// The texts of conditions and rules.
+fn of_rules(kit: Kit) -> Kit {
+    #[cfg(feature = "conditions")]
+    let kit = kit.with_ext(ConditionMessages::german());
+    #[cfg(feature = "rule-editor")]
+    let kit = kit.with_ext(RuleMessages::german());
     kit
+}
+
+/// The texts of what one reads, writes and marks.
+fn german_documents(kit: Kit) -> Kit {
+    #[cfg(feature = "editors")]
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(EditorMessages::german());
+    #[cfg(feature = "marks")]
+    let kit = kit
+        .with_ext(CommentMessages::german())
+        .with_ext(MarkMessages::german());
+    #[cfg(feature = "latex")]
+    let kit = kit.with_ext(LatexMessages::german());
+    kit
+}
+
+/// The texts of the free canvas.
+#[cfg(feature = "canvas")]
+fn german_canvas(kit: Kit) -> Kit {
+    kit.with_ext(CanvasMessages::german())
+        .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
+        .with_ext(CanvasVoteMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasRemarkMessages::german())
+        .with_ext(CommentMessages::german())
+        .with_ext(CanvasNoteMessages::german())
+        .with_ext(CanvasCreateMessages::german())
+        .with_ext(CanvasLibraryMessages::german())
+        .with_ext(CanvasPresenceMessages::german())
+        .with_ext(crate::model::canvas::TemplateWords::german())
+}
+
+/// The texts of forms and of the other parts that are always there.
+#[cfg(feature = "patterns")]
+fn common(kit: Kit) -> Kit {
+    #[cfg(feature = "form-designer")]
+    let kit = kit.with_ext(FormDesignerMessages::german());
+    kit.with_ext(InputMessages::german())
+        .with_ext(AttachmentMessages::german())
+        .with_ext(DateStyle::german())
+        .with_ext(PeopleMessages::german())
+        .with_ext(SourceMessages::german())
+        .with_ext(NotationMessages::german())
+        .with_ext(SwimlaneMessages::german())
+        .with_ext(MobileMessages::german())
 }

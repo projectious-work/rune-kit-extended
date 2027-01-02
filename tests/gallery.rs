@@ -293,7 +293,9 @@ fn gal064_separate_controls_stand_apart_on_every_page() {
             let found = spacing::too_close(rt, space, cluster);
             let list = |f: &String| {
                 let lines = f.matches(" nav/").count() + f.matches(" nav-group/").count();
-                lines == 2 || f.matches(" phones/app/").count() == 2
+                // Behind the rows of a list; a finger uncovers those of one row only.
+                let covered = f.matches("/swipe-action-").count();
+                lines == 2 || covered == 2 || f.matches(" phones/app/").count() == 2
             };
             let found = found.into_iter().filter(|f| !list(f));
             close.extend(found.map(|f| format!("{} at {size:?}: {f}", page.id())));
@@ -1408,7 +1410,7 @@ fn the_start_page_leads_to_every_page_by_its_tile() {
 /// `adds` of the interface catalog: the marked pages with their sentences.
 #[allow(clippy::disallowed_methods)]
 fn catalog_of_the_mark() -> Vec<(String, String)> {
-    let path = "docs/specs/gallery-application/v7/interfaces.toml";
+    let path = "docs/specs/gallery-application/v8/interfaces.toml";
     let text = std::fs::read_to_string(path).unwrap();
     let quoted = |line: &str| line.split('"').nth(1).unwrap().to_owned();
     let entries = text.split("[[adds]]\n").skip(1).map(|entry| {

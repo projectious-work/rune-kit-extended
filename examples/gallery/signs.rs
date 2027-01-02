@@ -18,9 +18,24 @@ macro_rules! signs {
 }
 
 signs! {
+    /// A word with a line around it.
+    CIRCLED "circled"
+        "M2 3.5H14M2 12.5H14M5.5 8H10.5M8 5.4C11.6 5.4 13.2 6.5 13.2 8C13.2 9.5 11.6 10.6 8 10.6C4.4 10.6 2.8 9.5 2.8 8C2.8 6.5 4.4 5.4 8 5.4Z"
+    /// A source text beside its page.
+    SOURCE "source"
+        "M5 4L1.8 8L5 12M8.5 2.5H14.2V13.5H8.5ZM10.5 5.5H12.2M10.5 8H12.2M10.5 10.5H12.2"
+    /// Two who talk.
+    TALK "talk"
+        "M1.8 2.5H10.5V8.5H6L3.8 10.6V8.5H1.8ZM12.5 5.5H14.2V11.5H12.2V13.6L10 11.5H7"
+    /// A question, spoken.
+    QUESTION "question"
+        "M2 2.2H14V11.4H7.5L4.5 14V11.4H2ZM6.3 5.4C6.3 4.5 7 4 8 4C9 4 9.7 4.6 9.7 5.4C9.7 6.6 8 6.6 8 7.7M8 9.4V9.5"
     /// A person.
     PERSON "person"
         "M8 8A2.7 2.7 0 1 0 8 2.6A2.7 2.7 0 1 0 8 8ZM3 13.5C3 11 5 9.8 8 9.8C11 9.8 13 11 13 13.5"
+    /// A way that parts in two.
+    BRANCHES "branches"
+        "M2 8H6L9.5 4H13.5M6 8L9.5 12H13.5M11.8 2.3L13.5 4L11.8 5.7M11.8 10.3L13.5 12L11.8 13.7"
     /// Bars on their axes.
     ANALYSIS "analysis"
         "M2 2V14H14M5 11.5V8M8 11.5V4.5M11 11.5V6.5"
@@ -45,6 +60,9 @@ signs! {
     /// A calculator.
     CALCULATOR "calculator"
         "M4 2H12V14H4ZM6 4.2H10V6.4H6ZM6.2 9H6.3M8 9H8.1M9.8 9H9.9M6.2 11.5H6.3M8 11.5H8.1M9.8 11.5H9.9"
+    /// A form with its fields.
+    FORM "form"
+        "M3 2H13V14H3ZM5.5 4.5H8M5.5 6.3H10.5V8.5H5.5ZM5.5 11.3H8"
     /// Three sliders.
     SLIDERS "sliders"
         "M2 4H6M9 4H14M2 8H10M13 8H14M2 12H4M7 12H14M9 4A1.5 1.5 0 1 1 6 4A1.5 1.5 0 1 1 9 4ZM13 8A1.5 1.5 0 1 1 10 8A1.5 1.5 0 1 1 13 8ZM7 12A1.5 1.5 0 1 1 4 12A1.5 1.5 0 1 1 7 12Z"
@@ -57,6 +75,9 @@ signs! {
     /// Words spoken about a text.
     SPEECH "speech"
         "M2 2.5H14V11H7.5L4.5 13.8V11H2ZM5 5.5H11M5 8H9"
+    /// A letter.
+    LETTER "letter"
+        "M2 3.5H14V12.5H2ZM2.3 4L8 8.6L13.7 4"
     /// Two people side by side.
     TWO "two"
         "M5.5 7.6A2.2 2.2 0 1 0 5.5 3.2A2.2 2.2 0 1 0 5.5 7.6ZM1.5 13C1.5 10.6 3.2 9.4 5.5 9.4C7.8 9.4 9.5 10.6 9.5 13M10 3.4A2.2 2.2 0 1 1 10 7.4M11.3 9.6C13.3 9.9 14.5 11 14.5 13"

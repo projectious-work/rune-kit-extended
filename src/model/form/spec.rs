@@ -3,6 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
+use super::number::Number;
 use super::state::{FieldState, Row};
 use crate::model::base::Id;
 
@@ -69,25 +70,34 @@ pub enum FieldKind {
     Lines,
     /// A day. Its value is a text `YYYY-MM-DD`; any other text is a date that is not complete.
     Date,
+    /// A number. Its value is a text that [`Number::parse`] reads, such as `-12.50`, whatever
+    /// separators the user types; any other text is no number.
+    Number,
 }
 
 impl FieldKind {
     /// The value of an empty field of this kind.
     pub(super) fn empty(&self) -> FieldValue {
         match self {
-            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date => {
-                FieldValue::Text(String::new())
-            }
+            FieldKind::Text
+            | FieldKind::Secret
+            | FieldKind::Lines
+            | FieldKind::Date
+            | FieldKind::Number => FieldValue::Text(String::new()),
             FieldKind::Flag => FieldValue::Flag(false),
             FieldKind::Choice(_) | FieldKind::List(_) => FieldValue::Choice(None),
         }
     }
 
     /// Whether the value fits the kind.
-    pub(super) fn takes(&self, value: &FieldValue) -> bool {
+    pub(crate) fn takes(&self, value: &FieldValue) -> bool {
         match (self, value) {
             (
-                FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date,
+                FieldKind::Text
+                | FieldKind::Secret
+                | FieldKind::Lines
+                | FieldKind::Date
+                | FieldKind::Number,
                 FieldValue::Text(_),
             )
             | (FieldKind::Flag, FieldValue::Flag(_))
@@ -104,7 +114,11 @@ impl FieldKind {
     pub(super) fn is_typed(&self) -> bool {
         matches!(
             self,
-            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date
+            FieldKind::Text
+                | FieldKind::Secret
+                | FieldKind::Lines
+                | FieldKind::Date
+                | FieldKind::Number
         )
     }
 
@@ -114,6 +128,9 @@ impl FieldKind {
             (FieldKind::Date, FieldValue::Text(text)) if !is_day(text) => {
                 Some(FieldError::IncompleteDate)
             }
+            (FieldKind::Number, FieldValue::Text(text)) if Number::parse(text).is_none() => {
+                Some(FieldError::NotNumber)
+            }
             _ => None,
         }
     }
@@ -121,7 +138,7 @@ impl FieldKind {
 
 /// Whether the text is a day of the calendar, written `YYYY-MM-DD`. It stands here because
 /// `model.time` is not compiled with `patterns` alone.
-fn is_day(text: &str) -> bool {
+pub(super) fn is_day(text: &str) -> bool {
     let bytes = text.as_bytes();
     let digits = |range: std::ops::Range<usize>| {
         let part = bytes.get(range)?;
@@ -237,6 +254,28 @@ pub enum FieldError {
     },
     /// Some parts of a date are missing, or no calendar has the day.
     IncompleteDate,
+    /// The text of a number says none.
+    NotNumber,
+    /// A number below the least one.
+    TooSmall {
+        /// The least number.
+        min: Number,
+    },
+    /// A number above the greatest one.
+    TooLarge {
+        /// The greatest number.
+        max: Number,
+    },
+    /// A day before the first one.
+    TooEarly {
+        /// The first day, `YYYY-MM-DD`.
+        first: String,
+    },
+    /// A day after the last one.
+    TooLate {
+        /// The last day, `YYYY-MM-DD`.
+        last: String,
+    },
     /// The text of a custom rule.
     Custom(String),
     /// The text of a check or of the host.
@@ -271,6 +310,11 @@ pub enum Rule {
     /// A date that is not before the date of another field.
     #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
     NotBefore(Id),
+    /// A number from the first to the second one, each of them included; `None` is no limit.
+    Range(Option<Number>, Option<Number>),
+    /// A day from the first to the second one, each of them included, as `YYYY-MM-DD`; `None` is
+    /// no limit. A limit that is no day has no effect.
+    Days(Option<String>, Option<String>),
     /// A rule of the host, with a name.
     Custom(String, Test),
 }
@@ -327,9 +371,34 @@ impl Rule {
                 .then_some(FieldError::Date),
             #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
             Rule::NotBefore(other) => not_before(text, other, values),
+            Rule::Range(min, max) => {
+                let number = Number::parse(text)?;
+                let small = min.filter(|min| number < *min);
+                let large = || max.filter(|max| number > *max);
+                let small = small.map(|min| FieldError::TooSmall { min });
+                small.or_else(|| large().map(|max| FieldError::TooLarge { max }))
+            }
+            Rule::Days(first, last) => within_days(text, first.as_deref(), last.as_deref()),
             Rule::Custom(_, test) => test(value, values).map(FieldError::Custom),
         }
     }
+}
+
+/// Days of one form compare like their texts.
+fn within_days(text: &str, first: Option<&str>, last: Option<&str>) -> Option<FieldError> {
+    if !is_day(text) {
+        return None;
+    }
+    let first = first.filter(|first| is_day(first) && text < *first);
+    let last = last.filter(|last| is_day(last) && text > *last);
+    let early = first.map(|first| FieldError::TooEarly {
+        first: first.to_owned(),
+    });
+    early.or_else(|| {
+        last.map(|last| FieldError::TooLate {
+            last: last.to_owned(),
+        })
+    })
 }
 
 #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
@@ -365,6 +434,8 @@ impl fmt::Debug for Rule {
             Rule::Date => f.write_str("Date"),
             #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
             Rule::NotBefore(other) => write!(f, "NotBefore({other})"),
+            Rule::Range(min, max) => write!(f, "Range({min:?}, {max:?})"),
+            Rule::Days(first, last) => write!(f, "Days({first:?}, {last:?})"),
             Rule::Custom(name, _) => write!(f, "Custom({name})"),
         }
     }
@@ -442,6 +513,9 @@ pub struct FieldSpec {
     pub checked: bool,
     /// A help line under the control.
     pub help: Option<String>,
+    /// The value that the field starts with, also in each new row of a group; `None` is empty. A
+    /// value that the kind does not take has no effect.
+    pub start: Option<FieldValue>,
 }
 
 impl FieldSpec {
@@ -455,6 +529,7 @@ impl FieldSpec {
             condition: None,
             checked: false,
             help: None,
+            start: None,
         }
     }
 
@@ -480,6 +555,18 @@ impl FieldSpec {
     pub fn help(mut self, help: impl Into<String>) -> FieldSpec {
         self.help = Some(help.into());
         self
+    }
+
+    /// Sets the value that the field starts with.
+    pub fn starts_with(mut self, value: FieldValue) -> FieldSpec {
+        self.start = Some(value);
+        self
+    }
+
+    /// The value of the field before anyone changed it.
+    pub(super) fn first_value(&self) -> FieldValue {
+        let start = self.start.as_ref().filter(|value| self.kind.takes(value));
+        start.cloned().unwrap_or_else(|| self.kind.empty())
     }
 
     /// Whether one of the rules is `Required`.

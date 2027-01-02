@@ -15,10 +15,11 @@ use super::{
     Benches, Gallery, Page, Plots, Video, algorithms, appointments, benches, biology, board,
     bookings, budget, canvas, charts, chemistry, chess, chords, compare, conversation, delivery,
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
-    formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices, parts,
-    patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services,
-    shared_plan, shares, space, special, spreadsheet, standard_components, statistics, tabled,
-    tables, task_list, tours, trends, versions, viewers, whiteboard, workbench, workload, works,
+    form_design, formula_input, formulas, graphs, inputs, latex, live_demo, logs, mailbox, maps,
+    marked, network, notices, parts, patterns, phones, pivot, planning, plot_view, printing,
+    references, ribbon, rules, services, shared_plan, shares, space, special, spreadsheet,
+    standard_components, statistics, tabled, tables, talks, task_list, tours, trends, versions,
+    viewers, whiteboard, workbench, workload, works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -93,6 +94,10 @@ pub static COMPONENTS: Brought = Brought {
         g.inputs.fill(inputs::Inputs::new);
         g.entries.fill(entries::Entries::new);
         g.talk.fill(conversation::Talk::new);
+        g.camp.fill(form_design::Camp::new);
+        g.rules.fill(rules::Rules::new);
+        g.talks.fill(talks::Talks::new);
+        g.post.fill(mailbox::Post::new);
         // The page of the phones shows the orders as cards and a chart.
         g.phones.fill(phones::Phones::new);
         g.parts.fill(parts::Parts::new);
@@ -101,7 +106,11 @@ pub static COMPONENTS: Brought = Brought {
     page: |g, cx, k, page, _| {
         Some(match page {
             Page::Conversation => conversation::page(g, k),
+            Page::Talks => talks::page(g, k, &mut Vec::new()),
+            Page::Questions => talks::questions(g, k, &mut Vec::new()),
+            Page::Mailbox => mailbox::page(g, k, &mut Vec::new()),
             Page::Phones => phones::page(g, cx, k),
+            Page::FormDesigner => form_design::page(g, k),
             _ => return None,
         })
     },
@@ -113,6 +122,7 @@ pub static COMPONENTS: Brought = Brought {
             Page::Commands => catalog::commands(id)?,
             Page::States => catalog::states(id)?,
             Page::Approvals => catalog::approvals(id)?,
+            Page::Rules => catalog::rules(id)?,
             Page::Versions => catalog::versions(id)?,
             _ => return None,
         };
@@ -121,6 +131,11 @@ pub static COMPONENTS: Brought = Brought {
     layers: |g, k| {
         let mut layers = patterns::palette(g, k);
         layers.extend(versions::question(g, k));
+        layers.extend(form_design::layer(g, k));
+        layers.extend(talks::layers(g, k));
+        if g.page() == Page::Mailbox {
+            drop(mailbox::page(g, k, &mut layers));
+        }
         layers.extend(export::menus(g));
         layers
     },
@@ -164,6 +179,7 @@ pub static DOCUMENTS: Brought = Brought {
         g.sketch.fill(canvas::Sketch::new);
         g.whiteboard.fill(whiteboard::Whiteboard::new);
         g.file_manager.fill(file_manager::Files::new);
+        g.marked.fill(marked::Marked::new);
         g.export = export::Exports::new().map(Box::new);
         g.printing = printing::Printing::new().map(Box::new);
     },
@@ -176,6 +192,7 @@ pub static DOCUMENTS: Brought = Brought {
             Page::JsonTree => viewers::json_page(g, k),
             Page::ImageEditing => viewers::editor_page(g, k),
             Page::FileManager => file_manager::page(g, k),
+            Page::Marks => marked::page(g, k),
             Page::Paged => viewers::offer_page(g, k),
             Page::Print => printing::page(g, k),
             Page::Canvas => canvas::page(g, k),
@@ -358,6 +375,7 @@ pub static NOTATION: Brought = Brought {
         g.references.fill(references::Cited::new);
         g.works.fill(works::Works::new);
         g.formula_input.fill(formula_input::FormulaInputs::new);
+        g.latex.fill(latex::Latex::new);
         g.drawings.fill(drawings::Drawings::default);
         g.biology = biology::Biology::new().map(Box::new);
         g.chess = chess::Chess::new().map(Box::new);
@@ -367,6 +385,7 @@ pub static NOTATION: Brought = Brought {
     page: |g, _, k, page, _| {
         Some(match page {
             Page::Bibliography => works::page(g, k),
+            Page::Latex => latex::page(g, k),
             Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree => {
                 biology::page(g, k, page)
             }

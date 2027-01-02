@@ -1,0 +1,138 @@
+# projectious-theme: interface catalog (feature, v3). Prevails for the names and assignments it holds.
+catalog_version = 1
+
+[module]
+id = "view.theme_projectious"
+path = "rune_kit_extended::view::theme_projectious"
+feature = "theme-projectious"
+requirements = ["PTH-001", "PTH-002"]
+
+[dependency]
+name = "rune-theme-projectious"
+repository = "https://github.com/projectious-work/rune-theme-projectious"
+# The tag, or before the release of this crate the commit, that compatibility.toml records. RKA-095 says what it has to meet.
+version = "the one that compatibility.toml names"
+# As in the theme's release v1.0.0. The names inside of the theme are those of its own contract.
+values_path = "rune_theme_projectious::values, BrandValues::of(appearance)"
+requirements = ["PTH-003", "PTH-004"]
+
+# What the theme publishes for this module: plain numbers and types of rune, for each appearance, without a Cargo feature.
+[needs]
+values = ["nine spacing steps", "text styles display, h1 to h5, body large, body, caption, overline, code: size, weight, line height as a ratio", "four breakpoints", "durations micro, standard, expand, page change in seconds", "curves ease-out, ease-in", "surfaces of the levels page, card, floating, dialog", "opacity of the light edge of card, floating, dialog", "five series colors, gain, loss", "the color scales midnight, orange, slate with twelve steps each"]
+requirements = ["PTH-004", "PTH-006", "PTH-007"]
+
+# Every token group of this library, and where its values come from with this theme (PTH-008).
+[groups]
+assigned = ["Design", "ChartTokens", "PlanningTokens", "GridTokens", "GridFormatTokens"]
+derived = ["PatternTokens", "DocumentTokens", "GraphTokens", "ViewerTokens", "CodeTokens", "EditorTokens", "MapTokens", "ChessTokens", "ChemistryTokens", "CanvasTokens", "PeopleTokens", "MarkTokens"]
+rule = "a derived group is not attached; its own derive reads the Kit of the theme"
+requirements = ["PTH-008"]
+
+# The theme gives c.bg_base the color of the page and draws cards on c.layer_01. The components of this library stand on
+# c.bg_base and put quiet bands on c.layer_01 and c.layer_02. "own" is the Kit of the theme.
+[surfaces]
+"c.bg_base" = "own c.layer_01"
+"c.bg_deep" = "own c.layer_01"
+"c.layer_01" = "own c.layer_02"
+"c.layer_02" = "own c.layer_03"
+"metrics.menu.fill, metrics.dialog.fill, metrics.popup_backdrop.fill" = "own c.layer_01, where the theme sets none"
+page = "c.page is that of the theme; a host fills its window with it"
+others = "those of the theme"
+requirements = ["PTH-005", "PTH-017"]
+
+[[item]]
+rust = "pub fn kit(choice: AppearanceChoice, env: &rune_kit::KitEnv) -> rune_kit::Kit"
+[[item]]
+rust = "pub fn kit_theme(choice: AppearanceChoice) -> rune_kit::KitTheme"
+[[item]]
+rust = "pub use rune_theme_projectious::{Appearance, AppearanceChoice, FAMILIES, FONTS}"
+[[item]]
+rust = "pub use rune_theme_projectious"
+note = "so that a host uses the same version, for example for the icons"
+
+# Fields of Design (design-layer@v5). Names on the right are those of needs.
+[design]
+"space.s1 to space.s9" = "the nine spacing steps"
+# The purposes after the brand's rules for spacing and its density for tools: controls of 32, cards with 16, sections 24 apart.
+"space.control" = "space.s1"
+"space.related" = "space.s2"
+"space.panel" = "space.s4"
+"space.group" = "space.s4"
+"space.page" = "space.s5"
+"space.section" = "space.s5"
+"space.hairline" = "Design::derive, because the brand has no step below 4"
+density = "Regular"
+"text.display, text.h1 to text.h5" = "the style of the same name, family Heading"
+"text.body_large, text.body, text.caption, text.overline" = "the style of the same name, family Body"
+"text.code" = "the style code, family Code"
+"text.*.size" = "the size of the style times Kit::text_scale, which follows the text size of the system"
+"text.*.line_height" = "size times the ratio"
+"text.*.letter_spacing" = "0"
+"level.surface" = "page, card, floating, dialog"
+"level.rim" = ["none", "card", "floating", "dialog"]
+"level.shadow" = ["none", "elevation.raised", "elevation.floating", "elevation.overlay"]
+"breakpoint.small, medium, large, wide" = "the four breakpoints"
+"motion.micro, standard, expand, page" = "the four durations"
+"motion.enter, motion.leave" = ["ease-out", "ease-in"]
+others = "Design::derive"
+rim_shape = "inset shadow, 1 unit down, no blur, c.white with the opacity; no entry where the opacity is 0"
+attach = "Kit::with_ext; Design::apply is not used, because the theme has set edges, corners and the focus ring already"
+requirements = ["PTH-005", "PTH-006", "PTH-009"]
+
+[chart]
+where = "the features charts-core or planning are enabled"
+series = "the five series colors"
+selection = "the first series color"
+selection_reason = "the neutral one is the ring of the focus, a dark blue that marks a row with a heavy grey"
+gain = "gain"
+loss = "loss"
+sequential_low = "step 3 of the scale midnight"
+sequential_high = "step 11 of the scale midnight"
+sequential_reason = "one hue from a quiet fill to a strong tone; the steps 6 to 8 stay below 3 to 1 on a card in the dark appearances"
+diverging_low = "the second series color"
+diverging_high = "the first series color"
+others = "ChartTokens::derive"
+requirements = ["PTH-005", "PTH-007", "PTH-009"]
+
+[planning]
+where = "the feature planning is enabled"
+task = "the first series color"
+task_reason = "the accent of the brand is an orange red, too close to the red of critical tasks and of too much work"
+non_working = { light = "PlanningTokens::derive", navy = "c.page", deep = "c.page" }
+reason = "in the dark appearances the band of the neutral rule is too close to the blue of the bars"
+others = "PlanningTokens::derive"
+requirements = ["PTH-016"]
+
+[grid]
+where = "the feature data-grid is enabled"
+"GridTokens.selection" = "the first series color, as strong as in the neutral look"
+"GridFormatTokens.scale, bar, block, block_fill" = "the first series color, as strong as in the neutral look"
+reason = "the accent of the brand is an orange red, which reads as a refused or bad value"
+others = "GridTokens::derive, GridFormatTokens::derive"
+requirements = ["PTH-018"]
+
+[[deviation]]
+target = "c.text_muted"
+against = "Design.level.floating"
+appearances = ["navy"]
+ratio = { navy = 4.43 }
+reason = "the brand's floating surface in Navy Dark is slightly too light for its secondary text; to be solved in the brand"
+requirements = ["PTH-012"]
+
+[[deviation]]
+target = "c.text_muted"
+against = "Design.level.dialog"
+appearances = ["navy", "deep"]
+ratio = { navy = 3.71, deep = 3.71 }
+reason = "the same for the brand's dialog surface; no component of this library draws on it yet"
+requirements = ["PTH-012"]
+
+[[fixture]]
+path = "fixtures/contrast.toml"
+content = "contrast pairs with minimums"
+requirements = ["PTH-012"]
+
+[stories]
+picture = "target/gallery/projectious/<light, navy or deep>-<story id>.png"
+drawn = "every story of the enabled features"
+requirements = ["PTH-014"]

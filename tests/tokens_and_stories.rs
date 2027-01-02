@@ -503,6 +503,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
     let order = [
         "patterns",
         "special-inputs",
+        "form-designer",
         "workbench",
         "data-grid",
         "charts-core",
@@ -525,6 +526,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "viewers",
         "notices",
         "assistant",
+        "mailbox",
         "operations",
         "math",
         "drawings",
@@ -535,6 +537,11 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "bibliography",
         "chords",
         "canvas",
+        "latex",
+        "marks",
+        "commands",
+        "conditions",
+        "rule-editor",
     ];
     let ranks: Vec<_> = stories()
         .iter()

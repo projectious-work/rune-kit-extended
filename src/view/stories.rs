@@ -16,6 +16,8 @@ mod biology;
 mod canvas;
 #[cfg(feature = "chemistry")]
 mod chemistry;
+#[cfg(feature = "talks")]
+mod talks;
 // Every feature with a token group enables `patterns`.
 #[cfg(feature = "patterns")]
 mod design;
@@ -27,6 +29,8 @@ mod drawings;
 mod graphs;
 #[cfg(feature = "patterns")]
 mod inputs;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "notices")]
 mod notices;
 #[cfg(feature = "operations")]
@@ -35,6 +39,8 @@ mod operations;
 mod patterns;
 #[cfg(feature = "planning")]
 mod planning;
+#[cfg(feature = "rule-editor")]
+mod rules;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "patterns")]
@@ -46,8 +52,14 @@ mod charts;
 mod chess;
 #[cfg(feature = "chords")]
 mod chords;
+#[cfg(feature = "commands")]
+mod commands;
 #[cfg(feature = "data-grid")]
 mod grid;
+#[cfg(feature = "latex")]
+mod latex;
+#[cfg(feature = "marks")]
+mod marks;
 #[cfg(feature = "math")]
 mod math;
 #[cfg(feature = "viewers")]
@@ -61,9 +73,11 @@ mod views;
     feature = "charts-core",
     feature = "chess",
     feature = "chords",
+    feature = "commands",
     feature = "document-view",
     feature = "math",
     feature = "planning",
+    feature = "rule-editor",
     feature = "viewers",
     feature = "workbench"
 ))]
@@ -105,6 +119,7 @@ pub struct Story {
 const ORDER: &[&str] = &[
     "patterns",
     "special-inputs",
+    "form-designer",
     "workbench",
     "data-grid",
     "charts-core",
@@ -127,6 +142,8 @@ const ORDER: &[&str] = &[
     "viewers",
     "notices",
     "assistant",
+    "talks",
+    "mailbox",
     "operations",
     "math",
     "drawings",
@@ -137,6 +154,11 @@ const ORDER: &[&str] = &[
     "bibliography",
     "chords",
     "canvas",
+    "latex",
+    "marks",
+    "commands",
+    "conditions",
+    "rule-editor",
 ];
 
 /// The stories of every enabled feature, in the order of the features, then as written.
@@ -158,6 +180,10 @@ pub fn stories() -> Vec<Story> {
         all.extend(diagrams::stories());
         #[cfg(feature = "assistant")]
         all.extend(assistant::stories());
+        #[cfg(feature = "talks")]
+        all.extend(talks::stories());
+        #[cfg(feature = "mailbox")]
+        all.extend(mailbox::stories());
         #[cfg(feature = "biology")]
         all.extend(biology::stories());
         #[cfg(feature = "operations")]
@@ -176,12 +202,20 @@ pub fn stories() -> Vec<Story> {
         all.extend(chess::stories());
         #[cfg(feature = "chords")]
         all.extend(chords::stories());
+        #[cfg(feature = "commands")]
+        all.extend(commands::stories());
         #[cfg(feature = "viewers")]
         all.extend(viewers::stories());
         #[cfg(feature = "chemistry")]
         all.extend(chemistry::stories());
         #[cfg(feature = "canvas")]
         all.extend(canvas::stories());
+        #[cfg(feature = "latex")]
+        all.extend(latex::stories());
+        #[cfg(feature = "marks")]
+        all.extend(marks::stories());
+        #[cfg(feature = "rule-editor")]
+        all.extend(rules::stories());
         // A stable sort: within a feature the specimen comes before the components. A feature
         // that is not listed comes last.
         all.sort_by_key(|s| {

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/scene", "crates/sim", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
+members = ["crates/scene", "crates/sim", "xtask", "crates/adapter-commands", "crates/adapter-http", "crates/adapter-sqlite"]
 # Workspaces of their own, each with its own lock file on the same Rune revision (WSC-001).
 exclude = ["upstream", "trial", "examples/mobile"]
 resolver = "3"
@@ -33,6 +33,9 @@ workspace = true
 [features]
 default = []
 patterns = ["rune-kit/menu"]
+# Conditions on values that the host names, and rules made of them (F-171).
+conditions = ["patterns"]
+rule-editor = ["conditions", "rune/app-drag"]
 workbench = ["patterns", "rune/app-drag", "rune-kit/shell-layout"]
 data-grid = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/table"]
 charts-core = ["patterns", "dep:jiff"]
@@ -52,20 +55,26 @@ node-editor = ["diagrams", "dep:jiff"]
 drawings = ["node-editor"]
 maps = ["charts-core", "dep:serde_json"]
 chess = ["patterns"]
+commands = ["patterns", "dep:serde_json"]
 chemistry = ["patterns"]
 exchange = ["planning", "export", "dep:roxmltree"]
 print = ["export", "patterns", "dep:jiff"]
 bibliography = ["document-view"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
 viewers = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
+form-designer = ["conditions", "serde", "dep:serde_json", "rune/app-drag"]
 notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
+talks = ["patterns", "dep:jiff"]
+mailbox = ["editors", "dep:jiff", "rune-kit/swipe-row"]
 operations = ["patterns"]
 canvas = ["patterns", "dep:jiff", "dep:serde_json", "rune-kit/extra-widgets", "rune-kit/zoom-pan"]
 math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
 algorithms = ["math"]
 biology = ["charts-core"]
 chords = ["patterns"]
+marks = ["patterns", "dep:jiff", "dep:serde_json"]
+latex = ["math", "viewers", "rune-kit/code-editor"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -144,6 +153,8 @@ required-features = [
     "viewers",
     "notices",
     "assistant",
+    "talks",
+    "mailbox",
     "operations",
     "canvas",
     "math",
@@ -151,6 +162,11 @@ required-features = [
     "biology",
     "bibliography",
     "chords",
+    "marks",
+    "latex",
+    "commands",
+    "rule-editor",
+    "form-designer",
     "stories",
     "theme-projectious",
     "themes",

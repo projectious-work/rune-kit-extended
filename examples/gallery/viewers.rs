@@ -3,6 +3,7 @@
 //! application does with a library for PDF, and makes the edited image.
 
 use std::cell::LazyCell;
+use std::ops::Range;
 
 use rune::{El, Pixels, SvgRasterOptions, col, svg_rgba_with_options};
 use rune_kit_extended::model::base::{Loadable, ModelError, RequestId};
@@ -171,10 +172,10 @@ struct Word {
     text: &'static str,
 }
 
-/// The sizes of the pages and the words from `assets/offer.txt`.
-fn offer() -> (Vec<PageSize>, Vec<Word>) {
+/// The sizes of the pages and the words from a text such as `assets/offer.txt`.
+fn offer(text: &'static str) -> (Vec<PageSize>, Vec<Word>) {
     let (mut sizes, mut words) = (Vec::new(), Vec::new());
-    for line in WORDS.lines() {
+    for line in text.lines() {
         let mut parts = line.splitn(5, ' ');
         let mut number = || parts.next().and_then(|n| n.parse::<f32>().ok());
         match (number(), number(), number(), number()) {
@@ -189,6 +190,109 @@ fn offer() -> (Vec<PageSize>, Vec<Word>) {
         }
     }
     (sizes, words)
+}
+
+/// The text of a page, a line for each of its lines, and where each word is in shares of the page.
+type Read = (String, Vec<(Range<usize>, [f32; 4])>);
+
+fn read(words: &[Word], page: usize, size: &PageSize) -> Read {
+    let (mut text, mut places) = (String::new(), Vec::new());
+    let mut last = f32::MIN;
+    for word in words.iter().filter(|w| w.page == page) {
+        let [x, y, w, h] = word.area;
+        let bottom = y + h;
+        if !text.is_empty() {
+            text.push(if (bottom - last).abs() > 6.0 {
+                '\n'
+            } else {
+                ' '
+            });
+        }
+        let from = text.len();
+        text.push_str(word.text);
+        let (wide, high) = (size.width, size.height);
+        places.push((from..text.len(), [x / wide, y / high, w / wide, h / high]));
+        last = bottom;
+    }
+    (text, places)
+}
+
+/// A page on white paper, with its text and the places of its words.
+fn sheet(svg: &[u8], size: &PageSize, (text, places): Read, scale: f32) -> Loadable<PageContent> {
+    let side = (size.width.max(size.height) * scale).ceil().min(PAGE);
+    let Some((w, h, mut rgba)) = drawn(svg, side as u32) else {
+        return Loadable::Failed("The page cannot be drawn.".into());
+    };
+    // The files hold no paper.
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        let alpha = u16::from(pixel[3]);
+        for part in &mut pixel[..3] {
+            let mixed = (u16::from(*part) * alpha + 255 * (255 - alpha)) / 255;
+            *part = u8::try_from(mixed).unwrap_or(255);
+        }
+        pixel[3] = 255;
+    }
+    let picture = Pixels::from_rgba(w, h, rgba);
+    Loadable::Ready(PageContent::new(picture, text).with_words(places))
+}
+
+/// One page of a document, whose words stand in `words` as in `assets/offer.txt`.
+pub(super) struct Leaf {
+    svg: &'static [u8],
+    size: PageSize,
+    words: Vec<Word>,
+}
+
+impl Leaf {
+    pub(super) fn new(svg: &'static [u8], words: &'static str) -> Option<Leaf> {
+        let (sizes, words) = offer(words);
+        let size = sizes.into_iter().next()?;
+        Some(Leaf { svg, size, words })
+    }
+
+    /// The third page of the offer, with its prices.
+    pub(super) fn prices() -> Option<Leaf> {
+        let (sizes, mut words) = offer(WORDS);
+        words.retain(|word| word.page == 2);
+        for word in &mut words {
+            word.page = 0;
+        }
+        let size = sizes.into_iter().nth(2)?;
+        let svg = PAGES[2];
+        Some(Leaf { svg, size, words })
+    }
+
+    /// The state of a page view with only this page.
+    pub(super) fn open(&self) -> Option<PageViewState> {
+        let document = PageDocument::new(vec![self.size.clone()]).ok()?;
+        Some(PageViewState::new(document))
+    }
+
+    /// Its text, with a line for each of its lines.
+    pub(super) fn text(&self) -> String {
+        read(&self.words, 0, &self.size).0
+    }
+
+    /// Its width and height in points.
+    pub(super) fn size(&self) -> [f32; 2] {
+        [self.size.width, self.size.height]
+    }
+
+    /// Draws it for the page view that asked.
+    pub(super) fn answer(&self, state: &mut PageViewState, event: PageViewEvent) {
+        if let PageViewEvent::PagesNeeded {
+            request,
+            pages,
+            scale,
+        } = event
+        {
+            for page in pages {
+                let read = read(&self.words, page, &self.size);
+                let content = sheet(self.svg, &self.size, read, scale);
+                let _ = state.set_page(request, page, content);
+            }
+        }
+    }
 }
 
 /// The offer of a made-up roofer, once as a PDF and once as a converted office document.
@@ -216,7 +320,7 @@ fn opened(sizes: Vec<PageSize>) -> Result<PageViewState, ModelError> {
 
 impl Offer {
     fn new(office: bool) -> Offer {
-        let (sizes, words) = offer();
+        let (sizes, words) = offer(WORDS);
         Offer {
             words,
             office,
@@ -225,42 +329,10 @@ impl Offer {
         }
     }
 
-    /// The text of a page: a line for each line of the page.
-    fn text(&self, page: usize) -> String {
-        let mut text = String::new();
-        let mut last = f32::MIN;
-        for word in self.words.iter().filter(|w| w.page == page) {
-            let bottom = word.area[1] + word.area[3];
-            if !text.is_empty() {
-                text.push(if (bottom - last).abs() > 6.0 {
-                    '\n'
-                } else {
-                    ' '
-                });
-            }
-            text.push_str(word.text);
-            last = bottom;
-        }
-        text
-    }
-
     fn content(&self, page: usize, scale: f32) -> Loadable<PageContent> {
         let size = &self.state.document().pages()[page];
-        let side = (size.width.max(size.height) * scale).ceil().min(PAGE);
-        match PAGES.get(page).and_then(|svg| drawn(svg, side as u32)) {
-            Some((w, h, mut rgba)) => {
-                // The files hold no paper.
-                for pixel in rgba.as_chunks_mut::<4>().0 {
-                    let alpha = u16::from(pixel[3]);
-                    for part in &mut pixel[..3] {
-                        let mixed = (u16::from(*part) * alpha + 255 * (255 - alpha)) / 255;
-                        *part = u8::try_from(mixed).unwrap_or(255);
-                    }
-                    pixel[3] = 255;
-                }
-                let picture = Pixels::from_rgba(w, h, rgba);
-                Loadable::Ready(PageContent::new(picture, self.text(page)))
-            }
+        match PAGES.get(page) {
+            Some(svg) => sheet(svg, size, read(&self.words, page, size), scale),
             None => Loadable::Failed("The page cannot be drawn.".into()),
         }
     }
@@ -412,7 +484,7 @@ impl Viewers {
 }
 
 /// A choice between the named things of a page.
-fn choice(
+pub(super) fn choice(
     k: &Kit,
     key: &'static str,
     label: &str,

@@ -2,6 +2,8 @@
 
 mod chart;
 mod input;
+#[cfg(feature = "marks")]
+mod marked;
 mod parts;
 mod state;
 #[cfg(feature = "stories")]

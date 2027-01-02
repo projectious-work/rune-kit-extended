@@ -7,6 +7,7 @@ mod chemistry;
 mod chess;
 mod chords;
 mod diagrams;
+mod latex;
 mod markdown;
 mod timing;
 mod works;
@@ -19,13 +20,14 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all areas.
-const GERMAN: [Texts; 9] = [
+const GERMAN: [Texts; 10] = [
     algorithms::GERMAN,
     biology::GERMAN,
     chemistry::GERMAN,
     chess::GERMAN,
     chords::GERMAN,
     diagrams::GERMAN,
+    latex::GERMAN,
     markdown::GERMAN,
     timing::GERMAN,
     works::GERMAN,

@@ -25,7 +25,7 @@ use rune_kit_extended::view::theme_projectious::FONTS;
 use rune_kit_extended::view::themes::{ThemeAppearance, color_theme, color_themes, family_theme};
 use rune_kit_extended::view::tokens::{Density, Design};
 
-const CATALOG: &str = include_str!("../docs/specs/gallery-application/v7/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/gallery-application/v8/interfaces.toml");
 const SIZE: (u32, u32) = (1200, 800);
 
 type Rt = Runtime<Gallery>;

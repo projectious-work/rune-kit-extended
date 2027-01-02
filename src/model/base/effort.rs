@@ -883,10 +883,10 @@ pub(crate) fn name(text: &str) -> Cow<'_, str> {
 /// The texts in one row of a table or on one card, of which a view shows many at the same time.
 /// Together they have about as many marks that cost much as one name, and each of them may have
 /// [`RowTexts::LEAST`]. So a row looks the same wherever it stands in the view.
-#[cfg(any(feature = "charts-core", feature = "operations"))]
+#[cfg(any(feature = "charts-core", feature = "mailbox", feature = "operations"))]
 pub(crate) struct RowTexts(usize);
 
-#[cfg(any(feature = "charts-core", feature = "operations"))]
+#[cfg(any(feature = "charts-core", feature = "mailbox", feature = "operations"))]
 impl RowTexts {
     const LEAST: usize = 3;
 
@@ -945,17 +945,17 @@ fn name_of(text: &str, most: usize, letters: usize) -> (Cow<'_, str>, usize) {
 }
 
 /// All that one document may hold of marks that cost much, in the parts of [`density`].
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 pub(crate) const DENSE: usize = 1_000;
 
 /// From this part on a text counts with the others of its view. Everyday text stays below it in every script.
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 const DENSE_LEAST: usize = DENSE / NAMES;
 
 /// How much a text that breaks into lines takes of what one document may hold of marks that no letter makes
 /// room for, in parts of [`DENSE`]. Everyday text takes nothing, however long it is: each letter makes a
 /// little more room here than in a document, where the marks of a long text may add up.
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 pub(crate) fn density(text: &str) -> usize {
     if text.is_ascii() {
         return 0;
@@ -976,18 +976,18 @@ pub(crate) fn density(text: &str) -> usize {
 
 /// The text with a code in place of each mark that no letter makes room for, but for a few. It is then as
 /// quick to draw as everyday text, and nothing of it is lost.
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 pub(crate) fn thinned(text: &str) -> String {
     thinned_from(text, DENSE_LEAST, MARKS)
 }
 
 /// The same for a name that stands with hundreds of others: fewer of its marks stay.
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 pub(crate) fn thinned_name(text: &str) -> String {
     thinned_from(text, DENSE_LEAST / 2, 2)
 }
 
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 fn thinned_from(text: &str, least: usize, most_alone: usize) -> String {
     let (mut dense, mut alone) = (Dense::default(), 0);
     let mut out = String::with_capacity(text.len());
@@ -1010,7 +1010,7 @@ fn thinned_from(text: &str, least: usize, most_alone: usize) -> String {
 }
 
 /// The marks of a text so far.
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 #[derive(Default)]
 struct Dense {
     piled: Piled,
@@ -1019,7 +1019,7 @@ struct Dense {
     letters: u8,
 }
 
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "talks"))]
 impl Dense {
     fn begin_line(&mut self) {
         self.measure = Measure::new();
@@ -1273,9 +1273,33 @@ impl Room {
 }
 
 /// Whether a text that stands alone, such as in a field, is too much work.
-#[cfg(any(feature = "assistant", feature = "canvas", feature = "editors"))]
+#[cfg(any(
+    feature = "assistant",
+    feature = "canvas",
+    feature = "editors",
+    feature = "marks",
+    feature = "talks"
+))]
 pub(crate) fn slow_layout(text: &str) -> bool {
     !Room::new().takes(text)
+}
+
+/// No line of so few bytes takes a ninth of the most work.
+#[cfg(any(feature = "assistant", feature = "talks"))]
+const HEAVY_BYTES: usize = 1_000;
+
+/// The most lines of a field that take that much, so that many of them do not stop the window
+/// together.
+#[cfg(any(feature = "assistant", feature = "talks"))]
+const HEAVY_LINES: usize = 6;
+
+/// Whether a field for a message that holds this text would stop the window for too long.
+#[cfg(any(feature = "assistant", feature = "talks"))]
+pub(crate) fn slow_field(text: &str) -> bool {
+    // Three times the length is nine times the work: lines that cost a ninth of the most.
+    let long = text.split('\n').filter(|line| line.len() > HEAVY_BYTES);
+    let heavy = long.clone().filter(|line| slow_layout(&line.repeat(3)));
+    long.clone().any(slow_layout) || heavy.count() > HEAVY_LINES
 }
 
 /// Whether a text of lines, of which those near the view are laid out together, is too much work.
@@ -1378,7 +1402,7 @@ mod tests {
         layout_work(text) > MOST
     }
 
-    #[cfg(any(feature = "charts-core", feature = "operations"))]
+    #[cfg(any(feature = "charts-core", feature = "mailbox", feature = "operations"))]
     #[test]
     fn sec006_the_texts_of_a_row_share_the_marks_that_cost_much() {
         let dense = "క్ష్మ్యై".repeat(50);

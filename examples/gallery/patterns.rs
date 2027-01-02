@@ -19,7 +19,7 @@ use rune_kit_extended::view::patterns::{
 
 use super::pages::{Appearance, Page};
 use super::shell::go;
-use super::{Gallery, access, approval, inspector, layout, motion, phone, space};
+use super::{Gallery, access, approval, inspector, layout, motion, phone, programs, space};
 
 /// The height of the data box; it stays while the state changes, so that nothing below jumps.
 const DATA_HEIGHT: f32 = 200.0;
@@ -101,6 +101,7 @@ pub struct Patterns {
     pub(super) motion: motion::Steps,
     pub(super) inspector: inspector::Inspector,
     pub(super) approval: approval::Approval,
+    pub(super) programs: programs::Programs,
     palette: CommandPaletteState,
     commands: Vec<Command>,
 }
@@ -350,6 +351,7 @@ impl Patterns {
             motion: motion::Steps::new(),
             inspector: inspector::Inspector::new(),
             approval: approval::Approval::new(),
+            programs: programs::Programs::new(),
             palette: CommandPaletteState::new("pat/palette"),
             commands: commands(false),
         }

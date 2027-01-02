@@ -692,9 +692,11 @@ impl<S: 'static> Draw<'_, S> {
 
     fn control(&self, shown: &Shown<'_>) -> El {
         let control = match &shown.setting.spec().kind {
-            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date => {
-                self.input(shown)
-            }
+            FieldKind::Text
+            | FieldKind::Secret
+            | FieldKind::Lines
+            | FieldKind::Date
+            | FieldKind::Number => self.input(shown),
             FieldKind::Flag => self.checkbox(shown),
             FieldKind::Choice(_) | FieldKind::List(_) => self.radios(shown),
         };
@@ -754,7 +756,7 @@ impl<S: 'static> Draw<'_, S> {
         row()
             .min_h(field_height(self.kit))
             .items_center()
-            .child(boxed.build(self.kit))
+            .child(boxed.build(self.kit).key("check"))
     }
 
     fn radios(&self, shown: &Shown<'_>) -> El {

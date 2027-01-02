@@ -8,21 +8,28 @@
     feature = "biology",
     feature = "canvas",
     feature = "charts-special",
+    feature = "commands",
     feature = "data-grid",
     feature = "document-view",
     feature = "drawings",
+    feature = "latex",
+    feature = "form-designer",
+    feature = "mailbox",
     feature = "maps",
+    feature = "marks",
     feature = "node-editor",
     feature = "notices",
     feature = "operations",
+    feature = "rule-editor",
     feature = "scheduling",
+    feature = "talks",
     feature = "viewers"
 ))]
 
 use std::rc::Rc;
 use std::time::Instant as Clock;
 
-use rune_kit_extended::model::base::{Id, Loadable, SourceMistake};
+use rune_kit_extended::model::base::{Id, Loadable, Person, SourceMistake};
 use rune_kit_extended::model::biology::Phylogeny;
 use rune_kit_extended::model::canvas::{Canvas, Dashes, Element, Form, PenLine, Words};
 use rune_kit_extended::model::chart::{
@@ -32,27 +39,50 @@ use rune_kit_extended::model::chart::{
     Records, Smith, SmithPoint, SmithSeries, SpecialSeries, SpecialSpec, Stage, Tally, TallyGroup,
     Ternary, TernaryPoint, Variable, Xy, XySeries,
 };
+use rune_kit_extended::model::command::{
+    CommandDesk, CommandEffect, CommandReach, ProgramId, RemoteCommand,
+};
 use rune_kit_extended::model::drawing::{
     Attribute, Automaton, Cardinality, Entity, EntityDiagram, EntityNotation, Figure, NetArc,
     NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
 };
 use rune_kit_extended::model::form::{
-    ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn, RecordList,
+    ActionSpec, Attachment, ChoiceOption, Conditions, DesignField, DesignKind, DesignPage,
+    DesignSection, FACT_LENGTH, Fact, FactField, FactKind, FieldKind, FieldSpec, FieldTest,
+    FormDesign, FormState, Record as FormRecord, RecordColumn, RecordList, TestGroup, TestOp,
+    TestPart,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
     TreeItem,
 };
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
+use rune_kit_extended::model::latex::{LatexNote, LatexNoteKind};
 use rune_kit_extended::model::log::{LogEntry, LogLevel, LogLimits};
+use rune_kit_extended::model::mailbox::{
+    MailAddress, MailBody, MailColleague, MailLabel, MailLetter, MailSummary,
+};
 use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
+use rune_kit_extended::model::marks::{
+    MARK_NAME, MARK_TEXT, Mark, MarkAnchor, MarkBook, MarkKind, MarkNote, MarkSpot, MarkWords,
+};
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
 };
+use rune_kit_extended::model::rule::{
+    Rule, RuleAction, RuleBranch, RuleCall, RuleCatalog, RuleDeed, RuleField, RuleStep,
+    RuleTrigger, Setting, StepOutcome, TestOutcome, TextPiece, Trial, TrialExample,
+};
 use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
+use rune_kit_extended::model::talk::{
+    Answer, Question, Reaction, SendState, Talk, TalkKind, TalkMessage, TalkQuote, TalkReplies,
+    TalkSection, TalkText,
+};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
 use rune_kit_extended::model::viewers::FileEntry;
-use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
+use rune_kit_extended::rune::{
+    Cx, El, Env, Key, KeyEvent, Mods, Runtime, ScrollSpec, col, text as words,
+};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::assistant::{
     AnswerEnd, Conversation, ConversationLimits, ConversationState, Source, Step,
@@ -63,6 +93,7 @@ use rune_kit_extended::view::charts::{
     HierarchyChart, HierarchyKind, HierarchyState, SankeyChart, SankeyState, SpecialChart,
     SpecialState, delivery_notes,
 };
+use rune_kit_extended::view::commands::{CommandPanel, CommandSign};
 use rune_kit_extended::view::comments::{Comment, CommentThread, Comments, CommentsState};
 use rune_kit_extended::view::files::{FileManager, FileManagerState};
 use rune_kit_extended::view::graph::{
@@ -70,7 +101,12 @@ use rune_kit_extended::view::graph::{
     TopologyView, TreeDiagramState, TreeDiagramView,
 };
 use rune_kit_extended::view::grid::{EntryEditor, EntryState};
+use rune_kit_extended::view::latex::{LatexEditor, LatexState};
+use rune_kit_extended::view::mailbox::{
+    MailComposer, MailDraftState, MailField, MailLayout, MailboxState, MailboxView,
+};
 use rune_kit_extended::view::map::{MapState, MapView};
+use rune_kit_extended::view::marks::{MarkLayer, MarksState};
 use rune_kit_extended::view::notices::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
 };
@@ -79,15 +115,21 @@ use rune_kit_extended::view::operations::{
     Usage,
 };
 use rune_kit_extended::view::patterns::{
-    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, Crumb, Form as FormView, FormEdits,
-    KanbanBoard, RecordDraft, RecordPicker, SourceDraft, SourceEditor,
+    Board, BoardCard, BoardColumn, BoardState, Breadcrumbs, ConditionEditor, ConditionEditorState,
+    Crumb, Form as FormView, FormDesigner, FormDesignerState, FormEdits, KanbanBoard, RecordDraft,
+    RecordPicker, SourceDraft, SourceEditor,
 };
 use rune_kit_extended::view::planning::{
     CalendarState, CalendarView, CapacityState, CapacityView, GanttState, GanttView, NetworkState,
     NetworkView, PortfolioMode, PortfolioState, PortfolioView, ResourceState, ResourceView,
     RoadmapState, RoadmapView,
 };
+use rune_kit_extended::view::rules::{RuleEditor, RuleEditorState, RuleLine};
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
+use rune_kit_extended::view::talk::{
+    ChannelList, ChannelsState, QuestionPage, QuestionState, TalkLimits, TalkRead, TalkState,
+    TalkView,
+};
 
 const SIZE: (f32, f32) = (1_100.0, 700.0);
 /// Far more than it takes, because the tests of other programs run beside this one. Without
@@ -548,6 +590,99 @@ fn schedule(text: &str) -> [Option<String>; 2] {
     })
 }
 
+/// Conditions and a rule with the text in every name and value, and the rule on one line.
+fn rules(text: &str) -> [Option<String>; 2] {
+    let id = |at: usize| Id::new(format!("v{at}"));
+    let values = (0..COUNT).map(|at| FactField::new(format!("v{at}"), text, FactKind::Text));
+    // A few bytes less than a value may have, for the value that stands behind the words.
+    let long = &text[..text.floor_char_boundary(FACT_LENGTH - 10)];
+    let test = |at: usize| {
+        TestPart::Test(FieldTest {
+            number: u32::try_from(at + 1).unwrap(),
+            field: id(at),
+            op: TestOp::Is,
+            value: Some(Fact::Text(long.into())),
+        })
+    };
+    let conditions = |count| {
+        let root = TestGroup {
+            parts: (0..count).map(test).collect(),
+            ..TestGroup::default()
+        };
+        Conditions::new(root).unwrap()
+    };
+    let (lines, line) = (FactKind::Lines, FactKind::Text);
+    let action = RuleAction::new("a", text)
+        .field(RuleField::new("f", text, line).help(text))
+        .field(RuleField::new("g", text, lines));
+    let trigger = RuleTrigger::new("t", text);
+    let catalog = RuleCatalog::new(vec![trigger], vec![action]).unwrap();
+    let catalog = catalog.with_values(values.clone().collect()).unwrap();
+    let pieces = vec![TextPiece::Words(long.into()), TextPiece::Value(id(0))];
+    let call = RuleCall::new("a")
+        .with("f", Setting::Mixed(pieces.clone()))
+        .with("g", Setting::Mixed(pieces));
+    let steps = (1..=5).map(|number| RuleStep {
+        number,
+        deed: RuleDeed::Act(call.clone()),
+    });
+    let body = RuleBranch {
+        conditions: conditions(5),
+        then: steps.collect(),
+        otherwise: Vec::new(),
+    };
+    let rule = Rule::new(Some(RuleCall::new("t")), body).unwrap();
+    let mut trial = Trial::new(rule.clone(), id(0));
+    for number in 1..=5 {
+        let was = Some(text.to_owned());
+        trial.test(0, number, TestOutcome { held: true, was });
+        trial.step(number, StepOutcome::Would(text.into()));
+    }
+    let mut editor = RuleEditorState::default();
+    editor.choose_example(Some(id(0)));
+    type Ruled = Host<(Rule, RuleCatalog, RuleEditorState, Trial)>;
+    let page = |h: &Ruled| {
+        let editor = RuleEditor::new(
+            "r",
+            |h: &Ruled| &h.state.0,
+            |h: &Ruled| &h.state.1,
+            |h: &Ruled| &h.state.2,
+            |h: &mut Ruled| &mut h.state.2,
+        );
+        let trial = h.state.3.clone();
+        let examples = [TrialExample::new("v0", trial.note().unwrap_or("v"))];
+        let editor = editor
+            .trial(examples, Some(Loadable::Ready(trial)))
+            .on_event(|_, _, _| {});
+        col()
+            .w_full()
+            .scroll(ScrollSpec::default())
+            .child(RuleLine::new(&h.state.0, &h.state.1).build(&h.kit))
+            .child(editor.build(h, &h.kit, &mut Vec::new()))
+    };
+    type Chosen = Host<(Conditions, ConditionEditorState, Vec<FactField>)>;
+    let alone = |h: &Chosen| {
+        let editor = ConditionEditor::new(
+            "c",
+            |h: &Chosen| h.state.0.clone(),
+            |h: &Chosen| &h.state.1,
+            |h: &mut Chosen| &mut h.state.1,
+        );
+        let editor = editor.fields(h.state.2.clone());
+        let editor = editor.build(h, &h.kit, &mut Vec::new());
+        col().w_full().scroll(ScrollSpec::default()).child(editor)
+    };
+    let host = (
+        conditions(COUNT),
+        ConditionEditorState::default(),
+        values.collect(),
+    );
+    [
+        draw("rule", (rule, catalog, editor, trial), page),
+        draw("conditions", host, alone),
+    ]
+}
+
 fn board(text: &str) -> Option<String> {
     let columns = ["a", "b", "c"].map(|id| BoardColumn::new(id, text));
     let cards = (0..COUNT).map(|at| {
@@ -750,6 +885,86 @@ fn others(text: &str) -> Vec<Option<String>> {
     ]
 }
 
+/// Marks on words of texts, with comments, and the list of them.
+fn marks(text: &str) -> Option<String> {
+    // As long as a mark may be.
+    let name = &text[..text.floor_char_boundary(MARK_NAME)];
+    let note = &text[..text.floor_char_boundary(MARK_TEXT)];
+    let all = (0..COUNT).map(|at| {
+        let kind = MarkKind::ALL[at % MarkKind::ALL.len()];
+        let end = text.ceil_char_boundary(text.len() / 2);
+        let spot = MarkSpot::new(MarkAnchor::Element(format!("t{at}")))
+            .words(MarkWords::new(text, 0..end).unwrap())
+            .reading(&text[..end.min(note.len())]);
+        let note = MarkNote::new(Id::new("n"), Id::new("ada"), name, note);
+        Mark::new(Id::new(format!("m{at}")), kind, spot)
+            .labelled(name)
+            .noted(note)
+    });
+    let mut state = MarksState::new("m");
+    state.set_marks(MarkBook::of(all.collect()).unwrap());
+    state.set_listed(true);
+    type Marked = Host<(MarksState, String)>;
+    let page = |h: &Marked| {
+        let lines = (0..COUNT).map(|at| words(h.state.1.clone()).key(format!("t{at}")).wrap());
+        MarkLayer::new(|h: &Marked| &h.state.0, |h: &mut Marked| &mut h.state.0)
+            .over(col().w_full().children(lines))
+            .build(h, &h.kit, &mut Vec::new())
+    };
+    // The places of the words are known only after some frames.
+    draw_with("marks", (state, text.to_owned()), page, None, &[-1.0; 8])
+}
+
+/// A source with one long line, and with many, and what LaTeX said about each.
+fn latex(text: &str) -> Vec<Option<String>> {
+    let many = vec![text; COUNT].join("\n");
+    let drawn = |name: &str, source: &str| {
+        let mut state = LatexState::new(text, source);
+        let note = |at| LatexNote::new(LatexNoteKind::Error, Some(at + 1), text);
+        state.set_notes((0..COUNT).map(note).collect());
+        draw(name, state, |h| {
+            LatexEditor::new("l", |h: &mut Host<_>| &mut h.state).build_in(
+                &h.state,
+                &h.kit,
+                &mut Vec::new(),
+            )
+        })
+    };
+    vec![drawn("latex", text), drawn("latex, many lines", &many)]
+}
+
+/// A form that others designed: each of its texts is as long as a design takes.
+fn designs(text: &str) -> [Option<String>; 2] {
+    let text = text.chars().take(2_000).collect::<String>();
+    let options: Vec<_> = (0..COUNT).map(|at| (format!("o{at}"), &text)).collect();
+    let options: Vec<_> = options.iter().map(|(id, t)| (&**id, &***t)).collect();
+    let fields = (0..COUNT).map(|at| {
+        let field = DesignField::new(format!("f{at}"), &text, DesignKind::Choice);
+        // The size of a whole design has a limit too.
+        let options = if at < 4 { &options[..] } else { &[] };
+        field.help(&text).options(options).into()
+    });
+    let section = DesignSection::new("s", &text, fields.collect());
+    let design = FormDesign::new(&text, vec![DesignPage::new("p", &text, vec![section])]);
+    let design = design.unwrap();
+    let mut chosen = FormDesignerState::new("d");
+    chosen.choose(Some(Id::new("f0")));
+    let page: Page<(FormDesign, FormDesignerState)> = |h| {
+        FormDesigner::new(
+            |h: &Host<(FormDesign, FormDesignerState)>| &h.state.1,
+            |h: &mut Host<(FormDesign, FormDesignerState)>| &mut h.state.1,
+            |h: &Host<(FormDesign, FormDesignerState)>| &h.state.0,
+        )
+        .build_in(h, &h.kit, &mut Vec::new())
+    };
+    let mut preview = FormDesignerState::new("d");
+    preview.show_preview(true);
+    [
+        draw("form designer", (design.clone(), chosen), page),
+        draw("preview of a form", (design, preview), page),
+    ]
+}
+
 type Deeds = (NoticeClock, Vec<Activity>, ActivityState);
 
 /// So many steps of `instant` are more than a day.
@@ -850,6 +1065,34 @@ fn long_lists(text: &str) -> Vec<Option<String>> {
         ),
         draw("delivery", audit, |h| delivery_notes("d", &h.state, &h.kit)),
     ]
+}
+
+/// Programs give themselves names, and the titles and descriptions may come from a file.
+fn commands(text: &str) -> Option<String> {
+    let command = |at: usize| {
+        let spec = ActionSpec::new(format!("c{at}"), format!("{at}{text}"));
+        RemoteCommand::new(spec, CommandEffect::Reads, format!("a{at}{text}"))
+    };
+    let mut desk = CommandDesk::new("App", "1", (0..COUNT).map(command).collect()).unwrap();
+    let _ = desk.set_reach(CommandReach::Read);
+    for at in 0..8 {
+        let program = ProgramId(at);
+        let _ = desk.join(program);
+        let hello = serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": { "clientInfo": { "name": format!("{at}{text}") } } });
+        let _ = desk.receive(program, &hello.to_string());
+        for id in 2..8 {
+            let call = serde_json::json!({ "jsonrpc": "2.0", "id": id, "method": "tools/call",
+                "params": { "name": format!("c{id}") } });
+            let _ = desk.receive(program, &call.to_string());
+        }
+    }
+    draw("commands", desk, |h| {
+        col().children([
+            CommandSign::new("s", &h.state).build(&h.kit),
+            CommandPanel::<Host<CommandDesk>>::new("p", &h.state).build(&h.kit),
+        ])
+    })
 }
 
 /// Cards with all the texts that they can have, which come into view one after the other.
@@ -987,6 +1230,154 @@ fn conversation(text: &str) -> [Option<String>; 3] {
         draw_with("conversation, sources", names, page, None, &UP[..1]),
         draw_with("conversation, steps", steps, page, Some(press), &DOWN),
     ]
+}
+
+/// A message with everything that others can put into it, between two of whose words a mention stands.
+fn said(at: usize, any: &mut impl FnMut() -> String) -> TalkMessage {
+    let person = |id: usize, name: String| Person::new(Id::new(format!("p{id}")), name);
+    let words = format!("@a {}", any());
+    let files = (0..2).map(|n| Attachment::new(format!("f{n}"), any()).detail(any()));
+    let files: Vec<_> = files.collect();
+    let signs = (0..8).map(|n| Reaction::new(format!("{n}{}", any()), vec![person(n, any())]));
+    let signs: Vec<_> = signs.collect();
+    let text = TalkText::new(words).mention("@a", "p1");
+    TalkMessage::new(format!("m{at}"), person(at, any()), instant(at), text)
+        .files(files)
+        .reactions(signs)
+        .quote(TalkQuote::new(Id::new("m0"), any(), any()))
+        .replies(TalkReplies::new(3))
+        .state(SendState::Failed(any()))
+}
+
+/// Messages of strangers, the list of their talks, and a question with its answers.
+fn people(text: &str) -> [Option<String>; 3] {
+    let mut seed = 11;
+    let mut any = || another(text, &mut seed);
+    let me = || Id::new("me");
+    let limits = TalkLimits::default();
+    let mut talk = TalkState::new("t", me(), Zone::utc(), limits);
+    let messages = (0..COUNT).map(|at| said(at, &mut any)).collect();
+    talk.set_messages(messages, false).unwrap();
+    let readers = (0..COUNT).map(|at| Person::new(Id::new(format!("r{at}")), any()));
+    let reads = readers.map(|person| TalkRead::new(person, Id::new("m39")));
+    talk.set_reads(reads.collect());
+    talk.set_typing(
+        (0..3)
+            .map(|at| Person::new(Id::new(format!("w{at}")), any()))
+            .collect(),
+    );
+    let mut list = ChannelsState::new("l", Zone::utc());
+    let talks = (0..COUNT).map(|at| {
+        Talk::new(format!("t{at}"), any(), TalkKind::Channel)
+            .detail(any())
+            .last(instant(at))
+    });
+    let talks = talks.collect();
+    list.set_sections(vec![TalkSection::new("s", any(), talks)])
+        .unwrap();
+    let asked = Question::new(any(), said(COUNT, &mut any)).tags((0..20).map(|_| any()).collect());
+    let mut question = QuestionState::new("q", me(), Zone::utc(), asked, limits);
+    let answers = (0..COUNT).map(|at| Answer::new(said(at, &mut any)));
+    question.set_answers(answers.collect()).unwrap();
+    let talks: Page<TalkState> = |h| {
+        TalkView::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+            .on_event(|_, _, _| {})
+            .threads(true)
+            .build(h, &h.kit, &mut Vec::new())
+    };
+    let lists: Page<ChannelsState> = |h| {
+        ChannelList::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state).build(h, &h.kit)
+    };
+    let questions: Page<QuestionState> = |h| {
+        QuestionPage::new(|h: &Host<_>| &h.state, |h: &mut Host<_>| &mut h.state)
+            .on_event(|_, _, _| {})
+            .build(h, &h.kit, &mut Vec::new())
+    };
+    [
+        draw_with("talk", talk, talks, None, &UP),
+        draw("talks", list, lists),
+        draw("question", question, questions),
+    ]
+}
+
+/// A list of messages in both forms, an open message with all its people, and one to write.
+fn mailbox(text: &str) -> [Option<String>; 4] {
+    let mut seed = 11;
+    let mut any = || another(text, &mut seed);
+    let (mut list, mut read) = (
+        MailboxState::new("m", Zone::utc()),
+        MailboxState::new("m", Zone::utc()),
+    );
+    let mails: Vec<_> = (0..COUNT)
+        .map(|at| {
+            let who = MailAddress::new(any()).named(any());
+            MailSummary::new(format!("{at}"), who, any(), instant(0))
+                .preview(any())
+                .label(MailLabel::new(any()))
+                .label(MailLabel::new(any()))
+        })
+        .collect();
+    list.set(mails.clone()).unwrap();
+    for at in 0..COUNT {
+        let all = vec![
+            MailColleague::reading(any()),
+            MailColleague::answering(any()),
+        ];
+        list.set_colleagues(&Id::new(format!("{at}")), all);
+    }
+    let long = list_of(&mails);
+    read.set(mails).unwrap();
+    read.open(&Id::new("0"));
+    let mut people = || {
+        (0..COUNT)
+            .map(|_| MailAddress::new(any()).named(any()))
+            .collect::<Vec<_>>()
+    };
+    let (to, cc, chips) = (people(), people(), people());
+    let files = (0..COUNT).map(|at| Attachment::new(format!("f{at}"), any()).detail(any()));
+    let from = MailAddress::new("a@b.example").named(text);
+    let body = MailBody::Plain(text.to_owned());
+    let letter = MailLetter::new("0", from, text, instant(0), body)
+        .to(to)
+        .cc(cc);
+    read.show(letter.attachments(files));
+    let mut draft = MailDraftState::new("d", Zone::utc());
+    draft.set_recipients(MailField::To, chips);
+    draft.set_subject(text);
+    let _ = draft.set_quote(Some(MailBody::Plain(text.to_owned())));
+    let wide: Page<MailboxState> = |h| mails_page(h, MailLayout::Beside);
+    let slim: Page<MailboxState> = |h| mails_page(h, MailLayout::Below);
+    let write: Page<MailDraftState> = |h| {
+        let view = MailComposer::new(
+            |h: &Host<MailDraftState>| &h.state,
+            |h: &mut Host<MailDraftState>| &mut h.state,
+            |h: &Host<MailDraftState>| h.state.text(),
+            |h: &mut Host<MailDraftState>| h.state.text_mut(),
+        );
+        view.build(h, &h.kit, &mut Vec::new())
+    };
+    let press = ["m/letter/recipients", "m/letter/recipients"];
+    [
+        draw("mailbox", list, wide),
+        draw("mailbox, one line", long, slim),
+        draw_with("mailbox, message", read, wide, Some(press), &DOWN),
+        draw("mailbox, writing", draft, write),
+    ]
+}
+
+fn list_of(mails: &[MailSummary]) -> MailboxState {
+    let mut state = MailboxState::new("m", Zone::utc());
+    state.set(mails.to_vec()).unwrap();
+    state
+}
+
+fn mails_page(h: &Host<MailboxState>, layout: MailLayout) -> El {
+    MailboxView::new(
+        |h: &Host<MailboxState>| &h.state,
+        |h: &mut Host<MailboxState>| &mut h.state,
+    )
+    .layout(layout)
+    .build(h, &h.kit, &mut Vec::new())
 }
 
 struct Written {
@@ -1322,14 +1713,21 @@ fn all(text: &str) {
     slow.extend(schedule(text));
     slow.extend(appointment(text));
     slow.push(board(text));
+    slow.extend(rules(text));
     slow.extend(graphs(text));
     slow.extend(graph_edits(text));
     slow.extend(others(text));
+    slow.push(marks(text));
+    slow.extend(latex(text));
+    slow.extend(designs(text));
     slow.extend(long_lists(text));
     slow.extend(choices(text));
+    slow.push(commands(text));
     slow.push(catalog(text));
     slow.push(log(text));
     slow.extend(conversation(text));
+    slow.extend(people(text));
+    slow.extend(mailbox(text));
     slow.extend(drawings(text));
     slow.extend(special_charts(text));
     slow.extend(rolled_tables(text));

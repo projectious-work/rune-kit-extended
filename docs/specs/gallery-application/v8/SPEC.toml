@@ -1,0 +1,45 @@
+slug = "gallery-application"
+kind = "feature"
+version = 8
+status = "draft"
+supersedes = "gallery-application@v7"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-44", "F-118", "F-151", "F-159", "F-160", "F-164", "F-168", "F-169", "F-170", "F-171"]
+
+[answers]
+figures = true
+options = false
+plan = false
+concept = false
+incident = false
+running = false
+architecture = "The gallery uses the library as before."
+module = "The library gets no new part."
+network = "The library opens no connection."
+data = "The gallery stores nothing new."
+process = "Nothing runs in steps."
+messages = "No messages are exchanged."
+code = false
+breaking = "Existing pages and their addresses stay."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "Form designer"
+caption = "A registration that the reader changes without code."
+file = "design/form-designer.png"
+alt = "The page Form designer: kinds of fields at the left, the pages and sections of a registration in the middle and the settings at the right."
+
+[[view]]
+kind = "screen"
+title = "Mailbox"
+caption = "The messages of a made-up bakery."
+file = "design/mailbox.png"
+alt = "The page Mailbox: a list of messages by day, and room for the open one beside it."
+
+[[view]]
+kind = "screen"
+title = "Marks"
+caption = "Marks with remarks on the page of an offer."
+file = "design/marks.png"
+alt = "The page Marks: a page of an offer with a circle, a line and a highlight, and the list of the marks."

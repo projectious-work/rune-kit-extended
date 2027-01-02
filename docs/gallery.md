@@ -47,6 +47,9 @@ uses, where your data go in and which events it answers. **Commands** (Ctrl-K or
 - **Forms** (group Components): below the order form, single inputs for a number with German or English separators
   (`#forms/number`), tags, two lists, a tree whose folders arrive when you press **Host: load folder**, and a place
   for files that only lists their names (`#forms/files`).
+- **Form designer** (same group): a registration to change without code. Drag a kind into the form or press it, choose
+  a field to see its settings, and turn on **Preview** to fill in the form itself. Fields with made-up answers ask
+  before these are lost.
 
 ## See it in the browser
 
@@ -132,6 +135,12 @@ Two things to keep in mind when you read the figures. A frame that takes longer 
 second can stand after events that happened later than its time. And the first frame of a new
 page or step counts for the one before, because its time is the time it started; so `idle` can
 look slow in the standard test.
+
+## Use it by command
+
+`cargo run --example gallery --all-features -- --control /tmp/gallery.sock` lets scripts and agents on your computer open pages, press
+buttons and fill fields (`outside-control@v1`). It works in a debug build only. The guide
+[Automation](../docs-site/content/docs/automation.md) has the commands, also for a browser.
 
 ## The gallery in another look
 

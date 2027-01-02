@@ -72,9 +72,9 @@ fn is_left_out(page: &str, path: &[&ElementInfo], words: &str) -> bool {
         keys.clone().nth(at).unwrap_or_default()
     };
     path.iter().any(|e| CONTROLS.contains(&e.role))
-        // Bullets, numbers of lines in a comparison, and the count on a bell.
+        // Bullets, numbers of lines in a comparison or an editor, and the count on a bell.
         || words.chars().all(|sign| !sign.is_alphanumeric())
-        || matches!(key(0), "no" | "nn" | "notices-bell/count")
+        || matches!(key(0), "no" | "nn" | "gutter-numbers" | "notices-bell/count")
         // The mark of this library is a badge of Rune; so are the names and hints of fields.
         || matches!((words, key(0)), ("Extended", _) | (_, "text" | "prefix" | "segments"))
         // Objects on the free canvas and the whiteboard.

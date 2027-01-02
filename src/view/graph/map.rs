@@ -1,6 +1,8 @@
 //! [`NetworkMapView`]: a large network whose nodes are arranged automatically (`network-layouts@v2`).
 
 mod editing;
+#[cfg(feature = "marks")]
+mod marked;
 
 use crate::view::tokens::Readable;
 use std::rc::Rc;

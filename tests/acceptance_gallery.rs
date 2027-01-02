@@ -44,7 +44,7 @@ use rune_kit_extended::rune::{Color, ElementInfo, Env, Key, KeyEvent, Mods, Runt
 use rune_kit_extended::rune_kit::Kit;
 use serde_json::Value;
 
-const CATALOG: &str = include_str!("../docs/specs/gallery-application/v7/interfaces.toml");
+const CATALOG: &str = include_str!("../docs/specs/gallery-application/v8/interfaces.toml");
 
 /// The values of one key in every table `[[table]]` of the catalog, in order; a missing key is empty.
 fn column(table: &str, key: &str) -> Vec<&'static str> {

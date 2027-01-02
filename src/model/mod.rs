@@ -18,6 +18,8 @@ pub mod chemistry;
 pub mod chess;
 #[cfg(feature = "chords")]
 pub mod chords;
+#[cfg(feature = "commands")]
+pub mod command;
 #[cfg(feature = "drawings")]
 pub mod drawing;
 #[cfg(feature = "editors")]
@@ -34,10 +36,16 @@ pub mod form;
 pub mod graph;
 #[cfg(feature = "data-grid")]
 pub mod grid;
+#[cfg(feature = "latex")]
+pub mod latex;
 #[cfg(feature = "operations")]
 pub mod log;
+#[cfg(feature = "mailbox")]
+pub mod mailbox;
 #[cfg(feature = "maps")]
 pub mod map;
+#[cfg(feature = "marks")]
+pub mod marks;
 #[cfg(feature = "math")]
 pub mod math;
 #[cfg(feature = "planning")]
@@ -53,18 +61,25 @@ pub mod plan;
 pub mod plot;
 #[cfg(any(feature = "document-view", feature = "print"))]
 pub mod references;
+#[cfg(feature = "rule-editor")]
+pub mod rule;
 #[cfg(feature = "scheduling")]
 pub mod schedule;
+#[cfg(feature = "talks")]
+pub mod talk;
 #[cfg(any(
     feature = "canvas",
     feature = "charts-core",
     feature = "data-grid",
     feature = "export",
+    feature = "marks",
+    feature = "mailbox",
     feature = "node-editor",
     feature = "notices",
     feature = "planning",
     feature = "print",
     feature = "special-inputs",
+    feature = "talks",
     feature = "viewers"
 ))]
 pub mod time;

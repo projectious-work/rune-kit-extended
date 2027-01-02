@@ -15,6 +15,7 @@ use rune::{Tx, TxHandler};
 
 mod access;
 mod action_approval;
+mod attachments;
 mod banner;
 mod breadcrumbs;
 #[cfg(any(
@@ -26,8 +27,12 @@ mod breadcrumbs;
 ))]
 pub(in crate::view) mod columns;
 mod command_palette;
+#[cfg(feature = "conditions")]
+pub(in crate::view) mod conditions;
 mod conflict;
 mod connection;
+#[cfg(feature = "form-designer")]
+mod designer;
 mod field_frame;
 mod file_drop;
 mod folded_toolbar;
@@ -35,6 +40,8 @@ mod form;
 mod history;
 mod inputs;
 mod inspector;
+#[cfg(any(feature = "conditions", feature = "data-grid"))]
+pub(in crate::view) mod joined;
 mod kanban;
 mod motion;
 mod number_input;
@@ -55,14 +62,23 @@ pub use access::{Access, AccessList, AccessState, AccessSummary};
 #[cfg(feature = "stories")]
 pub(super) use action_approval::story_approval;
 pub use action_approval::{ActionApproval, ActionDecision, ApprovalState};
+#[cfg(feature = "stories")]
+pub(super) use attachments::story_attachments;
+pub use attachments::{AttachmentEvent, AttachmentStrip};
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
 pub use command_palette::{
     Command, CommandPalette, CommandPaletteEvent, CommandPaletteState, rank,
 };
 #[cfg(feature = "stories")]
 pub(in crate::view) use command_palette::{command_row, panel as command_panel};
+#[cfg(feature = "conditions")]
+pub use conditions::{ConditionEditor, ConditionEditorState, ConditionEvent, condition_words};
 pub use conflict::{Conflict, ConflictChoice, ConflictEvent, ConflictList, ConflictVersion};
 pub use connection::{ConnectionState, ConnectionStatus};
+#[cfg(all(feature = "form-designer", feature = "stories"))]
+pub(super) use designer::story_designer;
+#[cfg(feature = "form-designer")]
+pub use designer::{FormDesigner, FormDesignerEvent, FormDesignerState};
 #[cfg(feature = "stories")]
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
@@ -112,6 +128,8 @@ pub use people::{PeopleBar, PeopleEvent, attended};
 pub use permission::PermissionNotice;
 pub use save::{SaveState, SaveStatus};
 pub use session::SessionExpired;
+#[cfg(feature = "latex")]
+pub(super) use source::code as source_code;
 #[cfg(feature = "data-grid")]
 pub(super) use source::tools as source_tools;
 pub use source::{SourceDraft, SourceEditor};

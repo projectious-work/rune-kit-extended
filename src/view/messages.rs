@@ -20,10 +20,16 @@ mod assistant;
 mod bibliography;
 #[cfg(feature = "biology")]
 mod biology;
+#[cfg(feature = "mailbox")]
+mod mailbox;
+#[cfg(feature = "talks")]
+mod talks;
 #[cfg(feature = "bibliography")]
 pub use bibliography::BibliographyMessages;
 #[cfg(feature = "chords")]
 mod chords;
+#[cfg(feature = "form-designer")]
+mod form_designer;
 #[cfg(feature = "operations")]
 mod operations;
 #[cfg(any(feature = "document-view", feature = "print"))]
@@ -35,10 +41,15 @@ mod references;
     feature = "charts-core",
     feature = "chords",
     feature = "document-view",
+    feature = "form-designer",
+    feature = "mailbox",
     feature = "operations",
-    feature = "print"
+    feature = "print",
+    feature = "talks"
 ))]
 mod set;
+#[cfg(feature = "form-designer")]
+pub use form_designer::FormDesignerMessages;
 
 #[cfg(any(feature = "document-view", feature = "print"))]
 pub use references::ReferenceMessages;
@@ -49,8 +60,12 @@ pub use assistant::AssistantMessages;
 pub use biology::BiologyMessages;
 #[cfg(feature = "chords")]
 pub use chords::ChordMessages;
+#[cfg(feature = "mailbox")]
+pub use mailbox::MailMessages;
 #[cfg(feature = "operations")]
 pub use operations::OperationsMessages;
+#[cfg(feature = "talks")]
+pub use talks::TalkMessages;
 #[cfg(feature = "chess")]
 mod chess;
 #[cfg(feature = "chess")]
@@ -111,6 +126,14 @@ pub use canvas_presence::CanvasPresenceMessages;
 mod canvas_records;
 #[cfg(feature = "canvas")]
 pub use canvas_records::CanvasRecordsMessages;
+#[cfg(feature = "conditions")]
+mod conditions;
+#[cfg(feature = "conditions")]
+pub use conditions::ConditionMessages;
+#[cfg(feature = "rule-editor")]
+mod rules;
+#[cfg(feature = "rule-editor")]
+pub use rules::RuleMessages;
 #[cfg(feature = "patterns")]
 mod notation;
 #[cfg(feature = "patterns")]
@@ -131,14 +154,22 @@ pub use map::MapMessages;
 mod math;
 #[cfg(feature = "math")]
 pub use math::{MathMessages, SignNames};
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 mod comments;
 #[cfg(feature = "editors")]
 mod editor;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 pub use comments::CommentMessages;
+#[cfg(feature = "latex")]
+mod latex;
+#[cfg(feature = "latex")]
+pub use latex::LatexMessages;
+#[cfg(feature = "marks")]
+mod marks;
 #[cfg(feature = "editors")]
 pub use editor::EditorMessages;
+#[cfg(feature = "marks")]
+pub use marks::MarkMessages;
 #[cfg(feature = "patterns")]
 mod mobile;
 #[cfg(feature = "patterns")]
@@ -182,6 +213,10 @@ mod written;
 pub use functions::FunctionMessages;
 #[cfg(feature = "charts-special")]
 pub use special::SpecialMessages;
+#[cfg(feature = "commands")]
+mod commands;
+#[cfg(feature = "commands")]
+pub use commands::CommandMessages;
 #[cfg(feature = "export")]
 mod export;
 #[cfg(feature = "export")]
@@ -192,6 +227,10 @@ pub use export::PrintMessages;
 mod schedule;
 #[cfg(feature = "scheduling")]
 pub use schedule::ScheduleMessages;
+#[cfg(feature = "patterns")]
+mod attachments;
+#[cfg(feature = "patterns")]
+pub use attachments::AttachmentMessages;
 #[cfg(feature = "patterns")]
 mod board;
 #[cfg(feature = "planning")]

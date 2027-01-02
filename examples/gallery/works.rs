@@ -242,7 +242,8 @@ pub(super) fn page(state: &Gallery, k: &Kit) -> El {
         |s: &mut Gallery| &mut s.works.state,
     )
     .on_event(|s, event, _| s.works.event(event))
-    .build(state, k);
+    .build(state, k)
+    .label("Text with citations");
     let said = layout::status(k, "works-said", &works.said);
     let faults = FaultList::new(&works.faults).build(k);
     let texts = texts(state, k, works);

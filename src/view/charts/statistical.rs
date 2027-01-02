@@ -4,6 +4,8 @@ mod chart;
 mod draw;
 mod input;
 mod legend;
+#[cfg(feature = "marks")]
+mod marked;
 mod shape;
 mod state;
 #[cfg(feature = "stories")]

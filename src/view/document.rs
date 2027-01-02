@@ -10,7 +10,7 @@ mod blocks;
 #[cfg(feature = "math")]
 mod formulas;
 mod parts;
-#[cfg(feature = "assistant")]
+#[cfg(any(feature = "assistant", feature = "mailbox"))]
 mod passage;
 mod references;
 mod state;
@@ -27,6 +27,8 @@ pub use blocks::BlockKinds;
 #[cfg(all(feature = "editors", feature = "math"))]
 pub(in crate::view) use formulas::{in_text as formula_in_text, numbered, places};
 pub use parts::{DocumentOutline, DocumentSearch};
+#[cfg(feature = "mailbox")]
+pub(in crate::view) use passage::letter;
 #[cfg(feature = "assistant")]
 pub(in crate::view) use passage::passage;
 #[cfg(feature = "editors")]

@@ -1,6 +1,8 @@
 //! [`TreeDiagramView`]: a hierarchy as cards that open and close (`tree-diagram@v2`).
 
 mod editing;
+#[cfg(feature = "marks")]
+mod marked;
 
 use crate::view::tokens::Readable;
 use std::cell::{Cell, RefCell};

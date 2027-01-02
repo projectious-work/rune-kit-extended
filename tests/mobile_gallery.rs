@@ -238,6 +238,9 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Notifications => Ok("notices/list"),
         Page::Activity => Ok("activity/list"),
         Page::Conversation => Ok("chat/messages"),
+        Page::Talks => Ok("talk-kassel/messages"),
+        Page::Questions => Ok("question/page"),
+        Page::Mailbox => Ok("mailbox/list"),
         Page::Docking => Ok("docking/area"),
         Page::Ribbon => Ok("ribbon/panel"),
         Page::DataGrid => Ok("orders/root"),
@@ -257,6 +260,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Canvas => Ok("canvas/stage"),
         Page::Whiteboard => Ok("whiteboard/stage"),
         Page::FileManager => Ok("files/list"),
+        Page::FormDesigner => Ok("form-designer/palette"),
         Page::Print => Ok("print-view/preview/0"),
         Page::Networks => Ok("networks/pane"),
         Page::Hierarchy => Ok("tree/pane"),
@@ -291,9 +295,11 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Phylogeny => Ok("descent/pane"),
         Page::Pedigree => Ok("family/pane"),
         Page::Exchange => Ok("exchange-plan/head"),
+        Page::Marks => Ok("marks/page/view/pages"),
+        Page::Latex => Ok("latex/editor/source/lines"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start | Page::FormulaInput | Page::Report | Page::Forms | Page::Properties
-        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Versions
+        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Rules | Page::Versions
         | Page::Phones | Page::Sparklines | Page::Charts | Page::Live | Page::Price
         | Page::Statistical | Page::Delivery | Page::Shares | Page::Goals | Page::Distributions
         | Page::Scientific | Page::Ranges | Page::Functions | Page::Directions | Page::Maps
@@ -329,9 +335,14 @@ fn walk(part: usize) {
             save(&mut rt, NARROWEST, "mobile-gallery", page.id());
         }
     }
-    // The button of the comparison of texts is Rune's.
+    // The button of the comparison of texts is Rune's, and so is the sign at a line of LaTeX, which the
+    // list of problems has too, large enough for a finger.
     found.retain(|f| {
-        let foreign = ["rune-", "versions: button \"Show more lines"];
+        let foreign = [
+            "rune-",
+            "versions: button \"Show more lines",
+            "latex: button \"Undefined control sequence.\"",
+        ];
         !foreign.iter().any(|start| f.starts_with(start))
     });
     found.extend(wide);

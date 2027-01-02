@@ -32,6 +32,7 @@ use rune_kit_extended::model::chemistry::{Equation, Scheme, Structure};
 use rune_kit_extended::model::chess::{ChessGame, ChessLimits, ChessPosition};
 use rune_kit_extended::model::chords::{Chord, Naming, Song, Tab};
 use rune_kit_extended::model::drawing::{BitFields, TimingDiagram};
+use rune_kit_extended::model::latex::{check_latex, latex_hints, suggest_latex};
 use rune_kit_extended::model::math::{Formula, MathStyle};
 use rune_kit_extended::model::references::References;
 use rune_kit_extended::model::viewers::{JsonDocument, JsonLimits};
@@ -52,7 +53,7 @@ struct Notation {
 
 const WORKS: &str = "@string{cacm = \"Communications\"}\n@article{codd70,\n  author = {Codd, Edgar F.},\n  title = {A Relational Model},\n  journal = cacm, month = jun, year = 1970\n}\n";
 
-const NOTATIONS: [Notation; 19] = [
+const NOTATIONS: [Notation; 20] = [
     Notation {
         name: "timing",
         text: "{ signal: [\n  { name: 'clk', wave: 'p..P' },\n  ['Bus', { name: 'data', wave: 'x=.x', data: 'D0', node: '.a.b' }],\n  {},\n], edge: ['a+b one', 'a~>b why'], head: { text: 'Title', tick: 0 }, config: { hscale: 2 } }",
@@ -207,6 +208,16 @@ const NOTATIONS: [Notation; 19] = [
         mistake: |text, say| {
             let read = JsonDocument::parse(text, &JsonLimits::default());
             Some(read.err()?.mistake(text, say))
+        },
+    },
+    Notation {
+        name: "latex",
+        text: "\\documentclass{article}\n\\begin{document}\n\\section{A \\emph{b}} \\label{s:a} see \\ref{s:a}\n\\begin{itemize}\n  \\item $x^2$\n\\end{itemize}\n\\end{document}\n",
+        suggest: suggest_latex,
+        hints: latex_hints,
+        mistake: |text, _| {
+            let fault = check_latex(text)?;
+            Some(SourceMistake::new(fault.at, "?"))
         },
     },
 ];

@@ -58,7 +58,7 @@ use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolli
 /// ```
 #[must_use = "build gives the element"]
 pub struct SpecialChart<S> {
-    link: Link<S>,
+    pub(super) link: Link<S>,
     data: Loadable<()>,
     title: bool,
     legend: bool,

@@ -21,6 +21,8 @@ pub enum Page {
     Report,
     /// A form.
     Forms,
+    /// A form that a user puts together.
+    FormDesigner,
     /// The property inspector.
     Properties,
     /// Breadcrumbs, a stepper and pagination.
@@ -31,8 +33,16 @@ pub enum Page {
     States,
     /// What an agent wants to do.
     Approvals,
+    /// Rules with when, if and then.
+    Rules,
     /// A conversation with a made-up assistant.
     Conversation,
+    /// Channels, messages and threads of a made-up team.
+    Talks,
+    /// A question with answers and votes.
+    Questions,
+    /// The messages of a made-up mailbox.
+    Mailbox,
     /// The versions of a document and of a record.
     Versions,
     /// The data grid with 10,000 orders.
@@ -136,6 +146,7 @@ pub enum Page {
     Quantum,
     /// A field for a formula in TeX.
     FormulaInput,
+    Latex,
     /// Songs with chords, tablature and fingerings.
     Chords,
     /// Panels in tabs that the user arranges.
@@ -160,6 +171,7 @@ pub enum Page {
     /// The block editor.
     BlockEditor,
     Comments,
+    Marks,
     /// Two windows of two people with the same document and the same board.
     Together,
     /// A text with citations and its list of works.
@@ -339,12 +351,17 @@ const GROUPS: [Group; 10] = [
         title: "Forms and patterns",
         pages: &[
             Page::Forms,
+            Page::FormDesigner,
             Page::Properties,
             Page::Navigation,
             Page::Commands,
             Page::States,
             Page::Approvals,
+            Page::Rules,
             Page::Conversation,
+            Page::Talks,
+            Page::Questions,
+            Page::Mailbox,
             Page::Phones,
             Page::Versions,
         ],
@@ -368,6 +385,7 @@ const GROUPS: [Group; 10] = [
             Page::MarkdownEditor,
             Page::BlockEditor,
             Page::Comments,
+            Page::Marks,
             Page::Together,
             Page::Diagrams,
             Page::JsonTree,
@@ -467,6 +485,7 @@ const GROUPS: [Group; 10] = [
             Page::Quantum,
             Page::Tikz,
             Page::FormulaInput,
+            Page::Latex,
             Page::Chords,
         ],
     },
@@ -517,7 +536,12 @@ impl Page {
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
             Page::Approvals => about("approvals", "Agent actions", &signs::SHIELD, "What an agent wants to do, to read and approve before it runs."),
+            Page::Rules => about("rules", "Rules", &signs::BRANCHES, "When something happens, if conditions hold, then do this: rules as a sentence, with a trial run."),
             Page::Conversation => about("conversation", "AI conversation", &glyphs::SPARKLE, "Questions and answers with sources, steps and actions to approve."),
+            Page::FormDesigner => about("form-designer", "Form designer", &signs::FORM, "A registration to change without code: fields by drag or keys, settings, conditions and a preview."),
+            Page::Talks => about("talks", "Team messages", &signs::TALK, "Channels, threads, reactions and files, with what is new."),
+            Page::Questions => about("questions", "Questions and answers", &signs::QUESTION, "A question, its answers by votes, and the best one."),
+            Page::Mailbox => about("mailbox", "Mailbox", &signs::LETTER, "Messages by day and thread, a reading pane, and a message to write."),
             Page::Versions => about("versions", "Version history", &signs::HISTORY, "Earlier versions of a document or record, to compare and restore."),
             Page::DataGrid => about("data-grid", "Local data grid", &signs::TABLE, "10,000 orders to sort, filter, group, edit and export."),
             Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &signs::TABLE_FAR, "100,000 orders that arrive in blocks when the server answers."),
@@ -573,6 +597,7 @@ impl Page {
             Page::BlockEditor => about("block-editor", "Block editor", &signs::BLOCKS, "Write a document from headings, lists, tables and pictures."),
             Page::Together => about("working-together", "Working together", &signs::TWO, "Two people in one document or on one board."),
             Page::Comments => about("comments", "Comments", &signs::SPEECH, "Discuss words in a document, or a whole record."),
+            Page::Marks => about("marks", "Marks", &signs::CIRCLED, "Circle, underline and comment what you see, in any view."),
             Page::Canvas => about("canvas", "Canvas", &signs::SKETCH, "Shapes, arrows, notes and texts on a ground without edges."),
             Page::Whiteboard => about("whiteboard", "Whiteboard", &signs::STICKY, "Notes, a board of tasks, a table and a mind map side by side."),
             Page::FileManager => about("file-manager", "File manager", &glyphs::FOLDER_OPEN, "Files and folders to open, rename, move and delete."),
@@ -588,7 +613,7 @@ impl Page {
             Page::Circuits => about("circuits", "Circuits and logic", &signs::CIRCUIT, "Circuits and logic gates with their usual signs."),
             Page::Geometry => about("geometry", "Geometry and sets", &signs::FIGURES, "Constructions with exact lengths and angles, and sets that overlap."),
             Page::Formulas | Page::Algorithms | Page::References | Page::Alignment | Page::Membrane | Page::Phylogeny | Page::Pedigree | Page::Chess
-            | Page::Proofs | Page::Feynman | Page::Quantum | Page::Tikz | Page::FormulaInput | Page::Chords | Page::Chemistry | Page::Bibliography | Page::Timing => self.notation(),
+            | Page::Proofs | Page::Feynman | Page::Quantum | Page::Tikz | Page::FormulaInput | Page::Latex | Page::Chords | Page::Chemistry | Page::Bibliography | Page::Timing => self.notation(),
             Page::Overview => about("overview", "Build and computer", &glyphs::INFO, "What this build is and how it draws."),
             Page::Plot => about("plot", "Plot trial", &glyphs::FILE_CODE, "Four plot scenes to zoom, pan and drag."),
             Page::Video => about("video", "Video", &glyphs::TRIANGLE_RIGHT, "A short clip without sound."),
@@ -614,6 +639,7 @@ impl Page {
             Page::Tikz => about("tikz", "TikZ", &signs::TIKZ, "Pictures from the code of TikZ, as papers and lecture notes have it."),
             Page::Quantum => about("quantum-circuits", "Quantum circuits", &signs::QUANTUM, "Qubits, the gates that act on them, and what a measurement does."),
             Page::FormulaInput => about("formula-input", "Formula input", &signs::FORMULA_FIELD, "Write a formula in TeX and see it while typing."),
+            Page::Latex => about("latex", "LaTeX", &signs::SOURCE, "Write LaTeX with its problems at the line, and go from a page to its source."),
             Page::Chemistry => about("chemistry", "Chemistry", &signs::FLASK, "Formulas, reactions and structures as textbooks print them."),
             Page::Bibliography => about("bibliography", "Bibliography", &signs::BOOK, "Citations in a text, and the works that they lead to."),
             Page::Timing => about("timing", "Timing and bit fields", &signs::TIMING, "Signals over time as in a data sheet, and registers and packets bit by bit."),
@@ -652,7 +678,12 @@ impl Page {
             Page::Commands => "A searchable palette of every command, with its shortcuts.",
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
             Page::Approvals => "The user reads exactly what an agent wants to do and approves it, action by action.",
+            Page::Rules => "An editor for rules and conditions on any values that the host names, by pointer and keyboard, with mistakes at their place.",
             Page::Conversation => "Answers that arrive word by word, with their sources, the steps of the agent and its actions to approve.",
+            Page::FormDesigner => "Fields that a person drags into pages and sections, with their settings and conditions, and the real form as a preview.",
+            Page::Talks => "Messages between people that load as you scroll and never pull the view away from what you read.",
+            Page::Questions => "The plain form of a conversation for forums: votes, an order to choose and a best answer.",
+            Page::Mailbox => "Messages by day and thread with actions of the host, the open one beside or below, pictures from outside that wait for a yes, and a message to write with recipients as chips.",
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
@@ -737,6 +768,8 @@ impl Page {
             Page::ImageEditing => "Turning, cutting and marking a picture; what is covered is gone in the new one.",
             Page::Canvas => "Drawing freely as on a whiteboard, with arrows that hold on, texts, pictures and views of the application.",
             Page::Whiteboard => "What a team needs for a workshop, all of it on one canvas and with cards that snap into their column.",
+            Page::Marks => "One layer that goes around any view. A mark stays at its word, cell, value or thing when that moves, and says so when it is gone.",
+            Page::Latex => "Numbers of lines, problems from the log, a quick look at the formula at the caret, and the way between a line and its place on the page.",
             Page::FileManager => "Rows or tiles with a path, several chosen entries, and changes that the host decides.",
             Page::Paged => "Pages that the host draws when they come into view, with search, zoom, parts and the text for screen readers.",
             Page::Start | Page::Overview | Page::Plot | Page::Video | Page::Standard(_) | Page::Planned(_) => return None,
@@ -791,11 +824,16 @@ impl Page {
                 | Page::Tours
                 | Page::Documents
                 | Page::Conversation
+                | Page::Talks
+                | Page::Questions
+                | Page::Mailbox
                 | Page::Logs
                 | Page::Services
                 | Page::MarkdownEditor
                 | Page::BlockEditor
                 | Page::Comments
+                | Page::Marks
+                | Page::Latex
                 | Page::Together
                 | Page::Bibliography
                 | Page::JsonTree
@@ -803,6 +841,7 @@ impl Page {
                 | Page::Canvas
                 | Page::Whiteboard
                 | Page::FileManager
+                | Page::FormDesigner
                 | Page::Paged
                 | Page::Networks
                 | Page::Hierarchy

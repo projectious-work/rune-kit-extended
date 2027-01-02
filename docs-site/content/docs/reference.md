@@ -42,7 +42,10 @@ No feature is on by default. Each one turns on the features it needs.
 | `document-view` | the Markdown document viewer, with numbered parts and references | `view::document`, `model::references` |
 | `embeds` | chart and plan blocks inside documents | `model::embed`, `view::embed` |
 | `editors` | the Markdown editor, the block editor and comments | `model::editor`, `view::editor`, `view::comments` |
+| `marks` | points, circles, lines, highlights and frames with comments on any view | `model::marks`, `view::marks` |
 | `canvas` | the free canvas | `model::canvas`, `view::canvas` |
+| `conditions` | conditions on any values that the host names, joined by and and or | `model::form`, `view::patterns` |
+| `rule-editor` | rules with a trigger, conditions, actions and otherwise, with a trial run | `model::rule`, `view::rules` |
 | `viewers` | file manager, paged documents, image editor, carousel, comparison and JSON tree | `model::viewers`, `view::viewers`, `view::files` |
 | `export` | tables and drawings as CSV, Excel, PNG, SVG or PDF | `model::export`, `view::export` |
 | `print` | pages of reports, tables and plans, with a preview and PDF | `view::print` |
@@ -51,14 +54,18 @@ No feature is on by default. Each one turns on the features it needs.
 | `node-editor` | large networks, trees, systems and an editor for graphs | `model::graph`, `view::graph` |
 | `drawings` | automata, syntax diagrams, mind maps, entities, circuits, geometry, timing, proofs, Feynman diagrams and quantum circuits | `model::drawing`, `view::graph` |
 | `math` | formulas in the notation of TeX, and a field to write them | `model::math`, `view::math` |
+| `latex` | an editor for LaTeX with its problems at the line, and the way between source and page | `model::latex`, `view::latex` |
 | `algorithms` | algorithms in pseudocode | `model::algorithm`, `view::algorithm` |
 | `bibliography` | citations and a list of works from BibTeX | `model::bibliography`, `view::bibliography` |
 | `biology` | alignments, membrane proteins, trees of descent and pedigrees | `model::biology`, `view::biology` |
 | `chemistry` | formulas, reactions and structures | `model::chemistry`, `view::chemistry` |
 | `chess` | diagrams, a board and games | `model::chess`, `view::chess` |
 | `chords` | songs with chords, tablature and fingerings | `model::chords`, `view::chords` |
+| `commands` | commands that scripts and agents on the same device may send, with a switch and a list for the user | `model::command`, `view::commands` |
 | **Assistant and operations** | | |
 | `assistant` | a conversation with an AI service | `view::assistant` |
+| `talks` | conversations between people: messages, threads, channels, and questions with answers | `model::talk`, `view::talk` |
+| `mailbox` | a mailbox: list, reading pane, and a form to write messages | `model::mailbox`, `view::mailbox` |
 | `operations` | log, catalog of services and status cards | `model::log`, `view::operations` |
 | **Look and storage** | | |
 | `themes` | the [color themes](color-themes/index.md), such as Tokyo Night and Catppuccin | `view::themes` |

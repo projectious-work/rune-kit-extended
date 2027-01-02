@@ -39,6 +39,7 @@ mod export;
 mod file_manager;
 mod files;
 mod folio;
+mod form_design;
 mod formula_input;
 mod formulas;
 mod graphs;
@@ -46,12 +47,15 @@ mod inputs;
 mod inspector;
 mod kit;
 mod later;
+mod latex;
 mod layout;
 mod live_demo;
 pub mod loading;
 mod log;
 mod logs;
+mod mailbox;
 mod maps;
+mod marked;
 mod motion;
 pub mod near;
 mod network;
@@ -68,10 +72,12 @@ mod platform;
 mod plot_view;
 mod plots;
 mod printing;
+mod programs;
 mod recording;
 mod references;
 mod remote;
 mod ribbon;
+mod rules;
 mod services;
 mod shared_plan;
 mod shares;
@@ -87,6 +93,7 @@ mod standard_components;
 mod statistics;
 mod tabled;
 mod tables;
+mod talks;
 mod task_list;
 mod themes;
 mod tours;
@@ -210,6 +217,7 @@ pub struct Gallery {
     sketch: Later<canvas::Sketch>,
     whiteboard: Later<whiteboard::Whiteboard>,
     file_manager: Later<file_manager::Files>,
+    camp: Later<form_design::Camp>,
     charts: Option<Box<charts::Charts>>,
     /// The samples of the sparklines, with what was read from them.
     sparklines: Later<charts::Sparklines>,
@@ -217,6 +225,9 @@ pub struct Gallery {
     delivery: Option<Box<delivery::DeliveryCharts>>,
     board: Later<board::Sprint>,
     talk: Later<conversation::Talk>,
+    rules: Later<rules::Rules>,
+    talks: Later<talks::Talks>,
+    post: Later<mailbox::Post>,
     logs: Later<logs::Logs>,
     works: Later<works::Works>,
     services: Later<services::Services>,
@@ -255,6 +266,8 @@ pub struct Gallery {
     planning: Later<planning::Planning>,
     biology: Option<Box<biology::Biology>>,
     formula_input: Later<formula_input::FormulaInputs>,
+    latex: Later<latex::Latex>,
+    marked: Later<marked::Marked>,
     export: Option<Box<export::Exports>>,
     exports: ExportState,
     printing: Option<Box<printing::Printing>>,
@@ -319,6 +332,7 @@ impl Gallery {
             editors: Later::default(),
             viewers: Later::default(),
             file_manager: Later::default(),
+            camp: Later::default(),
             sparklines: Later::default(),
             live: None,
             planning: Later::default(),
@@ -331,6 +345,9 @@ impl Gallery {
             delivery: None,
             board: Later::default(),
             talk: Later::default(),
+            rules: Later::default(),
+            talks: Later::default(),
+            post: Later::default(),
             logs: Later::default(),
             services: Later::default(),
             diary: Later::default(),
@@ -354,6 +371,8 @@ impl Gallery {
             references: Later::default(),
             drawings: Later::default(),
             formula_input: Later::default(),
+            latex: Later::default(),
+            marked: Later::default(),
             chess: None,
             chemistry: None,
             chords: None,

@@ -29,7 +29,7 @@ The address names the open page, so you can send someone a link to it.
 
 ## All pages
 
-These 96 pages show what the library adds to Rune Kit.
+These 103 pages show what the library adds to Rune Kit.
 
 ### Workbenches
 
@@ -55,12 +55,17 @@ These 96 pages show what the library adds to Rune Kit.
 | Page | What it shows |
 |---|---|
 | {{< gallery-link "forms" "Forms" >}} | Forms with rules and repeated lines, in English and German, and inputs for numbers, lists, files, codes and signatures |
+| {{< gallery-link "form-designer" "Form designer" >}} | A registration to change without code: fields by drag or keys, settings, conditions and a preview |
 | {{< gallery-link "properties" "Properties" >}} | The settings of one part or of several at once |
 | {{< gallery-link "navigation" "Navigation" >}} | Ways through a path, through steps and through long lists |
 | {{< gallery-link "commands" "Command palette" >}} | Every command in one searchable list |
 | {{< gallery-link "states" "States and notices" >}} | What a view says while data are missing or changes are not saved |
 | {{< gallery-link "approvals" "Agent actions" >}} | What an agent wants to do, to read and approve before it runs |
+| {{< gallery-link "rules" "Rules" >}} | When something happens, if conditions hold, then do this: rules as a sentence, with a trial run |
 | {{< gallery-link "conversation" "AI conversation" >}} | Questions and answers with sources, steps and actions to approve |
+| {{< gallery-link "talks" "Team messages" >}} | Channels, threads, reactions and files, with what is new |
+| {{< gallery-link "questions" "Questions and answers" >}} | A question, its answers by votes, and the best one |
+| {{< gallery-link "mailbox" "Mailbox" >}} | Messages by day and thread, a reading pane, and a message to write |
 | {{< gallery-link "phone-layouts" "Phone layouts" >}} | An application, a table, a dashboard and a toolbar as wide as a phone |
 | {{< gallery-link "versions" "Version history" >}} | Earlier versions of a document or record, to compare and restore |
 
@@ -82,6 +87,7 @@ These 96 pages show what the library adds to Rune Kit.
 | {{< gallery-link "markdown-editor" "Markdown editor" >}} | Write Markdown beside a preview that follows every change |
 | {{< gallery-link "block-editor" "Block editor" >}} | Write a document from headings, lists, tables and pictures |
 | {{< gallery-link "comments" "Comments" >}} | Discuss words in a document, or a whole record |
+| {{< gallery-link "marks" "Marks" >}} | Circle, underline and comment what you see in a page, a chart or any other view |
 | {{< gallery-link "working-together" "Working together" >}} | Two people in one document or on one board |
 | {{< gallery-link "diagrams" "Diagrams" >}} | Mermaid diagrams and a graph of nodes and links to zoom, pan and fit |
 | {{< gallery-link "json-tree" "Structured data" >}} | JSON as a tree to fold, search and copy from |
@@ -176,6 +182,7 @@ These 96 pages show what the library adds to Rune Kit.
 | {{< gallery-link "quantum-circuits" "Quantum circuits" >}} | Qubits, the gates that act on them, and what a measurement does |
 | {{< gallery-link "tikz" "TikZ" >}} | Pictures from the code of TikZ, as papers and lecture notes have it |
 | {{< gallery-link "formula-input" "Formula input" >}} | Write a formula in TeX and see it while typing |
+| {{< gallery-link "latex" "LaTeX" >}} | Write LaTeX with its problems at the line, beside the page it makes |
 | {{< gallery-link "chords" "Chords" >}} | Words with chords over them, tablature, and how the fingers stand |
 
 ## Rune's own components

@@ -98,6 +98,16 @@ texts! {
         group_full: "No more than {max} entries" | "Höchstens {max} Einträge",
         /// Shown when parts of a date are missing or the calendar has no such day.
         date_incomplete: "Enter a complete date" | "Geben Sie ein vollständiges Datum ein",
+        /// Shown for a day before the first one that is allowed; knows `{date}`.
+        date_early: "Not before {date}" | "Nicht vor dem {date}",
+        /// Shown for a day after the last one that is allowed; knows `{date}`.
+        date_late: "Not after {date}" | "Nicht nach dem {date}",
+        /// Where the user is in a form with several pages; knows `{page}` and `{count}`.
+        form_page: "Page {page} of {count}" | "Seite {page} von {count}",
+        /// The button to the next page of a form.
+        form_next: "Next" | "Weiter",
+        /// The button to the page before.
+        form_back: "Back" | "Zurück",
         /// The button that opens the calendar.
         date_choose: "Choose a date" | "Datum auswählen",
         /// The name of the calendar; the month follows it.
