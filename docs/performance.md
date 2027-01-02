@@ -122,7 +122,24 @@ measured: lower details, a larger window, the browser.
 
 Since then the application decides faster what shows: near trees and smaller plants are sorted into small squares. In the
 cloud this part took 13 to 18 ms before and 0.9 to 1.3 ms after (median, 10 million trees, detail High, five places,
-`speed_of_a_look` in `src/draw/land/tests.rs`), with the same plants in every list. It is not yet measured on the Mac.
+`speed_of_a_look` in `src/draw/land/tests.rs`), with the same plants in every list.
+
+Second session 2027-01-02, same Mac, window and trees, with that change, in the morning light of the page
+([results as copied](performance/forest-2027-01-02-macos-2.txt)):
+
+| place | Medium: frames/s | gap | app | gpu | High: frames/s | gap | app | gpu |
+|---|---|---|---|---|---|---|---|---|
+| On the path | 59.6 | 16.89 | 3.34 | 8.20 | 59.8 | 16.77 | 4.37 | 10.33 |
+| Close to the ground | 60.0 | 16.85 | 3.46 | 7.80 | 60.0 | 16.80 | 4.61 | 9.22 |
+| By the lake | 59.8 | 16.79 | 3.20 | 9.73 | 54.8 | 32.76 | 4.07 | 16.17 |
+| Over the tree tops | 60.0 | 16.78 | 3.43 | 10.47 | 58.0 | 17.43 | 4.34 | 15.83 |
+| A clearing from above | 59.6 | 16.81 | 3.32 | 9.61 | 58.2 | 17.19 | 4.57 | 16.08 |
+| The whole valley | 54.2 | 16.85 | 3.00 | 9.51 | 59.8 | 16.82 | 3.74 | 13.69 |
+
+Verdict of the second session: the application needs 3.0 to 4.6 ms, about half of before, and is ready for 120 Hz. The
+graphics card is the limit: at High it needs up to 16.2 ms of the 16.7 ms at 60 Hz, and frames are missed by the lake. It
+needed 8.1 to 9.5 ms in the first session at noon. Light and program both changed in between, so the cause is not known;
+a low sun is likely, because its shadows are longer. Neither detail reaches 120 Hz at all places.
 
 ## Large scenes
 
