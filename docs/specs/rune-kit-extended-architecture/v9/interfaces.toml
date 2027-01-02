@@ -196,7 +196,7 @@ optional_depends_on = ["view.export", "model.plot", "view.render", "model.chart"
 id = "view.charts"
 provides = ["ChartView", "ChartState", "ChartEvent", "Sparkline"]
 depends_on = ["model.base", "model.time", "model.plot", "model.chart", "view.tokens", "view.messages", "view.render", "view.patterns"]
-optional_depends_on = ["view.export", "model.export", "model.graph"]
+optional_depends_on = ["view.export", "model.export", "model.graph", "model.marks", "view.marks"]
 
 [[module]]
 id = "view.planning"
@@ -348,7 +348,7 @@ depends_on = ["model.base", "model.time"]
 id = "view.marks"
 provides = ["MarkLayer around any view", "MarksState", "MarkMap for views that know their parts"]
 depends_on = ["model.base", "model.marks", "model.time", "view.tokens", "view.messages", "view.render", "view.patterns", "view.comments"]
-optional_depends_on = ["view.viewers", "view.document", "view.grid", "view.charts", "model.grid"]
+optional_depends_on = ["view.viewers", "view.document", "view.grid", "model.grid"]
 
 [[module]]
 id = "view.comments"

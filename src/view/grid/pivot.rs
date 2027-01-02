@@ -6,7 +6,7 @@ mod entries;
 mod fields;
 mod keys;
 #[cfg(feature = "marks")]
-mod marked;
+mod places;
 mod state;
 #[cfg(feature = "stories")]
 mod story;
@@ -14,7 +14,7 @@ mod surface;
 
 pub use fields::PivotFields;
 #[cfg(feature = "marks")]
-pub use marked::PivotMarks;
+pub(in crate::view) use places::{PivotPlace, PivotPlaces};
 pub use state::{PivotEvent, PivotState, PivotTarget};
 pub use surface::PivotView;
 

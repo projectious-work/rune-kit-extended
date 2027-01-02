@@ -373,3 +373,46 @@ fn ltx020_dense_texts_are_read_at_once() {
         assert!(took.as_secs() < 5, "{}: {took:?}", &text[..12]);
     }
 }
+
+/// `EDB-013`: the list stands at its word beside the numbers of the lines too, also for letters that
+/// come without a key, as in a browser and on a phone.
+#[test]
+fn the_list_stands_at_a_word_typed_without_keys() {
+    use rune_kit_extended::rune::Ime;
+
+    let mut places = Vec::new();
+    for keys in [true, false] {
+        let mut rt = host(false);
+        rt.state.letter.go_to(8);
+        settle(&mut rt);
+        rt.state.letter.set_notes(Vec::new());
+        // The press puts the focus into the text, and the caret at the end of the line.
+        press(&mut rt, Key::End);
+        for letter in ["\\", "b", "e"] {
+            if keys {
+                write(&mut rt, letter);
+            } else {
+                rt.ime(Ime::Commit(letter.into()));
+                settle(&mut rt);
+            }
+        }
+        let all = rt.elements();
+        let list = all.iter().find(|e| e.role == "listbox").unwrap().rect;
+        // Right below line 8, and not at the edge of the field.
+        let line = all
+            .iter()
+            .find(|e| e.key.as_deref() == Some("input") && e.rect[3] > 1_000.0);
+        let line = line.unwrap().rect;
+        let high = line[3] / rt.state.letter.text().split('\n').count() as f32;
+        let below = line[1] + 8.0 * high;
+        assert!(list[3] > 20.0, "{list:?}");
+        assert!((below..below + 24.0).contains(&list[1]), "{list:?} {below}");
+        assert!(
+            (line[0] - 24.0..line[0] + 40.0).contains(&list[0]),
+            "{list:?} {line:?}"
+        );
+        places.push([list[0], list[1]]);
+    }
+    let near = (0..2).all(|i| (places[0][i] - places[1][i]).abs() < 2.0);
+    assert!(near, "{places:?}");
+}

@@ -21,6 +21,8 @@ mod map;
 mod measure;
 #[cfg(feature = "viewers")]
 mod pages;
+#[cfg(feature = "data-grid")]
+mod pivots;
 mod place;
 #[cfg(any(
     feature = "canvas",
@@ -51,6 +53,8 @@ pub use layer::{MarkEvent, MarkLayer};
 pub use map::{MarkMap, MarkPart, MarkShown, MarkWordPlaces};
 #[cfg(feature = "viewers")]
 pub use pages::PageMarks;
+#[cfg(feature = "data-grid")]
+pub use pivots::PivotMarks;
 #[cfg(any(
     feature = "canvas",
     feature = "charts-financial",

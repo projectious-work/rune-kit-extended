@@ -5,7 +5,7 @@ use super::catalog::{Example, examples, planned};
 use super::loading::{self, Ready};
 use super::pages::{Group, PAGES, PARTS, Page};
 use super::shell::go;
-use super::{Gallery, phone, space};
+use super::{Gallery, near, phone, space};
 use rune::{Color, Cx, El, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{
     Badge, Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, glyphs,
@@ -198,7 +198,10 @@ fn component(state: &Gallery, k: &Kit, page: Page) -> El {
     let body = match (alone(state, page), page) {
         (Some(example), _) => body.child(frame(k, drawn(state, k, page, example))),
         (None, Page::Planned(p)) => body.child(planned(k, p.roadmap)),
-        (None, _) => body.children(all.iter().map(|e| framed(state, k, page, e))),
+        (None, _) => body.children(all.iter().enumerate().map(|(at, e)| {
+            let whole = || framed(state, k, page, e);
+            near::example(state, page, at, whole)
+        })),
     };
     body.child(neighbours(k, page))
 }

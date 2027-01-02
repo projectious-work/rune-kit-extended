@@ -11,22 +11,25 @@ use super::state::{PivotState, Spot};
 use super::surface::{Link, PivotView, reveal};
 use crate::model::base::Id;
 use crate::model::grid::{CellValue, PivotAggregate, PivotAxis, RowSource};
-use crate::model::marks::{MarkAnchor, MarkSpot};
-use crate::view::marks::{MarkMap, MarkPart, MarkShown};
 
-/// The names of the kinds of headers.
-const ROW: &str = "row";
-const COLUMN: &str = "column";
-const MEASURE: &str = "measure";
+/// A cell or a header by what it stands for: the members of its row and of its column and the measure.
+/// Where another arrangement of the fields has no such value, there is no such place.
+pub(in crate::view) enum PivotPlace {
+    Cell {
+        row: Id,
+        column: Id,
+    },
+    Row(Id),
+    Column(Id),
+    /// The title of a measure below a member of the columns.
+    Measure(Id),
+}
 
-/// The cells and headers of a `PivotView` for a `MarkLayer`: a mark remembers the members of the row and
-/// of the column and the measure. So it stays at its value when members are folded, sorted or added. Where
-/// another arrangement of the fields has no such value, the mark is lost.
-#[must_use = "MarkLayer::map takes it"]
-pub struct PivotMarks<S, R> {
+/// The cells and headers of a pivot by what they stand for.
+pub(in crate::view) struct PivotPlaces<S, R> {
     link: Link<S, R>,
     sizes: Sizes,
-    /// The lines and the columns of values by what they stand for, once a mark asks for one that the
+    /// The lines and the columns of values by what they stand for, once a place is asked for that the
     /// view did not tell.
     lines: OnceCell<Found>,
 }
@@ -90,7 +93,7 @@ impl PivotState {
     }
 
     /// What an element stands for, by the part of its key after that of the view.
-    fn marked(&self, part: &str) -> Option<MarkAnchor> {
+    fn standing(&self, part: &str) -> Option<PivotPlace> {
         let mut words = part.split('/');
         let (kind, first) = (words.next()?, words.next()?.parse::<usize>().ok()?);
         let second = words.next().map(str::parse::<usize>);
@@ -106,25 +109,25 @@ impl PivotState {
             Some(self.identity(PivotAxis::Rows, *node))
         };
         Some(match (kind, second) {
-            ("cell", Some(Ok(second))) => MarkAnchor::Cell {
+            ("cell", Some(Ok(second))) => PivotPlace::Cell {
                 row: row(first)?,
                 column: column(second)?,
             },
-            (ROW, None) => MarkAnchor::item(ROW, row(first)?),
-            (MEASURE, None) => MarkAnchor::item(MEASURE, column(first)?),
-            (COLUMN, Some(Ok(line))) => {
+            ("row", None) => PivotPlace::Row(row(first)?),
+            ("measure", None) => PivotPlace::Measure(column(first)?),
+            ("column", Some(Ok(line))) => {
                 let node = *self.across.nodes.get(line)?;
-                MarkAnchor::item(COLUMN, self.identity(PivotAxis::Columns, node))
+                PivotPlace::Column(self.identity(PivotAxis::Columns, node))
             }
             _ => return None,
         })
     }
 }
 
-impl<S: 'static, R: RowSource + 'static> PivotMarks<S, R> {
+impl<S: 'static, R: RowSource + 'static> PivotPlaces<S, R> {
     /// For this pivot.
-    pub fn new(pivot: &PivotView<S, R>, kit: &Kit) -> PivotMarks<S, R> {
-        PivotMarks {
+    pub(in crate::view) fn new(pivot: &PivotView<S, R>, kit: &Kit) -> PivotPlaces<S, R> {
+        PivotPlaces {
             link: pivot.link.clone(),
             sizes: pivot.sizes(kit),
             lines: OnceCell::new(),
@@ -166,28 +169,25 @@ impl<S: 'static, R: RowSource + 'static> PivotMarks<S, R> {
     }
 
     /// The spot of a cell or header that shows or could be scrolled to, and the rest of its key.
-    fn spot(&self, s: &S, anchor: &MarkAnchor) -> Option<(Spot, String)> {
+    fn spot(&self, s: &S, place: &PivotPlace) -> Option<(Spot, String)> {
         let (state, found) = ((self.link.get)(s), self.found(s));
-        Some(match anchor {
-            MarkAnchor::Cell { row, column } => {
+        Some(match place {
+            PivotPlace::Cell { row, column } => {
                 let (line, column) = (*found.rows.get(row)?, *found.columns.get(column)?);
                 (
                     Spot::Value { line, column },
                     format!("cell/{line}/{column}"),
                 )
             }
-            MarkAnchor::Item { kind, id } if kind == ROW => {
+            PivotPlace::Row(id) => {
                 let line = *found.rows.get(id)?;
-                (Spot::Row { line }, format!("{ROW}/{line}"))
+                (Spot::Row { line }, format!("row/{line}"))
             }
-            MarkAnchor::Item { kind, id } if kind == MEASURE => {
+            PivotPlace::Measure(id) => {
                 let column = *found.columns.get(id)?;
-                (
-                    Spot::Value { line: 0, column },
-                    format!("{MEASURE}/{column}"),
-                )
+                (Spot::Value { line: 0, column }, format!("measure/{column}"))
             }
-            MarkAnchor::Item { kind, id } if kind == COLUMN => {
+            PivotPlace::Column(id) => {
                 let nodes = state.across.nodes.iter().enumerate();
                 let same =
                     |(_, node): &(usize, &usize)| state.identity(PivotAxis::Columns, **node) == *id;
@@ -196,50 +196,45 @@ impl<S: 'static, R: RowSource + 'static> PivotMarks<S, R> {
                 let level = depth.saturating_sub(1);
                 (
                     Spot::Column { level, line },
-                    format!("{COLUMN}/{level}/{line}"),
+                    format!("column/{level}/{line}"),
                 )
             }
-            _ => return None,
         })
     }
-}
 
-impl<S: 'static, R: RowSource + 'static> MarkMap<S> for PivotMarks<S, R> {
-    fn parts(&self, s: &S, shown: &MarkShown<'_>) -> Vec<MarkPart> {
-        let state = (self.link.get)(s);
-        let (grid, before) = (format!("{}/grid", state.key), format!("{}/", state.key));
-        let parts = shown.keys_in(&grid).filter_map(|key| {
-            let anchor = state.marked(key.strip_prefix(&before)?)?;
-            Some(MarkPart::new(anchor, key))
-        });
-        parts.collect()
+    /// The key of the table.
+    pub(in crate::view) fn key(&self, s: &S) -> String {
+        format!("{}/grid", (self.link.get)(s).key)
     }
 
-    fn part(&self, s: &S, anchor: &MarkAnchor) -> Option<MarkPart> {
-        let (_, key) = self.spot(s, anchor)?;
+    /// What the element with this key stands for.
+    pub(in crate::view) fn at(&self, s: &S, key: &str) -> Option<PivotPlace> {
         let state = (self.link.get)(s);
-        Some(MarkPart::new(
-            anchor.clone(),
-            format!("{}/{key}", state.key),
-        ))
+        let part = key.strip_prefix(&state.key)?.strip_prefix('/')?;
+        state.standing(part)
     }
 
-    fn has(&self, s: &S, anchor: &MarkAnchor) -> Option<bool> {
+    /// The key of a place, if it is not folded away.
+    pub(in crate::view) fn key_of(&self, s: &S, place: &PivotPlace) -> Option<String> {
+        let (_, part) = self.spot(s, place)?;
+        Some(format!("{}/{part}", (self.link.get)(s).key))
+    }
+
+    /// Whether there is such a place, also one that is folded away.
+    pub(in crate::view) fn has(&self, s: &S, place: &PivotPlace) -> bool {
         let found = self.found(s);
-        match anchor {
-            MarkAnchor::Cell { row, column } => {
-                Some(found.all_rows.contains(row) && found.all_columns.contains(column))
+        match place {
+            PivotPlace::Cell { row, column } => {
+                found.all_rows.contains(row) && found.all_columns.contains(column)
             }
-            MarkAnchor::Item { kind, id } if kind == ROW => Some(found.all_rows.contains(id)),
-            MarkAnchor::Item { kind, id } if kind == MEASURE || kind == COLUMN => {
-                Some(found.all_columns.contains(id))
-            }
-            _ => None,
+            PivotPlace::Row(id) => found.all_rows.contains(id),
+            PivotPlace::Column(id) | PivotPlace::Measure(id) => found.all_columns.contains(id),
         }
     }
 
-    fn reveal(&self, s: &mut S, spot: &MarkSpot, tx: &mut Tx) -> bool {
-        let Some((spot, _)) = self.spot(s, &spot.anchor) else {
+    /// Moves the cursor to a place and brings it into view. `false` if it is folded away.
+    pub(in crate::view) fn show(&self, s: &mut S, place: &PivotPlace, tx: &mut Tx) -> bool {
+        let Some((spot, _)) = self.spot(s, place) else {
             return false;
         };
         let state = (self.link.get_mut)(s);

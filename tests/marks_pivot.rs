@@ -15,8 +15,8 @@ use rune_kit_extended::model::marks::{Mark, MarkBook, MarkKind};
 use rune_kit_extended::model::time::Instant;
 use rune_kit_extended::rune::{Cx, El, Env, Runtime, Tx, col};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::grid::{PivotMarks, PivotState, PivotView};
-use rune_kit_extended::view::marks::{MarkEvent, MarkLayer, MarkStanding, MarksState};
+use rune_kit_extended::view::grid::{PivotState, PivotView};
+use rune_kit_extended::view::marks::{MarkEvent, MarkLayer, MarkStanding, MarksState, PivotMarks};
 use window::settle;
 
 const COLUMNS: [&str; 4] = ["region", "city", "year", "amount"];
