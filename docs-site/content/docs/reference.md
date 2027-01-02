@@ -51,6 +51,7 @@ No feature is on by default. Each one turns on the features it needs.
 | `node-editor` | large networks, trees, systems and an editor for graphs | `model::graph`, `view::graph` |
 | `drawings` | automata, syntax diagrams, mind maps, entities, circuits, geometry, timing, proofs, Feynman diagrams and quantum circuits | `model::drawing`, `view::graph` |
 | `math` | formulas in the notation of TeX, and a field to write them | `model::math`, `view::math` |
+| `latex-engine` | pages of whole LaTeX documents, set without a LaTeX program; the application supplies the files of LaTeX | `model::typeset`, `view::typeset` |
 | `algorithms` | algorithms in pseudocode | `model::algorithm`, `view::algorithm` |
 | `bibliography` | citations and a list of works from BibTeX | `model::bibliography`, `view::bibliography` |
 | `biology` | alignments, membrane proteins, trees of descent and pedigrees | `model::biology`, `view::biology` |

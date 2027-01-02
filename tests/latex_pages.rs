@@ -4,7 +4,7 @@
 
 use rune_kit_extended::model::typeset::Sheet;
 use rune_kit_extended::model::typeset::engine::drawing::{
-    Drawing, Face, Figure, Glyph, Item, Link, Page, Paint, Segment, Target, Transform,
+    Drawing, Face, Figure, Glyph, Item, Link, Mixing, Page, Paint, Segment, Target, Transform,
 };
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Runtime};
 use rune_kit_extended::rune_kit::Kit;
@@ -26,8 +26,8 @@ fn drawing() -> Drawing {
         text: c.to_string(),
         width: 0.5,
     };
-    let letters = WORDS.chars().zip(0_u8..).filter(|(c, _)| *c != ' ');
-    let item = |(_, at): (char, u8)| Item {
+    let letters = WORDS.chars().zip(0_u16..).filter(|(c, _)| *c != ' ');
+    let item = |(_, at): (char, u16)| Item {
         shape: Figure::Letter {
             font: 0,
             code: at,
@@ -36,17 +36,21 @@ fn drawing() -> Drawing {
         paint: Paint::Color([0.0; 3]),
         alpha: 1.0,
         clip: None,
+        mask: None,
+        group: None,
+        mixing: Mixing::Normal,
     };
     Drawing {
         pages: vec![Page {
             width: 200.0,
             height: 100.0,
             items: letters.clone().map(item).collect(),
-            clips: Vec::new(),
             links: vec![Link {
                 area: [20.0, 60.0, 80.0, 75.0],
                 target: Target::Address("https://example.org".to_owned()),
+                border: None,
             }],
+            ..Page::default()
         }],
         fonts: vec![Face {
             name: "square".to_owned(),
