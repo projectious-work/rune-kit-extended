@@ -23,3 +23,5 @@ mod common;
 mod formula_editors;
 mod formula_input;
 mod math_typesetting;
+mod reference_views;
+mod references;
