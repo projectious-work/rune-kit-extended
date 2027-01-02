@@ -154,6 +154,18 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Names of people and files show characters that hide something, such as those that turn the direction of writing, by their
   code.
 
+## [0.2.2] - 2027-01-01
+
+For applications that use v0.2.1 and show documents or names from others. This release corrects how `DocumentView` reads two
+kinds of documents and how charts show very long names. It is built for the same Rune, `6e57ad774e94`, and changes no interface.
+
+### Fixed
+
+- Documents whose lines end with a carriage return alone, as in old files, are read like all others.
+- A document with tens of thousands of formulas among as many links or paragraphs is refused with `paragraph_effort`.
+- Charts show only the beginning of a very long name: in the legend, at the axes, at the pointer and in their tables. Titles of
+  columns in the data grid do the same. The data and the names for assistive technology stay whole.
+
 ## [0.2.1] - 2026-12-31
 
 For developers who build data-intensive applications with Rune. This release adds pivot tables, more charts, diagrams, planning
@@ -396,6 +408,7 @@ before version 1.0.
   compiled from Linux.
 - Some capabilities are partial; the [capability matrix](docs/capability-matrix.md) names them.
 
-[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.1...main
+[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.2...main
+[0.2.2]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.2
 [0.2.1]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.1
 [0.1.0]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0
