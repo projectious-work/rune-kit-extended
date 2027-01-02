@@ -1,0 +1,4 @@
+# Requirements of this package that no test through the public interface can show.
+
+["connection-states@v1"]
+CNS-001 = "It forbids state, networking and a clock inside the components. Only the source shows that something is not there; the tests show what follows from it: the host keeps its conflicts until it removes them (CNS-021)."

@@ -15,18 +15,7 @@ open = [
     "grid-formats@v1", # tables
     "narrow-layouts@v1", # tables
     "chart-from-cells@v1", # tables
-    "forms-and-validation@v2", # forms
-    "form-groups@v1", # forms
-    "advanced-inputs@v1", # forms
-    "special-inputs@v1", # forms
-    "barcodes@v1", # forms
-    "record-picker@v1", # forms
-    "property-inspector@v1", # forms
-    "german-texts@v1", # forms
     "edit-beside@v1", # forms
-    "command-palette@v1", # forms
-    "navigation-and-states@v1", # forms
-    "connection-states@v1", # forms
     "plot-engine@v2", # charts
     "core-charts@v2", # charts
     "financial-charts@v1", # charts
