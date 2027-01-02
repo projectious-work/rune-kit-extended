@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::{env, thread};
 
-use rune_kit_extended_commands::{connect, default_path};
+use rune_kit_extended_adapter_commands::{connect, default_path};
 use serde_json::{Value, json};
 
 const USAGE: &str =

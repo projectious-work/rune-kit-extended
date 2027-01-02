@@ -1243,6 +1243,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-kit-extended-adapter-commands"
+version = "0.1.0"
+dependencies = [
+ "rune-kit-extended",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "rune-kit-extended-adapter-http"
 version = "0.1.0"
 dependencies = [
@@ -1259,15 +1268,6 @@ version = "0.1.0"
 dependencies = [
  "rune-kit-extended",
  "rusqlite",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rune-kit-extended-commands"
-version = "0.1.0"
-dependencies = [
- "rune-kit-extended",
- "serde_json",
  "thiserror 2.0.21",
 ]
 

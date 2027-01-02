@@ -43,7 +43,7 @@ let desk = CommandDesk::new("Calendar", "1.0", commands)?;
 
 ## Open the door
 
-The library opens no connection. The package `rune-kit-extended-commands` does, on macOS and Linux:
+The library opens no connection. The package `rune-kit-extended-adapter-commands` does, on macOS and Linux:
 
 1. Open a `Door` when the user turns the access on, and drop it when they turn it off.
 2. Hand its events to the desk: `join`, `receive`, `leave`.
@@ -62,7 +62,7 @@ dialog, not where that button was.
 The example `tasks` of the package shows all of it in one file without a window:
 
 ```sh
-cargo run -p rune-kit-extended-commands --example tasks
+cargo run -p rune-kit-extended-adapter-commands --example tasks
 ```
 
 ## Use it from a script

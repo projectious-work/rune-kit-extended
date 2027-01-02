@@ -93,7 +93,7 @@ with only grids, charts and plans cannot be affected by them (`RKA-086`).
 **Adapter packages.** `rune-kit-extended-adapter-<name>` connect the data requests of the crate with one source. They may open
 connections and files, which the crate must not (`RKA-101`); the crate never depends on them.
 
-**Commands from other programs.** `rune-kit-extended-commands` opens a local socket for scripts and agents, which the crate must not
+**Commands from other programs.** `rune-kit-extended-adapter-commands` opens a local socket for scripts and agents, which the crate must not
 (`RKA-101`); the crate never depends on it. What the lines mean and what is allowed stands in the crate (`model.command`).
 
 ### 5.2 Modules

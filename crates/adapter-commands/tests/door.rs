@@ -18,7 +18,7 @@ use rune_kit_extended::model::command::{
     RemoteCommand,
 };
 use rune_kit_extended::model::form::{ActionField, ActionFieldKind, ActionSpec};
-use rune_kit_extended_commands::{Door, DoorError, DoorEvent};
+use rune_kit_extended_adapter_commands::{Door, DoorError, DoorEvent};
 
 const PROGRAM: &str = env!("CARGO_BIN_EXE_rune-kit-extended-commands");
 

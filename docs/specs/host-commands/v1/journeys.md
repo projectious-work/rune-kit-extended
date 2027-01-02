@@ -29,7 +29,7 @@
 | `HCM-020`, `HCM-021`, `HCM-022` | test | `src/model/command/tests.rs` |
 | `HCM-030`, `HCM-031`, `HCM-032`, `HCM-033`, `HCM-034` | test | `src/model/command/tests.rs` |
 | `HCM-040`, `HCM-041`, `HCM-042` | test | `src/model/command/tests.rs` |
-| `HCM-050`, `HCM-051`, `HCM-052`, `HCM-053`, `HCM-054`, `HCM-056`, `HCM-057` | test | `crates/commands/tests/door.rs` |
-| `HCM-055` | inspection | `crates/commands/src/unsupported.rs` |
-| `HCM-060`, `HCM-061` | test | `crates/commands/tests/door.rs` |
+| `HCM-050`, `HCM-051`, `HCM-052`, `HCM-053`, `HCM-054`, `HCM-056`, `HCM-057` | test | `crates/adapter-commands/tests/door.rs` |
+| `HCM-055` | inspection | `crates/adapter-commands/src/unsupported.rs` |
+| `HCM-060`, `HCM-061` | test | `crates/adapter-commands/tests/door.rs` |
 | `HCM-031`, `HCM-070`, `HCM-071`, `HCM-072` | test | `tests/host_commands.rs`, `tests/german_texts.rs` |

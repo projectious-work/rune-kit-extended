@@ -5,12 +5,12 @@ model for what is allowed and a view for the person. A package of its own opens 
 
 **Added requirements:** none.
 
-**Changed requirements:** `RKA-101` also covers the package `rune-kit-extended-commands`.
+**Changed requirements:** none. The package is an adapter, so `RKA-101` covers it as it is.
 
 **Retired requirements:** none.
 
 **Catalog:** the feature `commands` is new, with the modules `model.command` and `view.commands`. It enables `patterns` and needs
-`serde_json`, which is in the library already. The package `rune-kit-extended-commands` is new. No module that is there depends on the new
+`serde_json`, which is in the library already. The package `rune-kit-extended-adapter-commands` is new. No module that is there depends on the new
 ones otherwise. Feature specifications based on version 8 stay valid.
 
 **Files that differ from v8:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md`,

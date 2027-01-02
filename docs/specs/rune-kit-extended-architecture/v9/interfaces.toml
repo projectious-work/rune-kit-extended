@@ -62,8 +62,8 @@ may_depend_on = ["rune-kit-extended", "the client library of its source", "serde
 uses_rune = false
 
 [[companion]]
-package = "rune-kit-extended-commands"
-path = "crates/commands/"
+package = "rune-kit-extended-adapter-commands"
+path = "crates/adapter-commands/"
 purpose = "a local socket through which scripts and agents on the same device send commands to an application, and the program that connects them (host-commands)"
 may_depend_on = ["rune-kit-extended", "serde_json", "thiserror"]
 uses_rune = false

@@ -12,7 +12,7 @@ charge.
 1. **Commands:** the application declares them with the types of `action-approval`.
 2. **Desk:** a model that speaks MCP, checks, asks and remembers. It opens no connection.
 3. **Views:** the settings with the switch, and a line for the window while the access is on.
-4. **Package:** `rune-kit-extended-commands` opens a local socket; its program connects a script or an agent with it.
+4. **Package:** `rune-kit-extended-adapter-commands` opens a local socket; its program connects a script or an agent with it.
 
 **Non-goals:** access over a network; accounts and rights for single programs; commands that the library invents, such as one for each
 button; a log on disk; the socket on Windows, in a browser and on phones.

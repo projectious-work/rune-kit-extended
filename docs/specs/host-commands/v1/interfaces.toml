@@ -67,7 +67,7 @@ end = "<key>/programs/access/<program>/end"
 show = "<key>/show"
 
 [package]
-name = "rune-kit-extended-commands"
+name = "rune-kit-extended-adapter-commands"
 types = ["Door", "DoorEvent", "DoorError"]
 default_socket = "$XDG_RUNTIME_DIR/commands/<application>.sock, or $HOME/.rune-kit-extended/commands/<application>.sock"
 systems = ["macOS", "Linux"]

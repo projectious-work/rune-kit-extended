@@ -1,6 +1,6 @@
 //! A list of tasks without a window that scripts and agents can use. The person decides in the terminal.
 //!
-//! `cargo run -p rune-kit-extended-commands --example tasks` turns the access on and says how to connect.
+//! `cargo run -p rune-kit-extended-adapter-commands --example tasks` turns the access on and says how to connect.
 
 // An example is a program of its own: it waits for lines and prints.
 #![allow(clippy::disallowed_methods)]
@@ -13,7 +13,7 @@ use rune_kit_extended::model::command::{
     CommandAnswer, CommandCall, CommandDesk, CommandEffect, CommandReach, DeskOutput, RemoteCommand,
 };
 use rune_kit_extended::model::form::{ActionField, ActionFieldKind, ActionList, ActionSpec};
-use rune_kit_extended_commands::{Door, DoorEvent, default_path};
+use rune_kit_extended_adapter_commands::{Door, DoorEvent, default_path};
 
 const NAME: &str = "tasks-example";
 
@@ -90,9 +90,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     read_answers(wake);
     say("Programs on this device can use the tasks now. Try in another terminal:");
-    say("  cargo run -p rune-kit-extended-commands -- tasks-example list");
+    say("  cargo run -p rune-kit-extended-adapter-commands -- tasks-example list");
     say(
-        "  cargo run -p rune-kit-extended-commands -- tasks-example call add_task '{\"title\":\"Milk\"}'",
+        "  cargo run -p rune-kit-extended-adapter-commands -- tasks-example call add_task '{\"title\":\"Milk\"}'",
     );
     say("End it with Ctrl+D.");
     let mut tasks = vec!["Bread".to_owned()];

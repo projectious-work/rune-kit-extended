@@ -9,7 +9,7 @@
 //!
 //! ```no_run
 //! use rune_kit_extended::model::command::{CommandDesk, DeskOutput};
-//! use rune_kit_extended_commands::{Door, DoorEvent};
+//! use rune_kit_extended_adapter_commands::{Door, DoorEvent};
 //!
 //! /// Called on the thread of the window whenever the door wakes it.
 //! fn poll(door: &Door, desk: &mut CommandDesk) -> Vec<DeskOutput> {

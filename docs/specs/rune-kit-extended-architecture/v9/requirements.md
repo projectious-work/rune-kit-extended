@@ -206,7 +206,7 @@ its modules `view.*` (under `src/view/`).
 ## Data adapters
 
 - **RKA-101** An adapter SHALL be a package of `companion`. `RKA-019`, `RKA-055` and the ban on network and file access SHALL NOT
-  apply to it. The same SHALL hold for `rune-kit-extended-commands`. Its addresses and credentials SHALL come from the host. It SHALL hold them only while it is open, and SHALL NOT write them
+  apply to it. Its addresses and credentials SHALL come from the host. It SHALL hold them only while it is open, and SHALL NOT write them
   to a message, log or file.
 - **RKA-102** An adapter for SQL SHALL pass every value as a bound parameter. Names of tables and columns, sort directions and operators
   SHALL come only from fixed lists or from the list that the host gives.
