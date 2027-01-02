@@ -73,6 +73,7 @@ fn crc32(parts: &[&[u8]]) -> u32 {
 
 /// What separates the fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Delimiter {
     /// A comma.
     Csv,

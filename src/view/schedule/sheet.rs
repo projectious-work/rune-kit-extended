@@ -1,6 +1,7 @@
 //! The form of an appointment: what it is, when, how it repeats and who comes (`APE-020` to
 //! `APE-028`).
 
+use crate::view::tokens::Readable;
 use std::collections::{HashMap, HashSet};
 
 use rune::{El, TextEdit, Tx, TxHandler, col, el, row, text};
@@ -409,6 +410,7 @@ impl<S: 'static> Form<'_, S> {
 
     fn quiet(&self, value: String) -> El {
         text(value)
+            .readable(self.kit)
             .font(caption(self.kit))
             .color(self.kit.c.text_muted)
             .wrap()
@@ -644,6 +646,7 @@ impl<S: 'static> Form<'_, S> {
             let zone = sheet.zone.name().unwrap_or("UTC");
             out = out.child(
                 text(fill(&own.zone_of, &[("zone", zone)]))
+                    .readable(self.kit)
                     .font(caption(self.kit))
                     .color(self.kit.c.text_muted)
                     .wrap(),
@@ -690,6 +693,7 @@ impl<S: 'static> Form<'_, S> {
             refused.map(|reason| fill(&own.refused, &[("reason", &brief(reason.clone()))]));
         let said = said.cloned().or(refused).map(|said| {
             text(said)
+                .readable(self.kit)
                 .key(self.key("fault"))
                 .role("alert")
                 .font(caption(self.kit))

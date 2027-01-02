@@ -3,6 +3,7 @@
 //! (`property-inspector`), the version history (`version-history`) and the advanced inputs
 //! (`advanced-inputs`).
 
+use crate::view::tokens::Readable;
 use rune::{El, TextEdit, col, text};
 use rune_kit::{Button, Kit, TextInput};
 
@@ -371,7 +372,11 @@ fn access() -> Vec<Story> {
 fn unfolded(kit: &Kit) -> El {
     let details = col()
         .gap(measures(kit).space.related)
-        .child(text("Ordered on 3 May").color(kit.c.text_base))
+        .child(
+            text("Ordered on 3 May")
+                .readable(kit)
+                .color(kit.c.text_base),
+        )
         .child(Button::new("Show the order").disabled(true).build(kit));
     page(kit, col().child(Motion::of(kit).unfold(details, true)))
 }

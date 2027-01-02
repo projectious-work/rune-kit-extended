@@ -37,6 +37,14 @@ Terms in *italics* are [Semantic Anchors](https://github.com/llm-coding/Semantic
   security, accessibility, and tests are part of the task and are never left out to
   save code.
 
+- **ARC-091** A change SHOULD remove what it makes unused: functions, parameters, settings,
+  imports, dependencies, and the tests and documents that only served them. Before that,
+  its author searches for uses by name, also in templates, configuration, and other
+  languages, because a tool does not see every call.
+  - What is part of a public interface is deprecated and removed as its contract says.
+  - What was unused before the change is named in the pull request, not removed
+    (`WRK-003`).
+
 ## Boundaries: Hexagonal Architecture
 
 *Hexagonal Architecture* governs the system boundary:
@@ -321,7 +329,8 @@ test style follows the
 - **ARC-070** Structural rules that a tool can check are fitness functions
   in the local fast gate (`VER-017`): inward dependencies (`ARC-008`),
   bounded contexts and module boundaries (`ARC-012`, `ARC-015`), acyclic
-  dependencies (`ARC-016`), and the composition root (`ARC-060`), with
+  dependencies (`ARC-016`), and the composition root (`ARC-060`). They are
+  checks of the repository's own, built as in `VER-055` and after, or
   tools such as import-linter, dependency-cruiser, ArchUnit, or arch-go. The
   `architecture` specification names them.
 - **ARC-071** Every ADR has a Governance section that says how compliance
@@ -487,7 +496,8 @@ tick loop also apply the
   the tool, and the environment. Without a measured problem, the simpler
   design stays (`ARC-005`). Object pools in runtimes with a generational
   garbage collector are measured with special care, because they often make
-  things slower.
+  things slower. [Finding bottlenecks](#finding-bottlenecks) says how to
+  measure.
 - **ARC-067** Every cache names its key, the events that invalidate an
   entry, and the code that owns the invalidation. A cache that can serve
   stale data states the staleness its users accept. Build and package
@@ -497,17 +507,39 @@ tick loop also apply the
   with its load and environment, and is checked by a benchmark or test that
   the change-risk gate selects (`VER-018`).
 
+## Finding bottlenecks
+
+`ARC-066` says when an optimization is allowed and `ARC-068` how a target is written. The
+profiler of each language is in its guide under `## Profiling`
+([language guides](language-guides.md)).
+
+- **ARC-082** A bottleneck is named only from a measurement of the running program that
+  covers waiting as well as processor time. Reading the code gives a guess (`EVD-007`),
+  which the measurement confirms or refutes.
+- **ARC-083** A profiler can need rights that the account does not have, for example to
+  attach to a running process or to read the counters of the kernel. An agent MUST NOT
+  change such a setting of the host, or profile a production system, without the approval
+  of a person. It starts the program under the profiler instead, or uses a tool that needs
+  no extra rights.
+
 ## Retired rules
 
 - ARC-001: retired in v3.0.0; see `ARC-007`, `ARC-008`
 - ARC-018: retired in v3.0.0; the Rule of Three is part of *DRY (Don't
   Repeat Yourself)*; see `ARC-017`
+- ARC-084: retired in v5.4.0, no benefit measured; see `ARC-082`
+- ARC-085: retired in v5.4.0, no benefit measured; see `ARC-082`
+- ARC-086: retired in v5.4.0, no benefit measured; see `ARC-082`
+- ARC-087: retired in v5.4.0, no benefit measured; see `ARC-082`
+- ARC-088: retired in v5.4.0, no benefit measured; see `ARC-082`
+- ARC-089: retired in v5.4.0, no benefit measured; see `ARC-082`
+- ARC-090: retired in v5.4.0, no benefit measured; see `ARC-082`
 
 ## Agent briefing
 
 > Ports in the core, adapters at the edge, dependencies inward and explicit (*Hexagonal
-> Architecture*); *Deep Modules* per bounded context; *KISS Principle*. Before new code, use what the
-> repository, platform, or dependencies have (`ARC-081`). Level in `standards.toml`; `advanced`: read
-> `modules.toml` first, use only public APIs. Never swallow errors; fix root causes. State machines,
-> bounded queues; optimize by measurement. Comments say why; public elements documented; release
-> flags off; ADRs in `docs/adrs/`.
+> Architecture*); *Deep Modules* per bounded context; *KISS Principle*. Before new code, use what
+> the repository, platform, or dependencies have (`ARC-081`); remove what your change makes unused.
+> At level `advanced`, read `modules.toml` first, use only public APIs. Never swallow errors; fix
+> root causes. State machines, bounded queues; measure before optimizing. Comments say why; public elements
+> documented; release flags off; ADRs in `docs/adrs/`.

@@ -15,7 +15,7 @@ them.
 ## The protocol
 
 - **HCM-010** The list of commands SHALL name each one with its title, its description, a schema of its values, whether it only reads and
-  whether it asks.
+  whether it asks, in the fields of `interfaces.toml`.
 - **HCM-011** The desk SHALL speak the versions of MCP in `interfaces.toml`. It SHALL keep the name that a program gives itself without
   hidden signs and with at most 60 characters. A name that it gives later, or after its first command, SHALL NOT count.
 - **HCM-012** IF a line is no valid message, THEN the desk SHALL answer with the error of JSON-RPC and go on. A note SHALL get no answer.
@@ -23,8 +23,8 @@ them.
 ## Commands
 
 - **HCM-020** The application SHALL get only values that its declaration allows. Each command SHALL get at most one answer.
-- **HCM-021** IF a command is unknown, outside the reach or has a wrong value, THEN the program SHALL get the reason and the field, and the
-  application SHALL get nothing.
+- **HCM-021** IF a command is unknown, outside the reach or has a wrong value, THEN the program SHALL get the reason, its code and, for a wrong
+  value, the field. The application SHALL get nothing.
 - **HCM-022** IF the application cannot do a command, THEN the program SHALL get its reason. IF an answer is longer than `answer_bytes`,
   THEN the program SHALL get an error instead.
 
@@ -45,7 +45,6 @@ them.
 
 - **HCM-040** The desk SHALL hold the limits in `interfaces.toml`, and answer what goes beyond them with an error.
 - **HCM-041** Debug output of the desk, its outputs and the events of the door SHALL NOT hold values or messages.
-
 - **HCM-042** Commands that changed nothing SHALL NOT push commands that change something, also with the yes of a person, out of the last
   commands.
 
@@ -58,15 +57,15 @@ them.
 - **HCM-052** The door SHALL pass on lines in their order, and end a connection after the lines before.
 - **HCM-053** IF a line is longer than `message_bytes`, THEN the connection SHALL end after it was reported.
 - **HCM-054** The application SHALL never wait for a program. A program that does not read SHALL lose its connection.
+- **HCM-055** On a system without such sockets the door SHALL say that it is not supported.
 - **HCM-056** After 32 events in a row the door SHALL let the application do its other work, and wake it for the rest. It SHALL NOT
   wake the application again before that has taken everything.
 - **HCM-057** The number of a program SHALL never be used twice, also not by another door of the same application.
-- **HCM-055** On a system without such sockets the door SHALL say that it is not supported.
 
 ## The program
 
 - **HCM-060** It SHALL list the commands and run one for a script. Its exit code SHALL be 0 for done, 1 for not done and 2 if the
-  application is not there.
+  application is not there or its own words are wrong.
 - **HCM-061** Without more words it SHALL be an MCP server on its standard input and output.
 
 ## The views

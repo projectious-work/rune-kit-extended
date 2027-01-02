@@ -1,5 +1,6 @@
 //! `FinancialChart`: the builder and the layout (`FIN-010`, `FIN-030`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Tx, col, el, text};
@@ -226,6 +227,7 @@ impl<S: 'static> FinancialChart<S> {
         for (surface, name, part, share) in panes.into_iter().take(1 + usize::from(volumes)) {
             if titled {
                 let title = text(name.clone())
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line();

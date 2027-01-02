@@ -534,7 +534,11 @@ fn tools(planning: &Planning, k: &Kit) -> Vec<El> {
         })
         .build(k);
     let mut parts = vec![
-        text("Host:").font(k.ty.small).color(k.c.text_muted),
+        text("Host:")
+            .selectable(true)
+            .selection_color(k.selection())
+            .font(k.ty.small)
+            .color(k.c.text_muted),
         control,
     ];
     if planning.shown == Shown::Plan {

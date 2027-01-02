@@ -1,5 +1,6 @@
 //! The questions of the file manager: a name, and whether to delete.
 
+use crate::view::tokens::Readable;
 use rune::{El, TextEdit, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit, TextInput};
 
@@ -40,6 +41,7 @@ pub(super) fn ask<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, layer: &mut Vec<
                 ),
             };
             let body = text(messages.delete_detail.clone())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_base)
                 .wrap()
@@ -91,6 +93,7 @@ fn name<S: 'static>(
         .child(input)
         .children(words.map(|words| {
             text(words.clone())
+                .readable(kit)
                 .key(format!("{}/ask/fault", link.key))
                 .role("alert")
                 .font(caption(kit))

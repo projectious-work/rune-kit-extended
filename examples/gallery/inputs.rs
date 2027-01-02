@@ -211,6 +211,7 @@ impl Inputs {
                     let names: Vec<String> = ids.iter().map(Id::to_string).collect();
                     folders.said = format!("Chosen: {}", names.join(", "));
                 }
+                _ => {}
             }
         }
     }

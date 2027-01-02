@@ -1,5 +1,6 @@
 //! [`PivotFields`]: the lists of fields on rows, columns and values, by pointer and keyboard.
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -223,6 +224,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
             };
             root = root.child(
                 text(words.clone())
+                    .readable(kit)
                     .key(draw.key("notice"))
                     .role("alert")
                     .font(caption(kit))
@@ -292,6 +294,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
         }
         let roles = text_roles(kit);
         let title = text(draw.texts.pivot_arrange.clone())
+            .readable(kit)
             .font(roles.style(roles.h5))
             .color(kit.c.text_base);
         line.child(title).child(el().grow(1.0)).child(button)
@@ -310,6 +313,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
         let (state, kit, layout) = (draw.state, &draw.kit, measures(&draw.kit));
         let count = lines.len();
         let heading = text(title.to_owned())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.ext::<GridTokens>().header_text);
         let mut section = col()
@@ -453,6 +457,7 @@ impl<S: 'static, R: RowSource + 'static> PivotFields<S, R> {
                 .label(name.clone())
                 .help(name);
             let words = text(draw.room.line(words))
+                .readable(&draw.kit)
                 .font(draw.kit.ty.ui)
                 .color(draw.kit.c.text_base)
                 .single_line()
@@ -490,6 +495,7 @@ fn vacant(draw: &Draw<'_>, aimed: bool) -> El {
         draw.kit.c.text_muted
     };
     let words = text(draw.texts.pivot_drop.clone())
+        .readable(&draw.kit)
         .font(caption(&draw.kit))
         .color(color);
     row().items_center().min_h(layout.size.row).child(words)

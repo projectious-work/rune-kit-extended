@@ -13,7 +13,7 @@ use crate::model::command::{
 };
 use crate::view::messages::{CommandMessages, fill};
 use crate::view::patterns::{Access, AccessList, AccessState};
-use crate::view::tokens::{caption, measures, scrolling, segments, text_roles};
+use crate::view::tokens::{Readable, caption, measures, scrolling, segments, text_roles};
 
 /// What a person wants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,8 +193,7 @@ impl<'a, S: 'static> CommandPanel<'a, S> {
             .label(words)
             .font(kit.ty.body)
             .color(kit.c.text_base)
-            .selectable(true)
-            .selection_color(kit.selection());
+            .readable(kit);
         let all = row().flex_wrap().items_center().gap(space.related);
         let button = button.build(kit).key(format!("{}/next", self.key));
         Some(all.child(line).child(button))
@@ -208,8 +207,7 @@ impl<'a, S: 'static> CommandPanel<'a, S> {
             .role("heading")
             .font(roles.style(roles.h5))
             .color(kit.c.text_base)
-            .selectable(true)
-            .selection_color(kit.selection());
+            .readable(kit);
         let all = col()
             .key(format!("{}/{id}", self.key))
             .self_stretch()
@@ -359,8 +357,7 @@ fn words(kit: &Kit, s: String) -> El {
         .self_stretch()
         .font(kit.ty.body)
         .color(kit.c.text_base)
-        .selectable(true)
-        .selection_color(kit.selection())
+        .readable(kit)
 }
 
 /// Whether something is open.

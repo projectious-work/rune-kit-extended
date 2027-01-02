@@ -1,5 +1,6 @@
 //! The tasks of a network as a list, page by page (`TNW-051`).
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::Kit;
 
@@ -42,6 +43,7 @@ fn entry<S: 'static>(
     let task = &state.plan().tasks()[at];
     let chosen = state.current() == Some(task.id());
     let name = text(title(state, at))
+        .readable(kit)
         .font(kit.ty.ui_medium)
         .color(kit.c.text_base)
         .single_line()
@@ -128,6 +130,7 @@ fn head<S>(link: &Ties<S>, kit: &Kit, wide: bool) -> El {
     let shown = if wide { names.len() } else { 3 };
     let cells = names.into_iter().take(shown).enumerate().map(|(at, name)| {
         let name = text(name.clone())
+            .readable(kit)
             .font(overline(kit))
             .color(kit.c.text_muted)
             .single_line();

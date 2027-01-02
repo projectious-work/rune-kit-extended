@@ -153,6 +153,7 @@ impl BarsToward {
 
 /// How lines are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum LineLook {
     /// A line.
     #[default]

@@ -1,16 +1,18 @@
-# Other programs can send commands to an application
+# The new parts of version 1.1.0 get their place
 
 ## In short
 
-This is the building plan of the library. It gets a place for commands that scripts and agents on the same device may send, and a small
-package that lets them in. Nothing changes for an application that does not want this.
+This is the building plan of the library. It gets a place for marks on every view, an editor for LaTeX, commands from other programs, a
+mailbox, conversations, a designer for forms and an editor for rules. Nothing changes for an application that turns none of them on.
 
 ## What changes
 
 | Topic | Before | After |
 |---|---|---|
-| Commands from other programs | No place in the plan | A part for the rules and one for the switch that the user sees |
-| The door for programs | None | A package of its own; the library still opens no connection |
+| Marks, LaTeX, commands, mailbox, conversations, rules | No place in the plan | For each, a part that computes and one that draws |
+| Conditions in forms, a designer for forms | Conditions only together with tables | A part for each |
+| Commands from scripts and agents | No way in | A separate package opens the door; the library opens no connection |
+| Sound and gamepads for games | None | A separate package |
 | All other parts | As planned in version 8 | The same |
 
 ## What it looks like
@@ -21,7 +23,7 @@ package that lets them in. Nothing changes for an application that does not want
 
 | Point | What it means |
 |---|---|
-| A package of its own for the door | The alternative, a door inside the library, would give every application code that opens connections. |
+| Separate packages for commands and for sound | Inside the library, every application would get code that opens connections or runs a thread. |
 
 ## Promises
 
@@ -29,11 +31,12 @@ package that lets them in. Nothing changes for an application that does not want
 |---|---|
 | Nobody gets a part that is not turned on. | `RKA-007`, `RKA-008` |
 | No area uses another one in a circle. | `RKA-005` |
+| Only one package reaches sound and gamepads. | `RKA-105` |
 
 ## The contract in prose
 
 The library has one place for each area. Whatever computes stands apart from whatever draws, so that it can be tested in seconds. Each
-area may use only what the plan names. The base holds small types that all areas share, and is always part of the library.
+area may use only what the plan names.
 
-With this version the rules for commands stand in the library, where they can be tested without a window. The package only carries lines
-between the programs and the application.
+With this version the rules for messages, commands, marks and conditions stand in the library, where they can be tested without a window. The
+network, the files and the programs behind them stay with the application or with a package of their own.

@@ -14,6 +14,7 @@ use crate::view::patterns::columns::{Lead, Resize};
 
 /// What one column of a resource view holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BucketSize {
     /// One day.
     #[default]

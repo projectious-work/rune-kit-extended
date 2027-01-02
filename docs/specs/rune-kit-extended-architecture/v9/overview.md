@@ -1,7 +1,8 @@
 # rune-kit-extended-architecture: overview (architecture, v9)
 
 Non-normative. The structure follows *arc42*; sections without content are left out. Requirements
-(`RKA-NNN`) are in `requirements.md`, names and values in `interfaces.toml`. Version 8 lets the notations use the base module for suggestions and mistakes. Version 7 gave
+(`RKA-NNN`) are in `requirements.md`, names and values in `interfaces.toml`. Version 9 gives
+the parts of version 1.1.0 their modules and features. Version 8 let the notations use the base module. Version 7 gave
 the new areas of `rune-kit-extended@v5` their modules and features.
 
 ## Goal
@@ -94,7 +95,10 @@ with only grids, charts and plans cannot be affected by them (`RKA-086`).
 connections and files, which the crate must not (`RKA-101`); the crate never depends on them.
 
 **Commands from other programs.** `rune-kit-extended-adapter-commands` opens a local socket for scripts and agents, which the crate must not
-(`RKA-101`); the crate never depends on it. What the lines mean and what is allowed stands in the crate (`model.command`).
+(`RKA-101`). What the lines mean and what is allowed stands in the crate (`model.command`).
+
+**Sound and gamepads.** `rune-kit-extended-devices` reaches the sound card and the gamepads of a computer for games. Its sound library runs a
+thread of its own (`RKA-105`). Neither the crate nor the packages for simulation and scenes depend on it.
 
 ### 5.2 Modules
 
@@ -241,7 +245,7 @@ specifications hold.
 ## Assumptions and dependencies
 
 - `compatibility-record@v3`, which knows when a phone counts as supported.
-- `workspace-and-checks@v5`, which allows the packages under `crates/` and knows which features use dates.
+- `workspace-and-checks@v6`, which allows the packages under `crates/` and knows which features use dates.
 - Rune's hosts for iOS and Android.
 
 ## Decisions and alternatives

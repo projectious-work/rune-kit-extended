@@ -32,10 +32,10 @@ pub(super) fn markdown_link_hover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .w(260.0)
                 .padding(12.0)
                 .gap(4.0)
-                .child(text(title).font(k.ty.ui_medium).color(k.c.text_strong))
-                .child(text(summary).font(k.ty.small).color(k.c.text_base).wrap())
-                .child(text(url.clone()).key("link-hover-url").font(k.ty.small.mono()).color(k.c.text_weak).truncate())
-                .child(text(coords).key("link-hover-coords").font(k.ty.small.mono()).color(k.c.text_weak)),
+                .child(text(title).selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
+                .child(text(summary).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_base).wrap())
+                .child(text(url.clone()).selectable(true).selection_color(k.selection()).key("link-hover-url").font(k.ty.small.mono()).color(k.c.text_weak).truncate())
+                .child(text(coords).selectable(true).selection_color(k.selection()).key("link-hover-coords").font(k.ty.small.mono()).color(k.c.text_weak)),
             k.radius.md,
         )
         .key("link-hover-card")
@@ -57,7 +57,7 @@ pub(super) fn markdown_link_hover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
     col()
         .w(380.0)
         .gap(12.0)
-        .child(text("Link hover preview (Markdown::on_link_hover)").font(k.ty.ui_medium).color(k.c.text_strong))
+        .child(text("Link hover preview (Markdown::on_link_hover)").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
         .child(
             Markdown::new(LINK_HOVER_MD)
                 .selectable(true)
@@ -70,6 +70,6 @@ pub(super) fn markdown_link_hover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 })
                 .build(k),
         )
-        .child(text(status).key("link-hover-status").font(k.ty.small).color(k.c.text_weak))
+        .child(text(status).selectable(true).selection_color(k.selection()).key("link-hover-status").font(k.ty.small).color(k.c.text_weak))
 }
 

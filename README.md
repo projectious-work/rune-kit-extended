@@ -7,13 +7,13 @@
 
 **Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the [Rune](https://github.com/anomalyco/rune) UI framework.**
 
-[![Release: v0.2.1](https://img.shields.io/badge/release-v0.2.1-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.1)
+[![Release: v0.2.2](https://img.shields.io/badge/release-v0.2.2-1d3352)](https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.2)
 [![Documentation](https://img.shields.io/badge/docs-website-1d3352)](https://projectious-work.github.io/rune-kit-extended/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1d3352)](LICENSE)
 
 > [!IMPORTANT]
-> **Project status: early, v0.2.1.** The components of the table below are built
-> and tested headless on Linux, those of v0.2.1 on macOS too, and the [gallery](docs/gallery.md)
+> **Project status: early, v0.2.2.** The components of the table below are built
+> and tested headless on Linux, those of v0.2.2 on macOS too, and the [gallery](docs/gallery.md)
 > shows them. Their interfaces can still change. Charts and Gantt bars draw at 60 frames per second on
 > the [reference desktop](docs/performance.md). Nothing is published on crates.io. The
 > [capability matrix](docs/capability-matrix.md) says what is complete and what is partial.
@@ -48,7 +48,7 @@ without installing anything. It shows the `main` branch too.
 
 ## Scope
 
-This table describes the `main` branch, which is ahead of v0.2.1. The
+This table describes the `main` branch, which is ahead of v0.2.2. The
 [changelog](CHANGELOG.md) lists under "Unreleased" what the next version adds.
 
 | Area | What it adds |
@@ -79,7 +79,7 @@ Releases are Git tags, because Rune itself is not on crates.io. Every capability
 
 ```toml
 [dependencies]
-rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v0.2.1", features = ["data-grid"] }
+rune-kit-extended = { git = "https://github.com/projectious-work/rune-kit-extended", tag = "v0.2.2", features = ["data-grid"] }
 ```
 
 The crate re-exports the Rune revision it is built for, as `rune_kit_extended::rune`

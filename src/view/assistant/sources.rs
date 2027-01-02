@@ -1,5 +1,6 @@
 //! What an answer is based on.
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, col, row, text};
 use rune_kit::{ButtonVariant, Kit};
 
@@ -90,6 +91,7 @@ fn card<S: 'static>(
         .border(layout.shape.line, kit.c.border_base)
         .child(
             text(title)
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_base)
                 .wrap(),

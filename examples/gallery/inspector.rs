@@ -135,13 +135,10 @@ impl Inspector {
     }
 
     fn event(&mut self, event: PropertyInspectorEvent) {
-        match event {
-            PropertyInspectorEvent::Changed(change) => {
-                self.apply(&change);
-                self.said = format!("Values changed: {}", change.changes.len());
-                self.done.push(change);
-            }
-            PropertyInspectorEvent::Folded { .. } | PropertyInspectorEvent::Searched(_) => {}
+        if let PropertyInspectorEvent::Changed(change) = event {
+            self.apply(&change);
+            self.said = format!("Values changed: {}", change.changes.len());
+            self.done.push(change);
         }
     }
 

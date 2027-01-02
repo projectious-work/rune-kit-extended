@@ -1,6 +1,7 @@
 //! The parts around and above the panes: toolbar, legend, crosshair and readout (`FIN-014`,
 //! `FIN-015`, `FIN-020`).
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -236,6 +237,7 @@ pub(super) fn readout<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &
     let wide = widest.ceil() + 2.0 * (space.panel + edge) + 1.0;
     let words = |t: String, color| {
         text(t)
+            .readable(kit)
             .font(caption(kit))
             .color(color)
             .single_line()
@@ -263,6 +265,8 @@ pub(super) fn readout<S: 'static>(link: &Link<S>, state: &FinancialState, kit: &
     let card = col()
         .key(format!("{}/readout", state.key))
         .role("tooltip")
+        // It goes along with the pointer, so nobody can select it.
+        .selection_enabled(false)
         .absolute(left, top + space.related)
         .w(wide)
         .px(space.panel)
@@ -361,6 +365,7 @@ pub(super) fn legend<S: 'static>(
     let ohlc = state.spec().is_ohlc();
     let words = |t: &str| {
         text(t.to_string())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line()

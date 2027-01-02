@@ -37,6 +37,7 @@ pub struct CellChart {
 
 /// Why cells make no chart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChartRefusal {
     /// No column has numbers.
     NoNumbers,

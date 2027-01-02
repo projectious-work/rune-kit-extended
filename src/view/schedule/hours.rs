@@ -325,6 +325,7 @@ fn more<S: 'static>(link: &Ties<S>, draw: &Draw<'_>, (day, name): (i64, &str), c
     let mut out = col()
         .key(format!("{}/more/{day}/{name}", state.key))
         .role("button")
+        .selection_enabled(false)
         .label(fill(&own.more_named, &said))
         .items_center()
         .justify_center()

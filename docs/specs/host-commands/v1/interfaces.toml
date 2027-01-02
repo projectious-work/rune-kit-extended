@@ -15,6 +15,43 @@ notes_in = ["notifications/initialized", "notifications/cancelled"]
 notes_out = ["notifications/tools/list_changed"]
 error_codes = { no_json = -32700, no_request = -32600, no_method = -32601, wrong_values = -32602, closed = -32000 }
 
+[tool]
+name = "the identity of the ActionSpec"
+title = "its title"
+description = "the description of the application; of a command that asks also that a person has to approve it"
+input_schema = "a JSON schema of an object without other properties: string with maxLength, integer with minimum and maximum, boolean, or string with oneOf of const and title"
+annotations = { readOnlyHint = "true for Reads", destructiveHint = "true for Asks" }
+
+[answer]
+done = "result.content[0].text holds the words; result.structuredContent the values, if there are any; isError is missing or false"
+not_done = "result.isError is true; result.structuredContent.code is one of codes, .field the identity of the wrong field if it is declared"
+codes = ["not_open", "rejected", "withdrawn", "failed", "answer_too_long", "those of a refusal in action-approval@v2: unknown_id for a command, field or option that is not declared, limit_exceeded, invalid_action"]
+taken_back_by_the_program = "no answer, as MCP asks for"
+beyond_a_limit = "an error of JSON-RPC"
+
+# A wrong line gets one of these errors of JSON-RPC and never ends the desk.
+[wrong]
+no_json = "-32700, id null: the line is no JSON"
+no_request = "-32600, id null: no single object, no jsonrpc 2.0, no method, an id that is neither a number nor a text of at most 200 bytes, or a line longer than message_bytes"
+repeated_id = "-32600: the program has a request with this id that is not answered yet"
+no_method = "-32601: a request with another method than methods"
+wrong_values = "-32602: tools/call without a name, or with arguments that are no object"
+too_many_calls = "-32000: one more than the limit calls"
+no_entry = "-32000, id null, and then Close: the desk is off, or has all its programs"
+another_version = "no error: initialize answers with the first of mcp_versions"
+
+# What a call of the application gives.
+[desk]
+records = "the newest first; a command counts as new again when a person approved it"
+show_next = "Ask for the command that waits longest; nothing while a person has one, or if none waits"
+waiting = "the number of those that no person has before them"
+asking = "the program of the command that a person has before them"
+set_reach = "nothing for the same reach; else Withdraw if a person has a command that ends, the answers withdrawn, and the note of notes_out or, for Off, Close for each program"
+approve = "Run for the unchanged action that is before the person; nothing for any other"
+reject = "the answer rejected; nothing for an identity that is not before the person"
+finish = "the answer; nothing for a ticket that does not run, or whose program left or took the command back"
+receive = "nothing for an empty line, a note that is not known, and a program that is not connected"
+
 [limits]
 message_bytes = 262144
 answer_bytes = 1048576
@@ -61,10 +98,18 @@ module = "view.commands"
 events = ["on_open"]
 
 [element_keys]
+waiting = "<key>/waiting"
 reach = "<key>/reach/<off|read|change>"
 next = "<key>/next"
 end = "<key>/programs/access/<program>/end"
 show = "<key>/show"
+
+[roles]
+settings = "region"
+switch = "radio-group with three radio-buttons"
+waiting = "status"
+command_and_last_command = "list-item, whose label is the title, a full stop and the facts"
+sign = "status"
 
 [package]
 name = "rune-kit-extended-adapter-commands"

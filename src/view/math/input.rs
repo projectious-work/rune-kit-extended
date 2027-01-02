@@ -5,6 +5,7 @@ mod draft;
 mod palette;
 mod text;
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Align, El, Key, KeyEvent, Span, Tx, TxHandler, col, row, text as words};
@@ -280,6 +281,7 @@ impl<'a> FormulaInput<'a> {
         let layout = measures(kit);
         let quiet = |text: String, color| {
             words(text)
+                .readable(kit)
                 .font(caption(kit))
                 .color(color)
                 .wrap()

@@ -1,5 +1,6 @@
 //! The pieces of a line as one text with formulas in it.
 
+use crate::view::tokens::Readable;
 use std::ops::Range;
 
 use rune::{Color, El, Span, text};
@@ -135,6 +136,7 @@ impl Composed {
     pub(super) fn element(self, look: &Look<'_>, color: Color) -> El {
         let style = if self.small { look.small() } else { look.body };
         let words = text(self.words)
+            .readable_by(color)
             .font(style)
             .color(color)
             .spans(self.spans)

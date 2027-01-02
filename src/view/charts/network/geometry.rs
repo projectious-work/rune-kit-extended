@@ -1,6 +1,7 @@
 //! The parts of a treemap or sunburst as they lie in the plot: what is under a place, where a
 //! label fits and what is drawn.
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::f32::consts::{PI, TAU};
 
@@ -333,7 +334,13 @@ impl Label {
         let space = measures(kit).space;
         let line = Label::line(kit);
         let words = |said: String, font| {
-            let write = |ink| text(said.clone()).font(font).color(ink).single_line();
+            let write = |ink| {
+                text(said.clone())
+                    .readable_by(ink)
+                    .font(font)
+                    .color(ink)
+                    .single_line()
+            };
             match ground {
                 Some(ground) => edged(kit.c.text_base, ground, write).h(line),
                 None => write(kit.c.text_base).h(line),

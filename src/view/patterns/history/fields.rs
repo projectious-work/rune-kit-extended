@@ -1,5 +1,6 @@
 //! The fields of two compared records.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -50,6 +51,7 @@ fn columns(kit: &Kit, name: Option<El>, values: [El; 2], stacked: bool) -> El {
 pub(super) fn head(kit: &Kit, messages: &Messages, stacked: bool) -> El {
     let word = |word: &str| {
         text(word.to_owned())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .wrap()
@@ -148,6 +150,7 @@ pub(super) fn field_row(
         )
         .child(
             text(state.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap()

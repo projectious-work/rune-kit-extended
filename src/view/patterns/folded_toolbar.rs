@@ -6,6 +6,7 @@
     allow(dead_code)
 )]
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -542,6 +543,7 @@ impl<S: 'static> FoldedLine<S> {
         let key = format!("{}/{}", self.items, item.id.key_part());
         if item.kind == Kind::Note {
             return text(item.label.clone())
+                .readable(kit)
                 .key(key)
                 .role("status")
                 .font(caption(kit))

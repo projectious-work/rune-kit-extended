@@ -1,5 +1,6 @@
 //! `ChordDiagram`: how the fingers stand on the strings.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, text};
 use rune_kit::Kit;
 
@@ -86,6 +87,7 @@ impl ChordDiagram {
         };
         let title = self.chord.map(|chord| {
             text(chord.name(self.naming))
+                .readable_by(look.over)
                 .font(rune::TextStyle {
                     weight: 600.0,
                     ..look.font

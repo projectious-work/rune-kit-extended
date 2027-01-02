@@ -106,7 +106,7 @@ fn surface(state: &Gallery, k: &Kit, scene: Scene) -> El {
             }
         }
         // The default text of the surface.
-        Axis::Linear | Axis::Log => {
+        _ => {
             let decimals = (-step.log10().floor()).clamp(0.0, 30.0) as usize;
             format!("{value:.decimals$}")
         }

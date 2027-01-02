@@ -1,5 +1,6 @@
 //! The elements of a board. Each column lists only the cards that are in view (`KAN-013`).
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -318,6 +319,7 @@ impl<S: 'static> KanbanBoard<S> {
             .children(buttons.collect::<Vec<_>>())
             .child(
                 text(said)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .wrap()
@@ -357,6 +359,7 @@ impl<S: 'static> KanbanBoard<S> {
             .build(kit)
             .key(format!("{}/notice/dismiss", state.key));
         let line = text(said.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.danger.fg)
             .wrap()

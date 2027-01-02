@@ -138,7 +138,8 @@ fn around(words: El, ground: Color, write: impl Fn(Color) -> El) -> El {
     ];
     let edge = places.map(|[x, y]| {
         let copy = el().absolute(x, y).w_full().h_full();
-        copy.a11y_hidden().child(write(ground))
+        // Only the letters themselves are selected, not the edge behind them.
+        copy.a11y_hidden().child(write(ground).selectable(false))
     });
     row().min_w(0.0).children(edge.to_vec()).child(words)
 }

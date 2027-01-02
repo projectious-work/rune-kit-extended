@@ -1,0 +1,32 @@
+# Interface catalog of text-copying (feature v3). There are no new names; these behave differently.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+
+[view_math]
+feature = "math"
+view = "MathView: selectable, copied as the source of the formula"
+line = "math_line(text, style, color, kit): its text is the source; selectable with El::selectable(true), in Kit::selection()"
+
+[view_algorithm]
+feature = "algorithms"
+view = "AlgorithmView: one selection over all lines"
+depth = "four spaces for each step"
+
+[view_comments]
+feature = "editors or canvas"
+words = "selectable, each comment of its own"
+
+[view_all]
+views = "all views of the library"
+tables = "DataGrid and EntryTable: cells and cards, several cells at once"
+
+[not_selected]
+controls = "names on buttons, tabs, menus, switches, radio buttons, check boxes and fields, and heads of columns that sort; names in a legend or a list of parts that can be pressed may be selected"
+canvas = "objects on the free canvas and the whiteboard, where a drag moves them; their words can be selected while they are edited"
+moving = "what goes along with the pointer: readouts of a chart, and the name and the place of something that is dragged"
+fingers = "texts inside the drawing of a chart or a map WHERE controls have the size for fingers: a held finger tells the values there (TCH-010); the table of the chart has the words"
+signs = "bullets, numbers of lines, counts on a bell"
+rune = "what Rune's own components and diagrams draw without a way to say so"
+
+[element_keys]
+all = "no new ones"

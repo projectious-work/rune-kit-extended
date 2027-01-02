@@ -1,6 +1,7 @@
 //! The groups of a form that repeat (`form-groups`): a panel for each row with its fields and the
 //! buttons that move and remove it, and a button that adds one.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, LiveRegion, Tx, TxHandler, col, row, text};
@@ -94,6 +95,7 @@ impl Form<'_> {
             .items_start()
             .child(
                 text(spec.label.clone())
+                    .readable(kit)
                     .key("heading")
                     .role("heading")
                     .font(roles.style(roles.h4))
@@ -103,7 +105,10 @@ impl Form<'_> {
             out = out.child(self.row(kit, &parts, place, layer));
         }
         let note = |key: &str, said: String| {
-            let note = text(said).key(key.to_owned()).font(caption(kit));
+            let note = text(said)
+                .readable(kit)
+                .key(key.to_owned())
+                .font(caption(kit));
             note.color(kit.c.text_muted).wrap()
         };
         if group.rows().is_empty() {
@@ -147,6 +152,7 @@ impl Form<'_> {
             .gap(layout.space.related)
             .child(
                 text(name.clone())
+                    .readable(kit)
                     .font(kit.ty.ui_medium)
                     .color(kit.c.text_base)
                     .grow(1.0)

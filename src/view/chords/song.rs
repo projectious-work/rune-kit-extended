@@ -1,11 +1,12 @@
 //! `SongView`: a song with its chords, which the user can move to another key.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, LiveRegion, Tx, TxHandler, col, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 
-use super::lyrics::Lines;
+use super::lyrics::{Lines, copied};
 use super::{ChordDiagram, shown, tab, window};
 use crate::model::base::effort::Room;
 use crate::model::chords::{Detail, Naming, Section, SectionKind, Song, SongLine, Tuning};
@@ -209,6 +210,9 @@ impl<S: 'static> SongView<S> {
             .self_stretch()
             .min_w(0.0)
             .gap(layout.space.group)
+            // A drag goes on from line to line, and a copy has the chords where they belong.
+            .selection_group(true)
+            .selection_copy(copied)
             .child(self.head(&page, live));
         if state.fingerings {
             root = root.children(page.fingerings());
@@ -278,6 +282,7 @@ impl<S: 'static> SongView<S> {
             }
         });
         let steps = text(signed(state.steps))
+            .readable(kit)
             .key(format!("{}/steps", state.key))
             .label(fill(&words.moved, &[("steps", &signed(state.steps))]))
             .font(caption(kit))
@@ -346,6 +351,7 @@ impl Page<'_> {
     /// Quiet text on lines of its own.
     fn quiet(&self, words: &str) -> El {
         text(shown(words, self.lines.room))
+            .readable(self.kit)
             .font(caption(self.kit))
             .color(self.kit.ext::<Design>().state.text_quiet)
             .wrap()
@@ -358,6 +364,7 @@ impl Page<'_> {
         let words = self.lines.words;
         let roles = text_roles(self.kit);
         let title = text(shown(&self.name(), self.lines.room))
+            .readable(self.kit)
             .role("heading")
             .font(roles.style(roles.h4))
             .color(self.kit.c.text_strong)
@@ -435,6 +442,7 @@ impl Page<'_> {
         let roles = text_roles(self.kit);
         let label = seen.map(|label| {
             text(shown(&label, self.lines.room))
+                .readable(self.kit)
                 .font(roles.style(roles.overline))
                 .color(self.kit.ext::<Design>().state.text_quiet)
                 .wrap()
@@ -520,6 +528,7 @@ impl Page<'_> {
                 let words = shown(words, self.lines.room);
                 let said = words.clone();
                 let seen = text(words)
+                    .readable(self.kit)
                     .font(rune::TextStyle {
                         italic: true,
                         ..roles.style(roles.body)

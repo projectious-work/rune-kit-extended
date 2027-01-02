@@ -4,6 +4,7 @@
 //! The cards are the rows of the same table with a single column, so that selection, keys, groups,
 //! editing and the rows of a provider work as in the table.
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -60,6 +61,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         )
         .header_el("cards", el())
         .name(self.name)
+        .selectable_cells(true)
         .style(card_style(state, kit))
         .auto_row_height(true);
         let nested = state.grouped() || state.is_tree() || link.details;
@@ -147,6 +149,15 @@ fn level_sign(mut cell: El, kit: &Kit) -> El {
         }
     }
     cell
+}
+
+/// A value as words, where the host draws nothing of its own.
+fn value(words: String, kit: &Kit) -> El {
+    text(words)
+        .readable(kit)
+        .font(kit.ty.ui)
+        .color(kit.c.text_base)
+        .wrap()
 }
 
 /// The table draws nothing of its own around the cards.
@@ -302,6 +313,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         let totals = totals.collect::<Vec<_>>();
         let lines = totals.iter().map(|total| {
             text(total.clone())
+                .readable(&self.kit)
                 .font(caption(&self.kit))
                 .color(self.kit.c.text_muted)
                 .wrap()
@@ -369,6 +381,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
                 let title = drawn.unwrap_or_else(|| {
                     let roles = text_roles(kit);
                     text(label)
+                        .readable(kit)
                         .font(roles.style(roles.h5))
                         .color(kit.c.text_base)
                         .wrap()
@@ -400,11 +413,11 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             name.push_str(", ");
             name.push_str(&self.pair(&spec.title, &label));
             let title = text(spec.title.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .wrap();
-            let value =
-                drawn.unwrap_or_else(|| text(label).font(kit.ty.ui).color(kit.c.text_base).wrap());
+            let value = drawn.unwrap_or_else(|| value(label, kit));
             let line = row()
                 .self_stretch()
                 .items_center()

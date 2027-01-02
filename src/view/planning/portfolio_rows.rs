@@ -1,5 +1,6 @@
 //! The lines of a portfolio view and what stands below them (`PFV-010` to `PFV-032`).
 
+use crate::view::tokens::Readable;
 use rune::{Color, Cursor, El, TxHandler, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -285,6 +286,7 @@ impl<S: 'static> Says<'_, S> {
 
     fn names(&self, title: &str, under: Option<String>) -> El {
         let title = text(effort::name(title))
+            .readable(self.kit)
             .font(self.kit.ty.ui_medium)
             .color(self.kit.c.text_base)
             .single_line()

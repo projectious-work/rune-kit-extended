@@ -2,6 +2,7 @@
 
 mod place;
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -316,6 +317,7 @@ fn card<S: 'static>(
         .child(button(Part::Next, on, "next", ButtonVariant::Contrast).autofocus());
     let skip = (!last).then(|| button(Part::Skip, &messages.skip, "skip", ButtonVariant::Ghost));
     let title = text(step.title.clone())
+        .readable(kit)
         .role("heading")
         .font(roles.style(roles.h5))
         .color(kit.c.text_base)

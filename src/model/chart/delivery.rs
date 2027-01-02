@@ -99,6 +99,7 @@ impl WorkItem {
 
 /// What the charts add up.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Measure {
     /// Each item counts as one.
     #[default]
@@ -120,6 +121,7 @@ pub struct DeliveryRange {
 
 /// Why a record is left out (`DLV-005`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Fault {
     /// Started before the day it counts from.
     StartedBeforeCreated,

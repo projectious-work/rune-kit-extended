@@ -91,7 +91,7 @@ pub(super) fn key_preview(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .w_full()
                 .center_y()
                 .justify_between()
-                .child(text("El::on_key_preview").font(k.ty.ui_medium).color(k.c.text_strong))
+                .child(text("El::on_key_preview").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
                 .child(
                     Button::new("Reset")
                         .variant(ButtonVariant::Ghost)
@@ -118,7 +118,7 @@ pub(super) fn key_preview(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
             .fill(k.c.surface_raised)
             .border(1.0, k.c.border_base);
         if matches.is_empty() {
-            list = list.child(text("No matching models").font(k.ty.small).color(k.c.text_muted).padding(6.0));
+            list = list.child(text("No matching models").selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted).padding(6.0));
         } else {
             for opt in matches {
                 list = list.child(
@@ -135,7 +135,7 @@ pub(super) fn key_preview(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                             s.key_preview_edit.focused = true;
                             s.on.remove("kp-list");
                         })
-                        .child(text(opt).font(k.ty.ui_compact).color(k.c.text_base)),
+                        .child(text(opt).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base)),
                 );
             }
         }
@@ -148,11 +148,11 @@ pub(super) fn key_preview(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 "Tooltip: {} · List: {}",
                 if tip_open { "Open" } else { "Closed" },
                 if list_open { "Open" } else { "Closed" },
-            ))
+            )).selectable(true).selection_color(k.selection())
             .font(k.ty.small_medium)
             .color(k.c.text_base),
         )
-        .child(text(last_event).font(k.ty.small).color(k.c.text_muted).wrap());
+        .child(text(last_event).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted).wrap());
 
     col().padding(48.0).items_start().child(wrap)
 }

@@ -1,5 +1,6 @@
 //! `Rating` and `RatingValue`: a judgement in stars, to give and to show (`special-inputs`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Orientation, Tx, TxHandler, icon, row, text};
@@ -213,6 +214,7 @@ impl RatingValue {
             )
             .child(
                 text(shown)
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .a11y_hidden(),

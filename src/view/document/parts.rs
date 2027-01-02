@@ -1,5 +1,6 @@
 //! `DocumentOutline` and `DocumentSearch`: the ways through a document.
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -126,6 +127,7 @@ impl<S: 'static> Entries<S> {
             )
             .child(
                 text(heading.text.clone())
+                    .readable(&self.kit)
                     .font(self.kit.ty.ui)
                     .color(color)
                     .single_line(),

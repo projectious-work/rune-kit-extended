@@ -10,7 +10,7 @@ use std::path::Path;
 /// Path of the architecture catalog, relative to the repository root.
 pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml";
 /// Path of the catalog of `workspace-and-checks`, relative to the repository root.
-pub const FEATURE: &str = "docs/specs/workspace-and-checks/v5/interfaces.toml";
+pub const FEATURE: &str = "docs/specs/workspace-and-checks/v6/interfaces.toml";
 
 /// The only theme package that the crate may depend on (`RKA-095`).
 pub const THEME: &str = "rune-theme-projectious";
@@ -70,6 +70,8 @@ pub struct Feature {
     pub rune_features: Vec<String>,
     /// Optional dependencies that only it enables.
     pub dependencies: Vec<String>,
+    /// Whether the catalog says that it may be missing, for one without a module of its own.
+    pub announced: bool,
 }
 
 /// What the checks need from both catalogs.
@@ -135,8 +137,8 @@ fn pinned_revision(manifest: &toml::Table, name: &str) -> String {
 }
 
 /// The features of the catalog whose code does not exist yet (`WSC-028`): the manifest does not
-/// declare them, and no module that only they compile has its file or folder. Whoever starts one of the two is
-/// held to both.
+/// declare them, and no module that only they list has its file or folder. Whoever starts one of the two is
+/// held to both. A feature without a module of its own says in the catalog that it is announced.
 fn announced(
     root: &Path,
     crate_manifest: &toml::Table,
@@ -160,10 +162,19 @@ fn announced(
                 })
         })
     };
+    let own = |f: &Feature| -> Vec<String> {
+        let listed = |m: &String| features.iter().filter(|o| o.modules.contains(m)).count();
+        let own = f.modules.iter().filter(|m| listed(m) == 1);
+        own.cloned().collect()
+    };
+    let absent = |f: &&Feature| match own(f) {
+        none if none.is_empty() => f.announced,
+        own => !own.iter().any(exists),
+    };
     features
         .iter()
         .filter(|f| !declared.contains_key(&f.name))
-        .filter(|f| !f.modules.is_empty() && !f.modules.iter().any(exists))
+        .filter(absent)
         .map(|f| f.name.clone())
         .collect()
 }
@@ -286,6 +297,7 @@ fn features(a: &toml::Table) -> Result<Vec<Feature>, String> {
                 rune_kit_features: strings(t, "rune_kit_features", &what)?,
                 rune_features: optional_strings(t, "rune_features", &what)?,
                 dependencies: optional_strings(t, "dependencies", &what)?,
+                announced: t.get("announced").and_then(toml::Value::as_bool) == Some(true),
                 name,
             })
         })
@@ -349,6 +361,9 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
     for m in later.iter().flat_map(|f| &f.modules) {
         if !always_compiled.contains(m) && !features.iter().any(|f| f.modules.contains(m)) {
             modules.remove(m);
+            for other in modules.values_mut() {
+                other.may_use.remove(m);
+            }
         }
     }
     let revs = Revisions {
@@ -357,8 +372,16 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
         theme_rev: &theme_rev,
     };
     let mut dependencies = dependency_lines(manifest, "dependencies", &revs)?;
+    let jiff_enabled_by: BTreeSet<String> = strings(manifest, "jiff_features", &manifest_what)?
+        .into_iter()
+        .collect();
     for d in later.iter().flat_map(|f| &f.dependencies) {
-        dependencies.remove(d);
+        let used = |f: &Feature| {
+            f.dependencies.contains(d) || (d == "jiff" && jiff_enabled_by.contains(&f.name))
+        };
+        if !features.iter().any(used) {
+            dependencies.remove(d);
+        }
     }
     let own = match f.get("fitness") {
         None => Vec::new(),
@@ -386,9 +409,7 @@ pub fn load(root: &Path) -> Result<Catalog, String> {
         budget_s: budget(&a)?,
         dependencies,
         dev_dependencies: dependency_lines(manifest, "dev_dependencies", &revs)?,
-        jiff_enabled_by: strings(manifest, "jiff_features", &manifest_what)?
-            .into_iter()
-            .collect(),
+        jiff_enabled_by,
         serde_enabled_by: strings(manifest, "serde_features", &manifest_what)?
             .into_iter()
             .collect(),

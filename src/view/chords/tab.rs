@@ -1,5 +1,6 @@
 //! `TabView`: tablature in lines that are as wide as the room.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, row, text};
 use rune_kit::Kit;
 
@@ -106,6 +107,7 @@ pub(super) fn element(state: &TabState, kit: &Kit) -> El {
     let title = Some(shown(&state.title, &room)).filter(|title| !title.is_empty());
     let title = title.map(|title| {
         text(title)
+            .readable(kit)
             .key(format!("{}/title", state.key))
             .font(roles.style(roles.h5))
             .color(kit.c.text_base)
@@ -151,6 +153,7 @@ pub(super) fn lines(
     let count = said.len();
     let quiet = |words: String| {
         text(words)
+            .readable(kit)
             .font(caption(kit))
             .color(look.quiet)
             .wrap()

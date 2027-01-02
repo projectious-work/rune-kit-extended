@@ -1,6 +1,7 @@
 //! The panels beside a canvas: what to put on it, its contents, its slides, and the look of what is
 //! chosen; and the map in its corner.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, LiveRegion, ScrollSpec, TextEdit, Tx, col, el, row, text};
@@ -42,6 +43,7 @@ const SHARE: f32 = 0.45;
 
 /// A panel beside the drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CanvasPanel {
     /// Shapes, objects and templates to put on the canvas.
     Create,
@@ -478,6 +480,7 @@ fn framed<S: 'static>(
         .px(padding)
         .child(
             text(name.clone())
+                .readable(kit)
                 .role("heading")
                 .font(roles.style(roles.h5))
                 .color(kit.c.text_base),
@@ -650,6 +653,7 @@ fn found<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) -> El {
         .gap(layout.space.related)
         .child(
             text(count)
+                .readable(kit)
                 .role("status")
                 .font(roles.style(roles.caption))
                 .color(kit.c.text_muted),

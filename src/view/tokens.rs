@@ -53,6 +53,8 @@ mod people;
     feature = "viewers"
 ))]
 mod planning;
+#[cfg(feature = "patterns")]
+mod readable;
 #[cfg(feature = "viewers")]
 mod viewers;
 
@@ -143,5 +145,8 @@ pub use people::PeopleTokens;
 pub use planning::PlanningTokens;
 #[cfg(feature = "planning")]
 pub(in crate::view) use planning::entry_ground;
+#[cfg(feature = "patterns")]
+#[allow(unused_imports, reason = "not every feature shows texts")]
+pub(in crate::view) use readable::Readable;
 #[cfg(feature = "viewers")]
 pub use viewers::ViewerTokens;

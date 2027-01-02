@@ -6,7 +6,7 @@ use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 use super::panel::shown;
 use crate::model::command::{CommandDesk, CommandReach};
 use crate::view::messages::{CommandMessages, fill};
-use crate::view::tokens::measures;
+use crate::view::tokens::{Readable, measures};
 
 /// One line that a window shows for as long as the access for programs is on. Without access it is empty.
 #[must_use = "build gives the element"]
@@ -74,14 +74,20 @@ impl<'a> CommandSign<'a> {
             .items_center()
             .gap(layout.space.control)
             .child(icon(&glyphs::INFO, layout.icon.regular).color(kit.c.icon_accent))
-            .child(text(on.clone()).font(kit.ty.small).color(kit.c.text_base))
+            .child(
+                text(on.clone())
+                    .font(kit.ty.small)
+                    .color(kit.c.text_base)
+                    .readable(kit),
+            )
             .child(
                 text(who)
                     .truncate()
                     .shrink()
                     .min_w(0.0)
                     .font(kit.ty.small)
-                    .color(kit.c.text_muted),
+                    .color(kit.c.text_muted)
+                    .readable(kit),
             );
         let button = self.open.map(|open| {
             Button::new(texts.show.clone())
