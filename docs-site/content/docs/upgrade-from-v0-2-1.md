@@ -75,7 +75,7 @@ only after `structure(true)`. Until you turn these on, a plan proposes what it d
 | `Place` | `lane` | `..Place::new(column)` |
 | `BoardCard` | `lane` | `..BoardCard::new(id, column, title)` |
 | `Query`, `ViewConfig` | `condition` | `..Query::default()`, `..ViewConfig::default()` |
-| `Messages` | `financial_close_bar`, `financial_summary_closes`, `gantt_zoom`, `gantt_delete_key`, `gantt_choose` | `..Messages::default()` |
+| `Messages` | `financial_close_bar`, `financial_summary_closes`, `gantt_zoom`, `gantt_delete_key`, `gantt_choose`, `plan_lane` | `..Messages::default()` |
 | `ChartTokens` | `guide_width`, `axis_width`, `outline_width`, `strong_width`, `area_share` | `..ChartTokens::derive(&kit)` |
 | `GraphTokens` | `edge_width`, `edge_strong` | `..GraphTokens::derive(&kit)` |
 | `Series` | `computed` | build it with `Series::new` |
