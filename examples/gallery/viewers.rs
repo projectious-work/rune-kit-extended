@@ -47,6 +47,8 @@ const DATA: [(&str, &str); 3] = [
     ("log", "Long list"),
     ("broken", "Broken text"),
 ];
+/// The place of the text that is broken on purpose.
+const BROKEN: usize = 2;
 /// The names of the documents of the page `page-view`.
 const DOCUMENTS: [(&str, &str); 2] = [("pdf", "Offer.pdf"), ("office", "Offer.docx")];
 
@@ -339,12 +341,13 @@ impl Data {
                         .map(JsonTreeState::new),
                 };
             }
-            // The end is missing, as after a broken connection.
+            // The end is missing on purpose, as after a broken connection.
             _ => Written::new(&JSON, ORDER.chars().take(300).collect::<String>()),
         };
         let mut data = Data {
             text: Some(text),
-            tree: None,
+            // What was there before the connection broke.
+            tree: (shown == BROKEN).then(|| (JSON.read)(ORDER).ok()).flatten(),
         };
         data.draw();
         data
@@ -460,12 +463,27 @@ pub fn json_page(state: &Gallery, k: &Kit) -> El {
             },
         )
         .build_in(state, k, &mut state.layers.borrow_mut()),
-        None => col().w_full().child(
-            Callout::danger()
-                .title("The text is no JSON")
-                .description("The line below the text says where. Correct it, and the data show.")
-                .build(k),
-        ),
+        None => col(),
+    };
+    let broken = |text: &Written<_>| shown == BROKEN && text.draft.mistake().is_some();
+    let main = if data.text.as_ref().is_some_and(broken) {
+        let why = Callout::warning()
+            .title("This text is broken on purpose")
+            .description(
+                "It stops in the middle, as after a lost connection. The tree keeps the data from \
+                 before. Complete the text, and the tree follows it again.",
+            )
+            .build(k);
+        let gap = space::of(k).group;
+        col()
+            .grow(1.0)
+            .min_w(0.0)
+            .min_h(0.0)
+            .self_stretch()
+            .gap(gap)
+            .children([why, main])
+    } else {
+        main
     };
     let side = data.text.as_ref().map(|text| {
         let editor = written::editor(
