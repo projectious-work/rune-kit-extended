@@ -438,6 +438,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
+        ("diagram.view.flowchart", &["yes", "no"]),
         ("document.viewer.search", &["Nothing loads by itself."]),
         ("maps.map.europe", &["Sales by country"]),
         ("notices.activity.days", &["From 3.90 to 4.20"]),

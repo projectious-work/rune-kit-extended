@@ -287,10 +287,6 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit
         .with_ext(CommentMessages::german())
         .with_ext(EditorMessages::german());
-    #[cfg(feature = "conditions")]
-    let kit = kit.with_ext(ConditionMessages::german());
-    #[cfg(feature = "rule-editor")]
-    let kit = kit.with_ext(RuleMessages::german());
     #[cfg(feature = "export")]
     let kit = kit.with_ext(ExportMessages::german());
     #[cfg(feature = "data-grid")]
@@ -337,5 +333,14 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
+    of_rules(kit)
+}
+
+/// The texts of conditions and rules.
+fn of_rules(kit: Kit) -> Kit {
+    #[cfg(feature = "conditions")]
+    let kit = kit.with_ext(ConditionMessages::german());
+    #[cfg(feature = "rule-editor")]
+    let kit = kit.with_ext(RuleMessages::german());
     kit
 }

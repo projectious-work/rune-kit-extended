@@ -1,0 +1,46 @@
+# Interface catalog of rule-editor (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+features = ["conditions", "rule-editor"]
+
+[model_form]
+field = "FactField::new(id, label, kind: FactKind); FactKind::{Text, Lines, Number, Flag, Choice(Vec<ChoiceOption>), Day}"
+value = "Fact::{Text, Number, Flag, Choice(Id), Day(String)}; a day is YYYY-MM-DD"
+test = "FieldTest { number, field, op: TestOp, value: Option<Fact> }; TestOp::{Is, IsNot, Contains, ContainsNot, AtLeast, AtMost, Missing, Present}"
+conditions = "Conditions::new(TestGroup { number, join: Join, parts: Vec<TestPart> }); holds(answer), outcomes(answer) -> (bool, Vec<(u32, bool)>), problems(fields) -> Vec<TestProblem>; answer: Fn(&Id) -> FactAnswer::{Unknown, Empty, Value(Fact)}"
+
+[model_rule]
+catalog = "RuleCatalog::new(triggers: Vec<RuleTrigger>, actions: Vec<RuleAction>), with_values(Vec<FactField>), values_for(&Rule)"
+field = "RuleField::new(id, label, kind): optional(), help(..)"
+rule = "Rule::new(trigger: Option<RuleCall>, body: RuleBranch); branch(n), step(n), place_of(n), with_moved(n, StepPlace), problems(&RuleCatalog) -> Vec<RuleProblem>"
+parts = "RuleBranch { conditions, then, otherwise }; RuleStep { number, deed: RuleDeed::{Act(RuleCall), Branch(RuleBranch)} }; RuleCall { kind, values: BTreeMap<Id, Setting> }"
+setting = "Setting::{Fixed(Fact), From(Id), Mixed(Vec<TextPiece::{Words, Value}>)}"
+trial = "Trial::new(Rule, example: Id): with_note(..), branch(n, held), test(branch, n, TestOutcome { held, was }), step(n, StepOutcome::{Would, Fails})"
+
+[storage]
+format = "JSON with schema_version 1 for Conditions and for Rule (feature serde); what this release does not know is an error"
+
+[limits]
+tests = "TEST_LIMIT: 100 parts of one Conditions; 200 tests in a rule"
+test_depth = "TEST_DEPTH: 5, the outermost group included"
+text = "FACT_LENGTH: 10,000 bytes for one value"
+steps = "STEP_LIMIT: 100 in a rule"
+branch_depth = "BRANCH_DEPTH: 5, the rule itself included"
+settings = "SETTING_LIMIT: 100 for one trigger or action"
+rule = "RULE_LENGTH: 200,000 bytes of texts and identities"
+catalog = "1,000 entries in each list of a RuleCatalog"
+
+[view_patterns]
+editor = "ConditionEditor::new(key, get, state, state_mut): fields(..), label(..), on_event(..), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+event = "ConditionEvent::Changed { conditions, joins }"
+words = "condition_words(&Conditions, &[FactField], &Kit) -> String"
+element_keys = "<key>/<n>/<field | operator | value | remove | join | add | add-group | says>"
+
+[view_rules]
+editor = "RuleEditor::new(key, rule, catalog, state, state_mut): label(..), problems(..), trial(examples, Option<Loadable<Trial>>), on_event(..), build(&S, &Kit, layer: &mut Vec<El>) -> El"
+event = "RuleEvent::{Changed { rule, joins }, TrialRequested { example }}"
+line = "RuleLine::new(&Rule, &RuleCatalog).build(&Kit) -> El; rule_words(&Rule, &RuleCatalog, &Kit) -> String"
+element_keys = "<key>/trigger, <key>/trigger/field/<id>, <key>/<n>/if/<test>/.., <key>/<n>/<then | otherwise>/add, <key>/<n>/<handle | more>, <key>/<n>/field/<id>[/insert | /clear], <key>/trial/<example | run | result>; the whole rule is n = 0"
+
+[texts]
+fields = ["ConditionMessages", "RuleMessages"]

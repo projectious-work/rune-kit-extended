@@ -13,7 +13,7 @@ german_texts! {
         trigger: "Auslöser",
         choose_trigger: "Wählen Sie, was die Regel startet",
         gone: "{label} (gibt es nicht mehr)",
-        optional: "{label} (optional)",
+        optional: "{label} (freiwillig)",
         add_action: "Aktion hinzufügen",
         branch: "Verzweigung mit Bedingungen",
         step: "Schritt {number}: {label}",

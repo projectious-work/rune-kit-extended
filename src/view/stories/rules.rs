@@ -28,7 +28,7 @@ pub(super) fn stories() -> Vec<Story> {
             controls: &["Tab", "Enter", "Space", "Up", "Down"],
             expected: &[
                 ("group", "Conditions"),
-                ("group", "Total is at least 100"),
+                ("group", "Order value is at least 100"),
                 ("button", "Add condition"),
             ],
             build: |kit| page(kit, conditions(kit)),
@@ -76,7 +76,7 @@ fn tests() -> Conditions {
 
 fn values() -> [FactField; 2] {
     [
-        FactField::new("total", "Total", FactKind::Number),
+        FactField::new("total", "Order value", FactKind::Number),
         FactField::new("city", "City", FactKind::Text),
     ]
 }
@@ -100,7 +100,7 @@ fn rule(kit: &Kit) -> El {
     let [total, city] = values();
     let order = RuleTrigger::new("order", "an order arrives");
     let mail = RuleAction::new("mail", "send an email");
-    let to = RuleField::new("to", "To", FactKind::Text);
+    let to = RuleField::new("to", "Recipient", FactKind::Text);
     let text = RuleField::new("text", "Text", FactKind::Lines);
     let catalog = RuleCatalog::new(
         vec![order.value(total).value(city)],

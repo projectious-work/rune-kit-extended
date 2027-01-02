@@ -24,11 +24,14 @@ pub(in crate::view) type Find<S> = Rc<dyn Fn(&mut S) -> &mut Drafts>;
 /// Takes a value over; `Some` is the key of the field that was typed in.
 pub(in crate::view) type Take<S> = Rc<dyn Fn(&mut S, Option<Fact>, Option<&str>, &mut Tx)>;
 
+/// The value that the host has.
+pub(in crate::view) type Now<S> = Rc<dyn Fn(&S) -> Option<Fact>>;
+
 /// How a control reaches the host.
 pub(in crate::view) struct Wire<S> {
     /// The value that the host has now. A frame can bring several keys, so the one that was drawn
     /// may be older.
-    pub(in crate::view) now: Rc<dyn Fn(&S) -> Option<Fact>>,
+    pub(in crate::view) now: Now<S>,
     pub(in crate::view) drafts: Find<S>,
     pub(in crate::view) take: Take<S>,
     /// How the host writes a typed text, if not as it is.
