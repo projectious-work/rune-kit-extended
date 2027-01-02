@@ -1188,6 +1188,20 @@ fn slow(change: &BlockChange, document: &BlockDocument) -> bool {
     document.is_slow_at(block)
 }
 
+/// Whether a change of the kind of a block keeps the texts that are drawn and where their lines break, so
+/// that drawing them is as much work as before. Measuring a long text for each such change takes long.
+fn drawn_alike(change: &BlockChange, documents: [&BlockDocument; 2]) -> bool {
+    let BlockChange::Kind { block, .. } = change else {
+        return false;
+    };
+    let [before, after] = documents.map(|document| document.get(*block));
+    let (Some(before), Some(after)) = (before, after) else {
+        return false;
+    };
+    let breaks = |kind: &BlockKind| !matches!(kind, BlockKind::Code { .. } | BlockKind::Table(_));
+    breaks(&before.kind) && breaks(&after.kind) && before.text == after.text
+}
+
 impl Joint for JointBlocks {
     type Change = BlockChange;
 
@@ -1216,7 +1230,8 @@ impl Joint for JointBlocks {
         }
         // Blocks that move can come together with others.
         let moves = matches!(change, BlockChange::Move { .. });
-        if (grows || moves) && slow(change, &next) {
+        let same = drawn_alike(change, [&self.document, &next]);
+        if (grows || moves) && !same && slow(change, &next) {
             return false;
         }
         self.document = next;
@@ -1660,6 +1675,26 @@ mod tests {
             .map(|change| shared.change(change, false))
             .collect();
         assert!(made.contains(&true) && made.contains(&false), "{made:?}");
+        assert!(!shared.data().document().is_slow());
+    }
+
+    #[test]
+    fn coe030_a_kind_that_makes_a_text_too_much_work_does_not_come() {
+        let code = || BlockKind::Code {
+            language: String::new(),
+        };
+        let text = "->".repeat(500) + "\n";
+        let text = || RichText::new(text.repeat(900));
+        let of = |kind| BlockDocument::new([(kind, 0, text())]);
+        let kinds = [code(), BlockKind::Paragraph, BlockKind::Quote];
+        let slow = kinds.map(|kind| of(kind).is_slow());
+        assert_eq!(slow, [false, true, true]);
+
+        let start = of(code());
+        let mut shared = window("a", &start);
+        let block = start.blocks()[0].id;
+        let mut turn = |kind| shared.change(BlockChange::Kind { block, kind }, false);
+        assert!(!turn(BlockKind::Paragraph));
         assert!(!shared.data().document().is_slow());
     }
 
