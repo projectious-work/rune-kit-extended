@@ -31,6 +31,7 @@
 | `TLK-030`, `TLK-031`, `TLK-032` | test | `src/model/talk/text.rs`, `src/view/talk/draft.rs`, `tests/talks.rs` |
 | `TLK-040`, `TLK-041`, `TLK-042`, `TLK-043`, `TLK-044` | test | `tests/talks.rs` |
 | `TLK-050`, `TLK-051`, `TLK-052`, `TLK-053` | test | `tests/talks.rs`, `src/view/talk/draft.rs` |
+| `TLK-063` | test | `src/view/patterns/attachments.rs` |
 | `TLK-061`, `TLK-083` | test | `tests/talks.rs` |
 | `TLK-062` | test | `tests/slow_names.rs` |
 | `TLK-070`, `TLK-071` | test | `tests/talks.rs`, `src/view/talk/channels.rs` |

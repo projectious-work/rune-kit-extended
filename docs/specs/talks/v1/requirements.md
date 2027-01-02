@@ -75,6 +75,7 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 - **TLK-060** What is above `text_bytes` in a message SHALL NOT be shown, and the view SHALL say so.
 - **TLK-061** Names, quotes, reasons, files and words SHALL show the characters of `unseen` in `action-approval@v2` by their code.
 - **TLK-062** Dense marks SHALL count over the whole conversation. Above the limit the view SHALL show fewer of them.
+- **TLK-063** The name of a file SHALL be shortened before its ending, never in it.
 
 ## The list
 
