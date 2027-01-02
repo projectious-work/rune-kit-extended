@@ -139,6 +139,8 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   They arrive only with `structure(true)`. `RoadmapEvent` and `CalendarEvent` are no longer `Eq`.
 - **Breaking:** Enums that will grow, such as events, filters and kinds, are non-exhaustive: a `match` over them needs an arm for
   the rest. `PlanProposal` and `BoardProposal` are built only by the library.
+- **Breaking:** `FieldSpec` is non-exhaustive, so that fields of forms can describe more later: build it with `FieldSpec::new`
+  and its methods instead of field by field.
 - **Breaking:** `Messages`, `ChartTokens`, `GraphTokens`, `Series`, `Look` and `PlanProposal` have new fields; `Filter`,
   `FieldKind`, `FieldError`, `FormEvent`, `Mark`, `PaintRole` and `Primitive` have new values. `line_of` returns only points.
 - A small selected part of a drawing has a thin frame instead of a wide band.
