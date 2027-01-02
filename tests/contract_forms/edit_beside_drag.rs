@@ -226,6 +226,31 @@ fn edb032_a_finger_moves_only_what_is_selected() {
     assert_eq!(moves(&rt.state), [(id("a"), [1.0, 1.0])]);
 }
 
+/// `EDB-032`: on a part that is not selected a finger pans as it does on the ground.
+#[test]
+fn edb032_a_finger_pans_everywhere_else() {
+    let way = |on_part: bool| {
+        let mut rt = show(true, false);
+        let (mut from, mut to) = away(&rt, "b", [-0.5, 0.5]);
+        if !on_part {
+            // Half a column and more beside it nothing stands.
+            from.0 += 60.0;
+            to.0 += 60.0;
+        }
+        let before = part(&rt, "a");
+        swipe(&mut rt, from, to, 1.0);
+        let after = part(&rt, "a");
+        [after[0] - before[0], after[1] - before[1]]
+    };
+    let (part, ground) = (way(true), way(false));
+    for axis in [0, 1] {
+        assert!(
+            (part[axis] - ground[axis]).abs() < 1.0,
+            "{part:?} {ground:?}"
+        );
+    }
+}
+
 /// A state machine whose text the application changes, as in journey EJ3.
 struct Machine {
     text: String,
@@ -304,5 +329,14 @@ fn edb033_all_other_parts_stay() {
             assert!(moved < 1.0, "{name} after {way:?}: {before:?} {now:?}");
         }
         assert!((rt.state.drawing.scale() - scale).abs() < 0.001);
+        // Once the user asks for the whole drawing, all of it is in sight.
+        rt.state.drawing.show_all();
+        settle(&mut rt);
+        let [left, top, width, height] = rect(&rt, "d/pane");
+        for name in ["a", "b", "c"] {
+            let [x, y, wide, high] = rect(&rt, &format!("d/part/{name}"));
+            assert!(x >= left - 1.0 && x + wide <= left + width + 1.0, "{name}");
+            assert!(y >= top - 1.0 && y + high <= top + height + 1.0, "{name}");
+        }
     }
 }

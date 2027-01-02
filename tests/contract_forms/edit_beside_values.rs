@@ -400,6 +400,18 @@ fn edb050_the_buttons_of_the_table() {
     assert!(focus_in(&rt, "t/add-row"));
 }
 
+/// `EDB-050`: on touch each button is at least 44 points high.
+#[test]
+fn edb050_buttons_of_the_table_for_a_finger() {
+    let mut rt = show(table());
+    rt.state.kit = light().with_touch_controls(true);
+    settle(&mut rt);
+    for button in ["undo", "redo", "reset", "add-row", "remove-row"] {
+        let node = keyed(&mut rt, &format!("t/{button}"));
+        assert!(crate::common::bounds(&node)[3] >= 43.5, "{node:#?}");
+    }
+}
+
 /// `EDB-050`: at 360 points nothing is cut off.
 #[test]
 fn edb050_a_narrow_table() {

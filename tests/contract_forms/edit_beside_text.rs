@@ -11,9 +11,9 @@ use rune_kit_extended::view::messages::SourceMessages;
 use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
 
 use crate::common::{
-    Picture, announced, bounds, click_at, command, focus_in, has_state, is_there, light, like,
-    middle, mods, only_replaced, outside, page, paste, replaced, said, says, tab_into, told,
-    window, words,
+    Picture, announced, bounds, click_at, command, focus_in, focus_node, has_state, is_there,
+    light, like, middle, mods, only_replaced, outside, page, paste, replaced, said, says, tab_into,
+    told, window, words,
 };
 use crate::support::{nodes, press, press_with, rect, settle, type_text};
 
@@ -234,6 +234,22 @@ pub fn red_runs(picture: &Picture, [left, top, width, height]: [f32; 4]) -> Vec<
         .collect()
 }
 
+/// The width of the columns within this rectangle that have red in them, in points.
+fn red_columns(picture: &Picture, [left, top, width, height]: [f32; 4]) -> f32 {
+    let mut all = 0.0;
+    let mut x = left;
+    while x < left + width {
+        let column = red_runs(picture, [x, top, 0.5, height]);
+        all += if column.iter().any(|run| *run > 0.0) {
+            0.5
+        } else {
+            0.0
+        };
+        x += 0.5;
+    }
+    all
+}
+
 /// The path of the text field within the element `key`.
 pub fn input<A: 'static>(rt: &Runtime<A>, key: &str) -> String {
     let all = rt.elements().into_iter().filter(|e| !e.exiting);
@@ -249,26 +265,32 @@ pub fn input<A: 'static>(rt: &Runtime<A>, key: &str) -> String {
 #[test]
 fn edb002_the_place_is_marked_by_color_and_underline() {
     let words = "aaaa\naaaaaaaa\naaaa";
+    let size = (600.0, SIZE.1);
+    let plain = Picture::of(&mut show(App::new(words)), size);
     // The eight letters of the second line, then what is missing after the last one.
-    for (at, line) in [(5..13, 1), (18..18, 2)] {
+    for (at, marked) in [(5..13, 1), (18..18, 2)] {
         let mut app = App::new(words);
         let mistake = SourceMistake::new(at.clone(), "Wrong.");
         app.draft.set_mistake(Some(mistake));
         let mut rt = show(app);
-        let picture = Picture::of(&mut rt, (600.0, SIZE.1));
+        let picture = Picture::of(&mut rt, size);
         let field = input(&rt, "e/text");
-        for (number, first) in [0, 5, 14].into_iter().enumerate() {
+        for (line, first) in [0, 5, 14].into_iter().enumerate() {
             let [left, top, width, height] = rt.text_line(&field, first).unwrap().rect;
-            let runs = red_runs(&picture, [left, top, width - 2.0, height]);
-            let longest = runs.iter().copied().fold(0.0, f32::max);
-            if number != line {
-                assert!(longest < 0.1, "line {number} of {at:?}: {runs:?}");
-            } else if line == 1 {
-                // Eight letters of at least 5 points each have a line below them without a gap.
-                assert!(longest > 30.0, "{at:?}: {runs:?}");
-            } else {
-                assert!(longest > 2.0, "{at:?}: {runs:?}");
+            let part =
+                |from: f32, share: f32| [left, top + height * from, width - 2.0, height * share];
+            if line != marked {
+                let red = red_runs(&picture, part(0.0, 1.0));
+                assert!(red.iter().all(|run| *run < 0.1), "line {line} of {at:?}");
+                continue;
             }
+            // At the height of the letters the color is another one than without the mistake.
+            assert!(picture.differs(&plain, part(0.3, 0.4)) > 4, "{at:?}");
+            // Below the letters the line, which may also be a wavy or a dotted one: it takes at
+            // least 40 percent of the columns of eight letters of at least 5 points each.
+            let under = red_columns(&picture, part(0.78, 0.22));
+            let wanted = if line == 1 { 16.0 } else { 1.5 };
+            assert!(under >= wanted, "{at:?}: {under}");
         }
     }
 }
@@ -446,6 +468,10 @@ fn edb012_the_keys_of_the_list() {
         press(&mut rt, Key::Down);
         let second = choice(&mut rt).expect("a choice after Down");
         assert_ne!(first, second);
+        // The focus stays in the field, so the field points at the choice, or it is said.
+        let points = !focus_node(&mut rt)["activeDescendant"].is_null();
+        let now = announced(&mut rt);
+        assert!(points || now.iter().any(|t| t.contains(second)), "{now:?}");
         press(&mut rt, Key::Up);
         assert_eq!(choice(&mut rt), Some(first));
         press(&mut rt, Key::Down);
@@ -457,7 +483,7 @@ fn edb012_the_keys_of_the_list() {
     }
 }
 
-/// `EDB-012`: a press on an option takes it too, and the caret stands where the option says.
+/// `EDB-012`: after an option the caret stands where the option says, here from the button below.
 #[test]
 fn edb012_the_caret_stands_where_the_option_says() {
     let mut app = App::new("f");
@@ -699,6 +725,23 @@ fn edb051_where_the_focus_goes() {
     assert_eq!(text_of(&rt), "onexy");
     // The state is still changed, so that the button can be pressed again.
     assert!(focus_in(&rt, "e/undo"));
+}
+
+/// `EDB-050`: on touch each button is at least 44 points high.
+#[test]
+fn edb050_buttons_for_a_finger() {
+    let mut app = App::with_options("one ");
+    app.hints = vec![SourceHint::new("q0", "a state")];
+    app.kit = light().with_touch_controls(true);
+    let mut rt = show(app);
+    enter(&mut rt);
+    back(&mut rt, "e/help");
+    let all = nodes(&mut rt);
+    let buttons: Vec<_> = all.iter().filter(|n| n["role"] == "button").collect();
+    assert!(buttons.len() >= 7, "{buttons:#?}");
+    for button in buttons {
+        assert!(bounds(button)[3] >= 43.5, "{button:#?}");
+    }
 }
 
 /// `EDB-050`: at 360 points nothing is cut off.
