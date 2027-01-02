@@ -1,9 +1,10 @@
 //! `SpecialChart`: the builder and the layout.
 
 use crate::view::tokens::Readable;
+use std::cell::Cell;
 use std::rc::Rc;
 
-use rune::{Cursor, El, Tx, col, el, row, text};
+use rune::{Align, Cursor, El, OverlayTarget, Side, Tx, col, el, row, text};
 use rune_kit::{Kit, SegmentedControl, SegmentedMetrics};
 
 use super::input::{Link, inside_text, name, values};
@@ -331,8 +332,10 @@ impl<S: 'static> SpecialChart<S> {
         if live {
             let (keys, texts) = (self.link.clone(), texts.clone());
             let get_mut = Rc::clone(&self.link.get_mut);
+            let focus_mut = Rc::clone(&self.link.get_mut);
             place = place
                 .on_key(move |s: &mut S, event, tx| keys.key(s, event, &texts, tx))
+                .on_focus_change(move |s: &mut S, on, _| focus_mut(s).focused = on)
                 .on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
                     get_mut(s).plot_box = [width, height];
                 });
@@ -368,13 +371,16 @@ impl<S: 'static> SpecialChart<S> {
         if moves && state.finger {
             children.extend(self.grip(state, kit));
         }
-        if let Some(carried) = state.carried {
-            children.push(carried_card(state, &carried, kit, &texts));
-        } else if self.tooltip {
-            children.extend(probe.map(|p| probed(state, p, kit)));
-            children.extend(shown.map(|at| readout(state, &picture, at, kit, &texts)));
+        let told = match state.carried {
+            Some(carried) => Some(carried_told(state, &carried, &texts)),
+            None => probe.map(|p| probed(state, p)),
+        };
+        let told = told.or_else(|| shown.map(|at| readout(state, &picture, at, &texts)));
+        let place = clipped(place, 0.0).children(children);
+        match told.filter(|_| self.tooltip || state.carried.is_some()) {
+            Some(told) => with_card(place, state, told, kit, live),
+            None => place,
         }
-        clipped(place, 0.0).children(children)
     }
 
     /// What a finger pulls at the current item.
@@ -586,21 +592,62 @@ fn moving(state: &SpecialState, inks: &Inks, kit: &Kit) -> Vec<Figure> {
     ground.into_iter().chain(over).collect()
 }
 
+/// What a readout says, and the place in the picture that it speaks of.
+struct Told {
+    title: String,
+    lines: Vec<String>,
+    at: [f32; 2],
+}
+
+/// The layer above the page for readouts. A host without it gets them above everything else.
+const ABOVE: OverlayTarget = OverlayTarget::new("rune-kit-extended/readouts");
+
+/// The box of the plot with its readout. In a box too low for it, such as that of a single row, the
+/// readout would be cut off: there it floats above the chart, or below it at the top of the window.
+fn with_card(place: El, state: &SpecialState, told: Told, kit: &Kit, live: bool) -> El {
+    let put = Cell::new([0.0; 4]);
+    let lines = told.lines.into_iter().map(|l| (None, l)).collect();
+    let card = card(kit, &state.key, told.title, lines, |size| {
+        let [x, y] = readout_place(state, kit, told.at, size);
+        put.set([x, y, size[0], size[1]]);
+        [x, y]
+    });
+    let ([x, _, wide, high], room) = (put.get(), state.plot_box[1]);
+    if !live || room <= 0.0 || high <= room {
+        return place.child(card);
+    }
+    // The pointer is over one chart only, and the focus in one only. Without this, every row that was
+    // ever chosen would keep its readout over its neighbors.
+    let pointed = state.pointer.is_some() || state.carried.is_some();
+    if !pointed && !state.focused {
+        return place;
+    }
+    let key = format!("{}/told", state.key);
+    let card = card
+        .anchored(
+            key.clone(),
+            Side::Top,
+            Align::Start,
+            measures(kit).space.related,
+        )
+        // With the keyboard the chart may be scrolled out of view, and its readout goes with it.
+        .anchored_shift(pointed);
+    place
+        .child(el().key(key).absolute(x, 0.0).size(wide, room))
+        .portal(ABOVE, card)
+}
+
 /// What a value on its way would be.
-fn carried_card(
-    state: &SpecialState,
-    carried: &Carried,
-    kit: &Kit,
-    texts: &Texts<SpecialMessages>,
-) -> El {
+fn carried_told(state: &SpecialState, carried: &Carried, texts: &Texts<SpecialMessages>) -> Told {
     let (rail, words) = (carried.rail, state.look(texts).words);
     let said = state.kind().moved(rail.part, carried.to, &words);
     let [a, b] = rail.mark_of(carried.to);
     let place = [f32::midpoint(a[0], b[0]), f32::midpoint(a[1], b[1])];
-    let title = name(state, rail.item, texts);
-    card(kit, &state.key, title, vec![(None, said)], |size| {
-        readout_place(state, kit, place, size)
-    })
+    Told {
+        title: name(state, rail.item, texts),
+        lines: vec![said],
+        at: place,
+    }
 }
 
 /// The axis that the keyboard is at, once it is in use.
@@ -637,12 +684,12 @@ fn marks_of(probe: &Probe, axes: &Axes, inks: &Inks, kit: &Kit) -> Vec<Figure> {
 }
 
 /// What a chart says at the pointer between its items.
-fn probed(state: &SpecialState, probe: Probe, kit: &Kit) -> El {
-    let place = state.pointer.unwrap_or_default();
-    let lines = probe.lines.into_iter().map(|l| (None, l)).collect();
-    card(kit, &state.key, probe.title, lines, |size| {
-        readout_place(state, kit, place, size)
-    })
+fn probed(state: &SpecialState, probe: Probe) -> Told {
+    Told {
+        title: probe.title,
+        lines: probe.lines,
+        at: state.pointer.unwrap_or_default(),
+    }
 }
 
 /// What is at the pointer, or else at the current item.
@@ -650,9 +697,8 @@ fn readout(
     state: &SpecialState,
     picture: &Picture,
     at: usize,
-    kit: &Kit,
     texts: &Texts<SpecialMessages>,
-) -> El {
+) -> Told {
     let [wide, high] = state.area;
     // An item without a place in the drawing is read out in its middle.
     let middle = [wide / 2.0, high / 2.0];
@@ -660,11 +706,11 @@ fn readout(
         .pointer
         .or_else(|| picture.anchor(at))
         .unwrap_or(middle);
-    let lines = values(state, at, texts).into_iter().map(|l| (None, l));
-    let title = name(state, at, texts);
-    card(kit, &state.key, title, lines.collect(), |size| {
-        readout_place(state, kit, place, size)
-    })
+    Told {
+        title: name(state, at, texts),
+        lines: values(state, at, texts),
+        at: place,
+    }
 }
 
 /// A chart without handlers, for the stories, whose host has no state.

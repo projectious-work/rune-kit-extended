@@ -166,3 +166,27 @@ fn the_choices_of_the_spreadsheet_pages_change_their_charts() {
     click(&mut rt, "spreadsheet/rest/1");
     shot(&mut rt, (1200, 4400), "pies-chosen.png");
 }
+
+#[test]
+fn a_row_to_read_shows_its_whole_readout_as_in_a_browser() {
+    let size = (1200, 800);
+    let mut rt = open(true, size, "ranges/reading");
+    rt.state.near_only = true;
+    settle(&mut rt);
+    let key = "special-reading-4";
+    let rect = |rt: &Runtime<Gallery>, part: &str| {
+        let all = rt.elements();
+        let key = format!("{key}/{part}");
+        let found = all.iter().find(|e| e.key.as_deref() == Some(&*key));
+        found.unwrap_or_else(|| panic!("{key} is not there")).rect
+    };
+    let [x, y, wide, high] = rect(&rt, "plot");
+    rt.pointer_move(x + 0.55 * wide, y + high / 2.0);
+    settle(&mut rt);
+    shot(&mut rt, size, "ranges-readout.png");
+    let [_, top, _, told] = rect(&rt, "tooltip");
+    assert!(
+        told > high && top >= 0.0 && top + told <= y,
+        "{top} {told} {y}"
+    );
+}

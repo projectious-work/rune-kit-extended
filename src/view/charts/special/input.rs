@@ -51,7 +51,12 @@ pub(super) fn name(state: &SpecialState, at: usize, texts: &Texts<SpecialMessage
     let words = state.look(texts).words;
     let cells = state.kind().cells(at, &words);
     let named = cells.into_iter().take(state.kind().named());
-    named.collect::<Vec<_>>().join(", ")
+    let name = named.collect::<Vec<_>>().join(", ");
+    // A single row may have the name of its chart alone.
+    match name.trim().is_empty() {
+        true => state.spec().title().to_owned(),
+        false => name,
+    }
 }
 
 /// The other cells of an item, each with its header.

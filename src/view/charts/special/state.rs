@@ -115,6 +115,8 @@ pub struct SpecialState {
     pub(super) finger: bool,
     /// Whether that finger is on the handle of the current value, which it pulls or taps.
     pub(super) gripped: bool,
+    /// Whether the keyboard is in the chart.
+    pub(super) focused: bool,
     /// The part of the plane that is shown, and the drag that moves it.
     pub(super) view: Option<[[f64; 2]; 2]>,
     pub(super) grip: Option<Move>,
@@ -150,6 +152,7 @@ impl SpecialState {
             carried: None,
             finger: false,
             gripped: false,
+            focused: false,
             view: None,
             grip: None,
             glass: false,
