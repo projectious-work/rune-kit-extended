@@ -21,7 +21,7 @@ data = "Nothing is stored."
 process = "Nothing runs in steps."
 messages = "No messages are exchanged."
 code = false
-breaking = "Seven features and two packages are new; no part of the interface changes."
+breaking = "Eight features and two packages are new; no part of the interface changes."
 costs = false
 
 [[view]]

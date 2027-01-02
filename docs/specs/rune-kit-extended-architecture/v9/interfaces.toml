@@ -788,6 +788,8 @@ dependencies = ["serde_json"]
 
 [[feature]]
 name = "conditions"
+# No module of its own: it may be missing until Cargo.toml declares it (WSC-028).
+announced = true
 enables = ["patterns"]
 modules = []
 rune_kit_features = []
@@ -798,6 +800,15 @@ enables = ["conditions"]
 modules = ["model.rule", "view.rules"]
 rune_kit_features = []
 rune_features = ["app-drag"]
+
+[[feature]]
+name = "form-designer"
+announced = true
+enables = ["conditions", "serde"]
+modules = []
+rune_kit_features = []
+rune_features = ["app-drag"]
+dependencies = ["serde_json"]
 
 [[feature]]
 name = "mailbox"
