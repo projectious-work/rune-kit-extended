@@ -1,0 +1,157 @@
+//! What lists and boxes are made of.
+
+use crate::arith::{Glue, Scaled};
+use crate::token::Tokens;
+use std::rc::Rc;
+
+/// The size of a rule that reaches as far as the box around it.
+pub(crate) const RUNNING: Scaled = -0x4000_0000;
+
+/// The number of a font in the list of all fonts.
+pub(crate) type FontId = u16;
+
+/// Which way the glue of a box was set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Sign {
+    #[default]
+    Normal,
+    Stretching,
+    Shrinking,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct BoxNode {
+    pub vertical: bool,
+    pub width: Scaled,
+    pub height: Scaled,
+    pub depth: Scaled,
+    pub shift: Scaled,
+    pub ratio: f64,
+    pub sign: Sign,
+    pub order: u8,
+    pub list: Vec<Node>,
+    /// How many boxes lie in each other in it.
+    pub nested: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Rule {
+    pub width: Scaled,
+    pub height: Scaled,
+    pub depth: Scaled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum KernKind {
+    /// From the font.
+    Font,
+    /// From `\kern` or `\/`.
+    Explicit,
+    Accent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LeaderKind {
+    Aligned,
+    Centered,
+    Expanded,
+}
+
+/// Where a space comes from.
+#[derive(Clone, Debug)]
+pub(crate) enum GlueKind {
+    Plain,
+    /// A parameter such as `\parskip`: its place in the table.
+    Param(u32),
+    Leaders(LeaderKind, Box<Node>),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Ligature {
+    pub font: FontId,
+    pub sign: char,
+    /// The signs it stands for.
+    pub from: Vec<char>,
+    /// Whether the edge of the word took part, on the left and on the right.
+    pub left: bool,
+    pub right: bool,
+}
+
+/// A place where a word may be broken.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Discretionary {
+    /// What ends the line.
+    pub before: Vec<Node>,
+    /// What begins the next one.
+    pub after: Vec<Node>,
+    /// What stands there without a break.
+    pub whole: Vec<Node>,
+}
+
+/// `\insert`: a list that goes elsewhere on the page.
+#[derive(Clone, Debug)]
+pub(crate) struct Insertion {
+    pub class: u32,
+    /// Height and depth together.
+    pub size: Scaled,
+    /// `\splitmaxdepth`, `\splittopskip` and `\floatingpenalty` at its end.
+    pub depth: Scaled,
+    pub split: Glue,
+    pub cost: i32,
+    pub list: Vec<Node>,
+}
+
+/// Something for the page around the text.
+#[derive(Clone, Debug)]
+pub(crate) enum Whatsit {
+    Open(i32, String),
+    Write(i32, Tokens),
+    Close(i32),
+    Special(String),
+    Language(crate::list::Language),
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Node {
+    Char(FontId, char),
+    Ligature(Box<Ligature>),
+    Box(Rc<BoxNode>),
+    Rule(Rule),
+    Insert(Box<Insertion>),
+    Mark(u32, Tokens),
+    Adjust(Vec<Node>),
+    Discretionary(Box<Discretionary>),
+    Whatsit(Box<Whatsit>),
+    Glue(Glue, GlueKind),
+    Kern(Scaled, KernKind),
+    Penalty(i32),
+}
+
+impl Node {
+    pub fn plain_glue(glue: Glue) -> Node {
+        Node::Glue(glue, GlueKind::Plain)
+    }
+
+    /// Whether a line may not begin after it was dropped: letters, boxes and the like.
+    pub fn stays(&self) -> bool {
+        !matches!(self, Node::Glue(..) | Node::Kern(..) | Node::Penalty(_))
+    }
+
+    /// The number that `\lastnodetype` gives.
+    pub fn number(&self) -> i32 {
+        match self {
+            Node::Char(..) => 0,
+            Node::Box(b) => 1 + i32::from(b.vertical),
+            Node::Rule(_) => 3,
+            Node::Insert(_) => 4,
+            Node::Mark(..) => 5,
+            Node::Adjust(_) => 6,
+            Node::Ligature(_) => 7,
+            Node::Discretionary(_) => 8,
+            Node::Whatsit(_) => 9,
+            Node::Glue(..) => 11,
+            Node::Kern(..) => 12,
+            Node::Penalty(_) => 13,
+        }
+    }
+}

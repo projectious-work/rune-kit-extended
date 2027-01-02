@@ -8,21 +8,31 @@
 #![forbid(unsafe_code)]
 
 mod arith;
+mod build;
 mod condition;
 mod define;
 mod engine;
 mod execute;
 mod expand;
 mod expression;
+mod font;
+mod fonts;
 mod host;
+mod hyphen;
 mod input;
+mod list;
 mod meaning;
+mod node;
+mod pack;
+mod paragraph;
 mod param;
 mod prim;
 mod scan;
 mod show;
+mod show_box;
 mod table;
 mod token;
+mod word;
 mod write;
 
 pub use host::{Clock, Host, Limits, Stop};

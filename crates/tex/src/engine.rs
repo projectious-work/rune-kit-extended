@@ -2,9 +2,13 @@
 
 use crate::arith::{Glue, Scaled};
 use crate::condition::Condition;
+use crate::font::Font;
 use crate::host::{Clock, Host, Limits, Run, Stop};
+use crate::hyphen::Hyphens;
 use crate::input::{Input, LongState, Status};
+use crate::list::{List, Pending};
 use crate::meaning::{Kind, Macro, Meaning};
+use crate::node::BoxNode;
 use crate::param::{DIMEN_NAMES, GLUE_NAMES, INT_NAMES, MU_NAMES, REGISTERS, TOKS_NAMES, at};
 use crate::prim::{PRIMS, Prim};
 use crate::table::{Level, Table};
@@ -26,6 +30,15 @@ pub(crate) enum Mode {
 pub(crate) enum Group {
     /// `{`
     Simple,
+    /// `\hbox`
+    HBox,
+    /// `\hbox` in a vertical list, where its `\vadjust` goes below it.
+    AdjustedHBox,
+    VBox,
+    VTop,
+    Discretionary,
+    /// `\insert` and `\vadjust`
+    Insert,
     /// `\begingroup`
     SemiSimple,
 }
@@ -35,6 +48,12 @@ impl Group {
     pub fn number(self) -> i32 {
         match self {
             Group::Simple => 1,
+            Group::HBox => 2,
+            Group::AdjustedHBox => 3,
+            Group::VBox => 4,
+            Group::VTop => 5,
+            Group::Discretionary => 10,
+            Group::Insert => 11,
             Group::SemiSimple => 14,
         }
     }
@@ -60,10 +79,15 @@ enum Saved {
     Mu(u32, Glue, Level),
     Toks(u32, Option<Tokens>, Level),
     Code(Code, u32, i32, Level),
+    Box(u32, Option<Rc<BoxNode>>, Level),
+    Shape(u32, Option<Shape>, Level),
     /// `\aftergroup`
     After(Token),
     Start(Group),
 }
+
+/// The numbers of `\parshape` or of `\interlinepenalties` and its relatives.
+pub(crate) type Shape = Rc<[i32]>;
 
 /// Everything that a document can change.
 pub(crate) struct Values {
@@ -74,6 +98,9 @@ pub(crate) struct Values {
     mus: Table<Glue>,
     toks: Table<Option<Tokens>>,
     codes: [Table<i32>; 6],
+    boxes: Table<Option<Rc<BoxNode>>>,
+    /// `\parshape`, then the four lists of penalties.
+    shapes: Table<Option<Shape>>,
     saved: Vec<Saved>,
     pub level: Level,
 }
@@ -121,6 +148,8 @@ impl Values {
                 Table::new(first_math),
                 Table::new(|c| if c == u32::from(b'.') { 0 } else { -1 }),
             ],
+            boxes: Table::new(|_| None),
+            shapes: Table::new(|_| None),
             saved: Vec::new(),
             level: 1,
         }
@@ -144,6 +173,11 @@ impl Values {
         } else {
             self.glues.get(index)
         }
+    }
+
+    /// A space to change in place, which no group takes back.
+    pub fn glue_mut(&mut self, index: u32) -> Option<&mut Glue> {
+        self.glues.value_mut(index)
     }
 
     pub fn toks(&self, index: u32) -> Option<Tokens> {
@@ -243,6 +277,48 @@ impl Values {
         }
     }
 
+    pub fn shape(&self, index: u32) -> Option<Shape> {
+        self.shapes.get(index)
+    }
+
+    pub fn set_shape(&mut self, index: u32, value: Option<Shape>, global: bool) {
+        let to = (index, value);
+        change(
+            &mut self.shapes,
+            &mut self.saved,
+            self.level,
+            to,
+            global,
+            Saved::Shape,
+        );
+    }
+
+    pub fn get_box(&self, index: u32) -> Option<Rc<BoxNode>> {
+        self.boxes.get(index)
+    }
+
+    /// A box to change in place, which no group takes back.
+    pub fn box_mut(&mut self, index: u32) -> Option<&mut BoxNode> {
+        self.boxes.value_mut(index)?.as_mut().map(Rc::make_mut)
+    }
+
+    /// `\box`: takes the box away, whatever group it was set in.
+    pub fn take_box(&mut self, index: u32) -> Option<Rc<BoxNode>> {
+        self.boxes.value_mut(index)?.take()
+    }
+
+    pub fn set_box(&mut self, index: u32, value: Option<Rc<BoxNode>>, global: bool) {
+        let to = (index, value);
+        change(
+            &mut self.boxes,
+            &mut self.saved,
+            self.level,
+            to,
+            global,
+            Saved::Box,
+        );
+    }
+
     pub fn save_after(&mut self, token: Token) {
         self.saved.push(Saved::After(token));
     }
@@ -276,6 +352,8 @@ impl Values {
                 Saved::Mu(i, v, l) => restore(&mut self.mus, i, v, l),
                 Saved::Toks(i, v, l) => restore(&mut self.toks, i, v, l),
                 Saved::Code(c, i, v, l) => restore(&mut self.codes[c as usize], i, v, l),
+                Saved::Box(i, v, l) => restore(&mut self.boxes, i, v, l),
+                Saved::Shape(i, v, l) => restore(&mut self.shapes, i, v, l),
                 Saved::After(t) => after.push(t),
                 Saved::Start(_) => {
                     self.level -= 1;
@@ -349,7 +427,25 @@ pub(crate) struct Machine<'h> {
     /// How many macros and commands are being expanded in each other.
     pub nested: usize,
     pub after_assignment: Option<Token>,
-    pub mode: Mode,
+    /// The list that is built now, and those around it.
+    pub cur: List,
+    pub outer: Vec<List>,
+    /// The inner lists while `\showlists` goes outwards.
+    pub pending_lists: Vec<List>,
+    /// What the boxes that are open are for.
+    pub pending: Vec<Pending>,
+    pub fonts: Vec<Font>,
+    pub hyphens: Hyphens,
+    /// How bad the last box was, for `\badness`.
+    pub badness: i32,
+    /// The line where the paragraph began that is broken now.
+    pub packing: Option<i32>,
+    /// Whether the token that was read last still has to be carried out.
+    pub again: bool,
+    /// `\noboundary` stood before the word.
+    pub no_boundary: bool,
+    /// Whether `\setbox` is allowed: not between an accent and its letter.
+    pub may_set_box: bool,
     /// `\mag` when it was used first.
     pub magnified: Option<i32>,
     pub streams: Streams,
@@ -374,7 +470,17 @@ impl<'h> Machine<'h> {
             conditions: Vec::new(),
             nested: 0,
             after_assignment: None,
-            mode: Mode::Vertical,
+            cur: List::new(Mode::Vertical, false, 0),
+            outer: Vec::new(),
+            pending_lists: Vec::new(),
+            pending: Vec::new(),
+            fonts: Vec::new(),
+            hyphens: Hyphens::default(),
+            badness: 0,
+            packing: None,
+            again: false,
+            no_boundary: false,
+            may_set_box: true,
             magnified: None,
             streams: Streams::default(),
             job: job.to_string(),
@@ -414,10 +520,18 @@ impl<'h> Machine<'h> {
                 self.values.set_cs(cs, Meaning::Register(kind, index), true);
             }
         }
-        let slash = self.names.word("/");
-        let space = self.names.word(" ");
-        for cs in [slash, space, frozen::RELAX] {
-            self.values.set_cs(cs, Meaning::Prim(Prim::Relax), true);
+        for (cs, prim) in [
+            (frozen::RELAX, Prim::Relax),
+            (frozen::FI, Prim::Fi),
+            (frozen::END_GROUP, Prim::EndGroup),
+        ] {
+            self.values.set_cs(cs, Meaning::Prim(prim), true);
+        }
+        let null = self.names.frozen("nullfont");
+        self.fonts.push(Font::null(null));
+        let word = self.names.word("nullfont");
+        for cs in [null, word] {
+            self.values.set_cs(cs, Meaning::Font(0), true);
         }
         let end = Meaning::Macro(Rc::new(Macro {
             pattern: Rc::from([]),
@@ -427,8 +541,6 @@ impl<'h> Machine<'h> {
             protected: false,
         }));
         self.values.set_cs(frozen::END_WRITE, end, true);
-        self.values
-            .set_cs(frozen::FI, Meaning::Prim(Prim::Fi), true);
     }
 
     /// Counts a step, so that no document runs for ever.

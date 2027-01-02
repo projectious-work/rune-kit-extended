@@ -1,0 +1,35 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\@=11
+\font\tenrm=cmr10 \font\tenit=cmti10 \let\sevenrm\tenit \tenrm
+\tracingonline=0 \showboxbreadth=10000 \showboxdepth=1000 \newlinechar=10
+\hyphenchar\tenrm=45 \hyphenchar\tenit=45
+\hsize=200pt \parindent=20pt \tolerance=200 \pretolerance=100 \hbadness=1000 \vbadness=1000 \hfuzz=.1pt
+\linepenalty=10 \hyphenpenalty=50 \exhyphenpenalty=50 \doublehyphendemerits=10000 \finalhyphendemerits=5000 \adjdemerits=10000
+\clubpenalty=150 \widowpenalty=150 \brokenpenalty=100 \uchyph=1 \lefthyphenmin=2 \righthyphenmin=3 \maxdepth=4pt
+\baselineskip=12pt \lineskip=1pt \parskip=0pt plus 1pt \parfillskip=0pt plus 1fil \tracinglostchars=1 \boxmaxdepth=16383.99999pt
+\def\W#1{\immediate\write16{R:#1}}
+\setbox1\hbox{Waffle fly \char`\f\char`\i f\/fi ``Hi'' AVA--- x-y?` ! office. Then, A.B. c: d; e! f \ g}\showbox1
+\setbox2\hbox to 100pt{\tenit fjf\hfil\vrule width2pt height 3pt\hskip 1pt plus 2pt minus 3pt\kern4pt\penalty5 \hss x}\showbox2
+\setbox3\hbox spread -3pt{a b c}\showbox3
+\setbox4\hbox to 10pt{abc def}\showbox4
+\setbox5\hbox to 1pt{\hskip 10pt minus 1pt}\showbox5
+\overfullrule=5pt \setbox5\hbox to 1pt{\hskip 10pt minus 1pt x}\showbox5
+\setbox6\vbox{\hbox{a}\hbox{g}\hrule\hbox{\lower 20pt\hbox{x}}\vskip 3pt\kern 2pt\hbox{y}}\showbox6
+\setbox7\vtop{\hbox{a}\hbox{g}}\showbox7
+\setbox8\vtop to 50pt{\vss\hbox{a}\moveleft 3pt\hbox{g}\moveright 4pt\copy7}\showbox8
+\setbox9\vbox to 5pt{\copy6}\showbox9
+\setbox9\vbox to 500pt{\copy6\vskip0pt plus 1pt}\showbox9
+\W{\the\wd9,\the\ht9,\the\dp9,\the\wd99,\the\badness} \wd9=3pt \ht9 4pt \dp9=5pt \showbox9
+\setbox10\hbox{\leaders\hbox{.}\hfil\cleaders\hrule\hskip 3pt\xleaders\copy9\hfill\special{a b}\mark{x\W y}\insert3{\hbox{x}\hbox{y}}\vadjust{\hbox{z}}}\showbox10
+\setbox11\hbox{a\discretionary{b-}{c}{def}g\-h\accent19 e\accent19 {\tenit E}\accent"7F x\accent 127 \sevenrm A}\showbox11
+\setbox13\hbox{\vrule\box7 \hbox{}\hrule x\vskip 3pt}\showbox13
+\setbox14\hbox{\begingroup\vskip 3pt}\endgroup\showbox14
+\setbox15=\relax\vbox\bgroup x
+\W{\fontname\tenrm,\the\font,\the\fontdimen2\font,\the\hyphenchar\font,\the\skewchar\tenit}
+\font\big=cmr10 scaled 2000 \font\bigg=cmr10 at 11pt \W{\fontname\big,\fontname\bigg} \big Wa\bigg Wa\show\big\W{\the\font\meaning\bigg}
+\dimen0=1em\dimen1=1ex\W{\the\dimen0,\the\dimen1}
+\font\bad=nofont \fontdimen20\bad=3pt \fontdimen 9\tenrm=5pt \fontdimen9\bigg=5pt\W{\the\fontdimen8\bigg,\the\fontdimen9\bigg}
+\raise 3pt\hbox{x}\moveleft 3pt\hbox{x}\setbox20=x \leaders\hbox{x}x
+\prevdepth=3pt\spacefactor=0 \spacefactor=3000 x \spacefactor=1500 x
+\W{\iffontchar\tenrm`a y\else n\fi\iffontchar\tenrm200 y\else n\fi\the\fontcharwd\tenrm`a,\the\fontcharht\tenrm`a,\the\fontchardp\tenrm`g,\the\fontcharic\tenit`f}
+\showbox1
+\end

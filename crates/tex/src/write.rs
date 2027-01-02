@@ -34,7 +34,7 @@ pub(crate) enum Target {
 }
 
 /// A sign as the log shows it: control signs as `^^M`.
-fn visible(sign: char, out: &mut String) {
+pub(crate) fn push_visible(sign: char, out: &mut String) {
     let code = u32::from(sign);
     if code < 32 || code == 127 {
         out.push_str("^^");
@@ -53,7 +53,7 @@ impl Machine<'_> {
             if i64::from(u32::from(c)) == i64::from(newline) {
                 out.push('\n');
             } else {
-                visible(c, &mut out);
+                push_visible(c, &mut out);
             }
         }
         out
@@ -115,6 +115,17 @@ impl Machine<'_> {
 
     /// Reports a mistake of the document and goes on.
     pub fn error(&mut self, message: &str) -> Run<()> {
+        let number = self.log_message(message)?;
+        self.streams.errors.push(format!("{number}: {message}"));
+        self.streams.count += 1;
+        if self.streams.count >= MOST_ERRORS {
+            return Err(Stop::Fatal("more than 100 errors".to_string()));
+        }
+        Ok(())
+    }
+
+    /// Writes a message with the place in the document; gives its line.
+    pub fn log_message(&mut self, message: &str) -> Run<i32> {
         let mut text = format!("! {message}.\n");
         let mut number = 0;
         if let Some(file) = self.input.file() {
@@ -127,11 +138,6 @@ impl Machine<'_> {
             text.push_str(&format!("{start}\n{indent}{rest}\n"));
         }
         self.log_line(&text)?;
-        self.streams.errors.push(format!("{number}: {message}"));
-        self.streams.count += 1;
-        if self.streams.count >= MOST_ERRORS {
-            return Err(Stop::Fatal("more than 100 errors".to_string()));
-        }
-        Ok(())
+        Ok(number)
     }
 }

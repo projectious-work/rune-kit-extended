@@ -36,6 +36,13 @@ impl<T: Clone> Table<T> {
         self.pages.get(index / PAGE)?.as_ref()?.get(index % PAGE)
     }
 
+    /// A value that was set, to change it in place at its level.
+    pub fn value_mut(&mut self, index: u32) -> Option<&mut T> {
+        let index = index as usize;
+        let page = self.pages.get_mut(index / PAGE)?.as_mut()?;
+        page.get_mut(index % PAGE).map(|c| &mut c.0)
+    }
+
     /// Sets a value and gives back the one before with its level.
     pub fn replace(&mut self, index: u32, value: T, level: Level) -> (T, Level) {
         let page = index as usize / PAGE;

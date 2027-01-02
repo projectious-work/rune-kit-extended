@@ -3,9 +3,10 @@
 use crate::arith::{
     Glue, INFINITY, MAX_DIMEN, Scaled, UNITY, mult_and_add, round_decimals, scaled_text, xn_over_d,
 };
-use crate::engine::{Machine, number};
+use crate::engine::{Machine, Mode, number};
 use crate::host::Run;
 use crate::meaning::{Kind, Meaning};
+use crate::node::Node;
 use crate::param::at;
 use crate::prim::Prim;
 use crate::show::text_tokens;
@@ -72,10 +73,16 @@ impl Machine<'_> {
     /// `\the`
     pub fn the(&mut self) -> Run<Tokens> {
         self.next_expanded()?;
+        if self.is_font() {
+            self.back_input()?;
+            let id = self.scan_font()?;
+            return Ok(Rc::from([Token::control(self.font(id).cs)]));
+        }
         let now = self.now.clone();
         let text = match self.inner_value(&now)? {
             Some(Value::Toks(tokens)) => return Ok(tokens),
             Some(Value::Int(n)) => n.to_string(),
+            Some(Value::Dimen(_)) if self.is_improper(&now) => "0".to_string(),
             Some(Value::Dimen(d)) => size_text(d, 0, "pt"),
             Some(Value::Glue(g)) => glue_text(g, "pt"),
             Some(Value::Mu(g)) => glue_text(g, "mu"),
@@ -85,6 +92,12 @@ impl Machine<'_> {
             }
         };
         Ok(text_tokens(&text))
+    }
+
+    /// Whether the value does not exist in this mode, so that it is the number zero.
+    fn is_improper(&self, now: &Meaning) -> bool {
+        now.is(Prim::PrevDepth) && self.cur.mode != Mode::Vertical
+            || now.is(Prim::SpaceFactor) && !self.is_horizontal()
     }
 
     fn cannot_use_after_the(&mut self) -> Run<()> {
@@ -108,7 +121,8 @@ impl Machine<'_> {
         if matches!(
             self.now,
             Meaning::Register(Kind::Toks, _) | Meaning::Prim(Prim::Toks)
-        ) {
+        ) || self.is_font()
+        {
             self.missing_number()?;
             return Ok(Some(Value::Dimen(0)));
         }
@@ -157,7 +171,8 @@ impl Machine<'_> {
             Prim::GlueStretchOrder => Value::Int(self.scan_glue(false)?.stretch_order.into()),
             Prim::GlueShrinkOrder => Value::Int(self.scan_glue(false)?.shrink_order.into()),
             Prim::InputLineNo => Value::Int(self.line_number()),
-            Prim::BadnessOf | Prim::InteractionMode => Value::Int(0),
+            Prim::BadnessOf => Value::Int(self.badness),
+            Prim::InteractionMode => Value::Int(0),
             Prim::ETexVersion => Value::Int(2),
             Prim::CurrentGroupLevel => Value::Int(i32::from(self.values.level) - 1),
             Prim::CurrentGroupType => Value::Int(self.values.group().map_or(0, |g| g.number())),
@@ -176,9 +191,116 @@ impl Machine<'_> {
                     Limit::If => 0,
                 }
             })),
-            _ => return Ok(None),
+            _ => return self.list_value(prim),
         };
         Ok(Some(value))
+    }
+
+    /// The values of fonts, boxes and the current list.
+    fn list_value(&mut self, prim: Prim) -> Run<Option<Value>> {
+        let value = match prim {
+            Prim::Wd | Prim::Ht | Prim::Dp => {
+                let n = self.scan_register()?;
+                let b = self.values.get_box(n);
+                Value::Dimen(b.map_or(0, |b| match prim {
+                    Prim::Wd => b.width,
+                    Prim::Ht => b.height,
+                    _ => b.depth,
+                }))
+            }
+            Prim::FontDimen => {
+                let place = self.scan_font_dimen()?;
+                Value::Dimen(place.map_or(0, |(id, n)| self.font(id).param(n)))
+            }
+            Prim::HyphenChar => {
+                let id = self.scan_font()?;
+                Value::Int(self.font(id).hyphen)
+            }
+            Prim::SkewChar => {
+                let id = self.scan_font()?;
+                Value::Int(self.font(id).skew)
+            }
+            Prim::FontCharWd | Prim::FontCharHt | Prim::FontCharDp | Prim::FontCharIc => {
+                let id = self.scan_font()?;
+                let sign = self.scan_letter()?;
+                let size = self.extent(id, sign);
+                Value::Dimen(match prim {
+                    Prim::FontCharWd => size.width,
+                    Prim::FontCharHt => size.height,
+                    Prim::FontCharDp => size.depth,
+                    _ => size.italic,
+                })
+            }
+            Prim::PrevDepth if self.cur.mode == Mode::Vertical => Value::Dimen(self.cur.depth),
+            Prim::SpaceFactor if self.is_horizontal() => Value::Int(self.cur.factor),
+            Prim::PrevDepth | Prim::SpaceFactor => {
+                let name = format!("{}{}", self.escape(), prim.name());
+                self.error(&format!("Improper {name}"))?;
+                Value::Dimen(0)
+            }
+            Prim::PrevGraf if self.cur.mode == Mode::None => Value::Int(0),
+            Prim::PrevGraf => Value::Int(self.vertical_list().lines),
+            Prim::LastSkip | Prim::LastKern | Prim::LastPenalty | Prim::LastNodeType => {
+                self.last_value(prim)
+            }
+            Prim::ParShapeLength | Prim::ParShapeIndent | Prim::ParShapeDimen => {
+                let n = self.scan_int()?;
+                Value::Dimen(self.par_shape(prim, n))
+            }
+            p => {
+                let Some((place, each)) = p.shape() else {
+                    return Ok(None);
+                };
+                let shape = self.values.shape(place);
+                let length = shape.as_ref().map_or(0, |s| s.len() / each);
+                if place == 0 {
+                    return Ok(Some(Value::Int(i32::try_from(length).unwrap_or(0))));
+                }
+                let n = usize::try_from(self.scan_int()?).unwrap_or(usize::MAX);
+                Value::Int(match shape {
+                    None => 0,
+                    Some(_) if n == 0 => i32::try_from(length).unwrap_or(0),
+                    Some(s) => s.get(n.min(length) - 1).copied().unwrap_or(0),
+                })
+            }
+        };
+        Ok(Some(value))
+    }
+
+    /// What `\lastskip` and its relatives give.
+    fn last_value(&self, prim: Prim) -> Value {
+        let last = if self.cur.mode == Mode::None {
+            None
+        } else {
+            self.cur.nodes.last()
+        };
+        match (prim, last) {
+            (Prim::LastSkip, Some(Node::Glue(g, _))) => Value::Glue(*g),
+            (Prim::LastSkip, _) => Value::Glue(Glue::default()),
+            (Prim::LastKern, Some(Node::Kern(w, _))) => Value::Dimen(*w),
+            (Prim::LastKern, _) => Value::Dimen(0),
+            (Prim::LastPenalty, Some(Node::Penalty(n))) => Value::Int(*n),
+            (Prim::LastNodeType, Some(n)) => Value::Int(n.number()),
+            (Prim::LastNodeType, None) => Value::Int(-1),
+            _ => Value::Int(0),
+        }
+    }
+
+    /// The length or the indentation of a line of `\parshape`.
+    fn par_shape(&self, prim: Prim, n: i32) -> Scaled {
+        let (Some(shape), Ok(n)) = (self.values.shape(0), usize::try_from(n)) else {
+            return 0;
+        };
+        let Some(n) = n.checked_sub(1) else {
+            return 0;
+        };
+        let (line, second) = match prim {
+            Prim::ParShapeLength => (n, 1),
+            Prim::ParShapeIndent => (n, 0),
+            _ => (n / 2, n % 2),
+        };
+        let last = shape.len() / 2 - 1;
+        shape.get(2 * line.min(last) + second).copied().unwrap_or(0)
     }
 
     /// Reads signs and spaces; whether the number after them is negative.
@@ -467,10 +589,13 @@ impl Machine<'_> {
             }));
         }
         self.back_input()?;
-        // The sizes of letters come with the fonts.
-        if !mu && (self.keyword("em")? || self.keyword("ex")?) {
-            self.optional_space()?;
-            return Ok(Some(0));
+        if !mu {
+            for (word, param) in [("em", 6), ("ex", 5)] {
+                if self.keyword(word)? {
+                    self.optional_space()?;
+                    return Ok(Some(self.font(self.font_number()).param(param)));
+                }
+            }
         }
         Ok(None)
     }

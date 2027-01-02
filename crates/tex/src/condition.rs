@@ -160,15 +160,26 @@ impl Machine<'_> {
             Prim::IfNum | Prim::IfDim => self.compare_numbers(prim)?,
             Prim::IfOdd => self.scan_int()? % 2 != 0,
             Prim::IfTrue => true,
-            Prim::IfVMode => self.mode == Mode::Vertical,
-            Prim::IfHMode => self.mode == Mode::Horizontal,
-            Prim::IfVoid => {
-                self.scan_register()?;
-                true
+            Prim::IfVMode => self.cur.mode == Mode::Vertical,
+            Prim::IfInner => self.cur.inner,
+            Prim::IfHMode => self.cur.mode == Mode::Horizontal,
+            Prim::IfVoid | Prim::IfHBox | Prim::IfVBox => {
+                let n = self.scan_register()?;
+                match self.values.get_box(n) {
+                    None => prim == Prim::IfVoid,
+                    Some(b) => {
+                        prim == if b.vertical {
+                            Prim::IfVBox
+                        } else {
+                            Prim::IfHBox
+                        }
+                    }
+                }
             }
-            Prim::IfHBox | Prim::IfVBox => {
-                self.scan_register()?;
-                false
+            Prim::IfFontChar => {
+                let font = self.scan_font()?;
+                let sign = self.scan_letter()?;
+                self.font(font).extent(sign).is_some()
             }
             Prim::IfX => self.compare_meanings()?,
             Prim::IfEof => {

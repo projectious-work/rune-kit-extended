@@ -5,7 +5,7 @@ use crate::host::Run;
 use crate::input::Status;
 use crate::meaning::{Macro, Meaning};
 use crate::prim::Prim;
-use crate::token::{Cs, Token, Tokens, cat};
+use crate::token::{Cs, Name, Token, Tokens, cat};
 use std::rc::Rc;
 
 /// What stood before a definition.
@@ -159,10 +159,14 @@ impl Machine<'_> {
             }
         }
         if let Some(cs) = self.tok.as_control() {
-            return Ok(cs);
+            let frozen = matches!(self.names.get(cs), Some(Name::Frozen(_) | Name::Font(_)));
+            if !frozen {
+                return Ok(cs);
+            }
+        } else {
+            self.back_input()?;
         }
         self.error("Missing control sequence inserted")?;
-        self.back_input()?;
         Ok(crate::token::frozen::INACCESSIBLE)
     }
 

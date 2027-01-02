@@ -146,7 +146,10 @@ impl Machine<'_> {
                 }
             }
             Prim::JobName => self.job.clone(),
-            Prim::FontName => "nullfont".to_string(),
+            Prim::FontName => {
+                let font = self.scan_font()?;
+                self.font(font).full_name()
+            }
             Prim::ETexRevision => ".6".to_string(),
             Prim::StrCmp => {
                 let left = self.scan_text(true)?;

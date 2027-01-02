@@ -21,13 +21,13 @@ R: 9,1.5pt plus 3.0pt minus 4.5fil
 R: 2.0pt,3.0pt,1,0,1.0mu plus 2.0fil minus 3.0mu,3.0pt plus 1.0pt
 R: macro:->\x ##y
 R: a\x b ##1 \foo ~ {}
-R: macro:-> a\b 
+R: macro:-> a\b
 R: ayyb
 R: -110
 R: scanned y
 R: again
 R: macro:->abcy
-R: macro:->\p 
+R: macro:->\p
 ! Undefined control sequence.
 R: \p expandafter\p
 R: 2.6,0,0

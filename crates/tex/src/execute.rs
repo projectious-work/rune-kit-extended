@@ -6,7 +6,9 @@ use crate::engine::{Code, Group, Machine, Mode};
 use crate::expression::add;
 use crate::host::{Run, Stop};
 use crate::input::Status;
+use crate::list::Purpose;
 use crate::meaning::{Kind, Meaning};
+use crate::node::{Node, Whatsit};
 use crate::param::at;
 use crate::prim::Prim;
 use crate::scan::Value;
@@ -18,7 +20,9 @@ impl Machine<'_> {
     /// Runs the document to its end.
     pub fn run(&mut self) -> Run<()> {
         loop {
-            self.next_expanded()?;
+            if !std::mem::take(&mut self.again) {
+                self.next_expanded()?;
+            }
             self.execute()?;
         }
     }
@@ -27,47 +31,40 @@ impl Machine<'_> {
         if let Some(cs) = self.tok.as_control() {
             self.about = cs;
         }
-        match self.now.clone() {
-            Meaning::Sign(cat::BEGIN, _) => self.values.open(Group::Simple),
-            Meaning::Sign(cat::END, _) => self.close(Group::Simple),
-            Meaning::Prim(p) => self.execute_prim(p),
-            Meaning::Register(..) => self.assign(Prefix::default()),
-            // Letters begin a paragraph; the next part of the engine sets them.
-            Meaning::Sign(kind, _) if kind != cat::SPACE => {
-                self.mode = Mode::Horizontal;
-                Ok(())
+        let letter = match self.now.clone() {
+            Meaning::Sign(cat::BEGIN, _) => return self.values.open(Group::Simple),
+            Meaning::Sign(cat::END, _) => return self.right_brace(),
+            Meaning::Sign(cat::SPACE, _) => {
+                if self.is_horizontal() {
+                    self.append_space(false)?;
+                }
+                return Ok(());
             }
-            _ => Ok(()),
-        }
-    }
-
-    fn close(&mut self, group: Group) -> Run<()> {
-        let escape = self.escape();
-        match self.values.group() {
-            Some(open) if open == group => {
-                let after = self.values.close();
-                if after.is_empty() {
+            Meaning::Sign(cat::LETTER | cat::OTHER, c) => c,
+            Meaning::Sign(cat::PARAM, _) => return self.illegal_case(),
+            Meaning::Char(c) => char::from_u32(c).unwrap_or('\0'),
+            Meaning::Prim(p) => {
+                if self.build(p)? {
                     return Ok(());
                 }
-                self.push_list(after.into())
+                return self.execute_prim(p);
             }
-            None if group == Group::Simple => self.error("Too many }'s"),
-            None => self.error(&format!("Extra {escape}endgroup")),
-            Some(Group::SemiSimple) => {
-                self.error(&format!("Extra }}, or forgotten {escape}endgroup"))
-            }
-            Some(Group::Simple) => {
-                self.back_input()?;
-                self.back(Token::sign(cat::END, '}'))?;
-                self.error("Missing } inserted")
-            }
+            Meaning::Register(..) | Meaning::Font(_) => return self.assign(Prefix::default()),
+            // Formulas and tables come with the next part of the engine.
+            _ => return Ok(()),
+        };
+        if self.cur.mode == Mode::Vertical {
+            self.back_input()?;
+            return self.begin_paragraph(true);
         }
+        self.set_letters(letter)
     }
 
     fn execute_prim(&mut self, prim: Prim) -> Run<()> {
         match prim {
             Prim::BeginGroup => self.values.open(Group::SemiSimple),
-            Prim::EndGroup => self.close(Group::SemiSimple),
+            Prim::EndGroup if self.values.group() == Some(Group::SemiSimple) => self.end_level(),
+            Prim::EndGroup => self.off_save(),
             Prim::AfterGroup => {
                 self.next()?;
                 if self.values.level > 1 {
@@ -82,7 +79,8 @@ impl Machine<'_> {
             }
             Prim::IgnoreSpaces => {
                 self.next_not_space()?;
-                self.execute()
+                self.again = true;
+                Ok(())
             }
             Prim::Message | Prim::ErrMessage => {
                 let tokens = self.scan_text(true)?;
@@ -106,26 +104,19 @@ impl Machine<'_> {
             Prim::Uppercase => self.change_case(Code::Upper),
             Prim::Lowercase => self.change_case(Code::Lower),
             Prim::Show | Prim::ShowThe | Prim::ShowTokens => self.show(prim),
-            Prim::End | Prim::Dump if self.mode == Mode::Horizontal => {
-                self.back_input()?;
-                self.back(Token::control(frozen::PAR))
-            }
+            Prim::End | Prim::Dump if self.cur.inner => self.illegal_case(),
             Prim::End | Prim::Dump => Err(Stop::End),
-            Prim::Par => {
-                self.mode = Mode::Vertical;
-                Ok(())
-            }
             Prim::EndCsName => {
                 let escape = self.escape();
                 self.error(&format!("Extra {escape}endcsname"))
             }
-            Prim::Relax | Prim::Char => Ok(()),
+            Prim::Relax => Ok(()),
             _ => self.assign(Prefix::default()),
         }
     }
 
     /// An assignment with what may stand before it.
-    fn assign(&mut self, mut prefix: Prefix) -> Run<()> {
+    pub fn assign(&mut self, mut prefix: Prefix) -> Run<()> {
         while let Meaning::Prim(p) = self.now {
             match p {
                 Prim::Long => prefix.long = true,
@@ -158,6 +149,7 @@ impl Machine<'_> {
         }
         match self.now.clone() {
             Meaning::Register(kind, index) => self.set_register(kind, index, prefix.global)?,
+            Meaning::Font(f) => self.values.set_int(at::FONT, i32::from(f), prefix.global),
             Meaning::Prim(p) => self.assign_prim(p, prefix)?,
             _ => {}
         }
@@ -167,10 +159,10 @@ impl Machine<'_> {
         Ok(())
     }
 
-    fn is_assignment(&self) -> bool {
+    pub fn is_assignment(&self) -> bool {
         use Prim as P;
         match self.now {
-            Meaning::Register(..) => true,
+            Meaning::Register(..) | Meaning::Font(_) => true,
             Meaning::Prim(p) => {
                 Self::code_table(p).is_some()
                     || matches!(
@@ -206,6 +198,27 @@ impl Machine<'_> {
                             | P::NonstopMode
                             | P::ScrollMode
                             | P::ErrorStopMode
+                            | P::FontOf
+                            | P::TextFont
+                            | P::ScriptFont
+                            | P::ScriptScriptFont
+                            | P::FontDimen
+                            | P::HyphenChar
+                            | P::SkewChar
+                            | P::Wd
+                            | P::Ht
+                            | P::Dp
+                            | P::SetBox
+                            | P::PrevDepth
+                            | P::SpaceFactor
+                            | P::PrevGraf
+                            | P::Patterns
+                            | P::Hyphenation
+                            | P::ParShape
+                            | P::InterLinePenalties
+                            | P::ClubPenalties
+                            | P::WidowPenalties
+                            | P::DisplayWidowPenalties
                     )
             }
             _ => false,
@@ -238,15 +251,28 @@ impl Machine<'_> {
             Prim::Advance | Prim::Multiply | Prim::Divide => self.calculate(prim, global),
             Prim::Read | Prim::ReadLine => self.read_to(prim, global),
             Prim::BatchMode | Prim::NonstopMode | Prim::ScrollMode | Prim::ErrorStopMode => Ok(()),
-            _ => {
-                let what = self.meaning_text(&self.now, false);
-                let mode = if self.mode == Mode::Horizontal {
-                    "horizontal"
-                } else {
-                    "vertical"
-                };
-                self.error(&format!("You can't use `{what}' in {mode} mode"))
+            Prim::FontOf
+            | Prim::TextFont
+            | Prim::ScriptFont
+            | Prim::ScriptScriptFont
+            | Prim::FontDimen
+            | Prim::HyphenChar
+            | Prim::SkewChar => self.assign_font(prim, global),
+            Prim::Wd | Prim::Ht | Prim::Dp => self.assign_box_size(prim),
+            Prim::PrevDepth | Prim::SpaceFactor | Prim::PrevGraf => self.assign_state(prim),
+            Prim::Patterns => self.new_patterns(),
+            Prim::Hyphenation => self.new_exceptions(),
+            Prim::SetBox => {
+                let n = self.scan_register()?;
+                self.optional_equals()?;
+                if self.may_set_box {
+                    return self.scan_box(Purpose::Register(n, global));
+                }
+                let escape = self.escape();
+                self.error(&format!("Improper {escape}setbox"))
             }
+            p if p.shape().is_some() => self.assign_shape(p, global),
+            _ => self.illegal_case(),
         }
     }
 
@@ -511,33 +537,50 @@ impl Machine<'_> {
 
     fn output(&mut self, prim: Prim, now: bool) -> Run<()> {
         let n = self.scan_int()?;
-        let stream = usize::try_from(n).ok().filter(|n| *n < 16);
-        if prim == Prim::OpenOut {
-            self.optional_equals()?;
-            let mut name = self.scan_file_name()?;
-            if !name.rsplit('/').next().is_some_and(|n| n.contains('.')) {
-                name.push_str(".tex");
+        let what = match prim {
+            Prim::OpenOut => {
+                self.optional_equals()?;
+                Whatsit::Open(n, self.scan_file_name()?)
             }
-            if let Some(n) = stream.filter(|_| now) {
-                self.close_output(n);
-                self.streams.output[n] = Some((name, Vec::new()));
+            Prim::CloseOut => Whatsit::Close(n),
+            _ => Whatsit::Write(n, self.scan_text(false)?),
+        };
+        if now {
+            return self.write_out(&what);
+        }
+        self.append(Node::Whatsit(Box::new(what)))
+    }
+
+    /// Carries out `\openout`, `\write` or `\closeout`.
+    pub fn write_out(&mut self, what: &Whatsit) -> Run<()> {
+        let stream = |n: i32| usize::try_from(n).ok().filter(|n| *n < 16);
+        match what {
+            Whatsit::Open(n, name) => {
+                let mut name = name.clone();
+                if !name.rsplit('/').next().is_some_and(|n| n.contains('.')) {
+                    name.push_str(".tex");
+                }
+                if let Some(n) = stream(*n) {
+                    self.close_output(n);
+                    let escape = self.escape();
+                    self.log_line(&format!("{escape}openout{n} = `{name}'.\n"))?;
+                    self.streams.output[n] = Some((name, Vec::new()));
+                }
+                Ok(())
             }
-            return Ok(());
-        }
-        if prim == Prim::CloseOut {
-            if let Some(n) = stream.filter(|_| now) {
-                self.close_output(n);
+            Whatsit::Close(n) => {
+                if let Some(n) = stream(*n) {
+                    self.close_output(n);
+                }
+                Ok(())
             }
-            return Ok(());
+            Whatsit::Write(n, tokens) => {
+                let tokens = self.expanded(tokens)?;
+                let text = self.list_text(&tokens);
+                self.write_line(stream(*n).map_or(Target::Log, Target::File), &text)
+            }
+            Whatsit::Special(_) | Whatsit::Language(_) => Ok(()),
         }
-        // Without \immediate the text is written with its page; the pages come later.
-        let tokens = self.scan_text(false)?;
-        if !now {
-            return Ok(());
-        }
-        let tokens = self.expanded(&tokens)?;
-        let text = self.list_text(&tokens);
-        self.write_line(stream.map_or(Target::Log, Target::File), &text)
     }
 
     /// A list with its macros replaced, as `\write` does when it writes.
@@ -548,9 +591,9 @@ impl Machine<'_> {
         let end = Token::control(frozen::END_WRITE);
         list.push(end);
         self.push_list(list.into())?;
-        let mode = std::mem::replace(&mut self.mode, Mode::None);
+        let mode = std::mem::replace(&mut self.cur.mode, Mode::None);
         let text = self.scan_text(true)?;
-        self.mode = mode;
+        self.cur.mode = mode;
         self.next()?;
         if self.tok != end {
             self.error("Unbalanced write command")?;

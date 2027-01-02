@@ -1,6 +1,5 @@
 ! Undefined control sequence.
 ! Argument of \a has an extra }.
-! Paragraph ended before \a was complete.
 ! Too many }'s.
 R: one
 ! Use of \c doesn't match its definition.
@@ -25,7 +24,7 @@ R: macro:#12->x;macro:#1->##2;macro:#1#2#3#4#5#6#7#8#9->
 ! Missing } inserted.
 ! Forbidden control sequence found while scanning definition of \g.
 ! Too many }'s.
-R: macro:-> 
+R: macro:->
 ! Forbidden control sequence found while scanning use of \a.
 ! Too many }'s.
 ! Incomplete \iffalse; all text was ignored after line 14.

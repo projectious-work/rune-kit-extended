@@ -1,0 +1,274 @@
+//! Fonts as TeX knows them: the sizes of the signs and which of them join, from a TFM file.
+
+use crate::arith::{Glue, Scaled};
+use crate::token::Cs;
+
+/// What follows a sign in the program of ligatures and kerns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Join {
+    Kern(Scaled),
+    /// The kind of ligature (0 to 11) and the sign that is put in.
+    Ligature(u8, u8),
+}
+
+/// The size of a sign.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Extent {
+    pub width: Scaled,
+    pub height: Scaled,
+    pub depth: Scaled,
+    pub italic: Scaled,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Sign {
+    extent: Extent,
+    exists: bool,
+    tag: u8,
+    rest: u8,
+}
+
+pub(crate) struct Font {
+    /// The control sequence that was made for it.
+    pub cs: Cs,
+    pub name: String,
+    pub size: Scaled,
+    pub design: Scaled,
+    first: u32,
+    signs: Vec<Sign>,
+    joins: Vec<[u8; 4]>,
+    kerns: Vec<Scaled>,
+    pub params: Vec<Scaled>,
+    pub hyphen: i32,
+    pub skew: i32,
+    /// The sign that stands for the edge of a word, and where its program begins.
+    pub edge: Option<u8>,
+    edge_start: Option<usize>,
+}
+
+/// Reads numbers of two and four bytes, never beyond the end.
+struct Words<'a>(&'a [u8]);
+
+impl Words<'_> {
+    fn half(&self, at: usize) -> Option<usize> {
+        let b = self.0.get(at..at + 2)?;
+        Some(usize::from(b[0]) << 8 | usize::from(b[1]))
+    }
+
+    fn word(&self, at: usize) -> Option<[u8; 4]> {
+        self.0.get(at..at + 4)?.try_into().ok()
+    }
+}
+
+/// A factor of the file times the size of the font, rounded as TeX does it.
+fn scale(word: [u8; 4], size: Scaled) -> Option<Scaled> {
+    let mut z = i64::from(size);
+    let mut alpha = 16_i64;
+    while z >= 0o40_000_000 {
+        z /= 2;
+        alpha += alpha;
+    }
+    let beta = 256 / alpha;
+    let alpha = alpha * z;
+    let [a, b, c, d] = word.map(i64::from);
+    let sw = (((d * z / 256) + c * z) / 256 + b * z) / beta;
+    i32::try_from(match a {
+        0 => sw,
+        255 => sw - alpha,
+        _ => return None,
+    })
+    .ok()
+}
+
+impl Font {
+    /// The font without signs, which is there before any other.
+    pub fn null(cs: Cs) -> Font {
+        Font {
+            cs,
+            name: "nullfont".to_string(),
+            size: 0,
+            design: 0,
+            first: 1,
+            signs: Vec::new(),
+            joins: Vec::new(),
+            kerns: Vec::new(),
+            params: vec![0; 7],
+            hyphen: 45,
+            skew: -1,
+            edge: None,
+            edge_start: None,
+        }
+    }
+
+    /// Reads a TFM file. `wanted` is the size in points, or the factor of the design size in
+    /// thousandths if it is negative. Nothing if the file is broken.
+    pub fn read(content: &[u8], cs: Cs, name: &str, wanted: i32) -> Option<Font> {
+        let words = Words(content);
+        let mut counts = [0; 12];
+        for (i, c) in counts.iter_mut().enumerate() {
+            *c = words.half(2 * i)?;
+        }
+        let [lf, lh, bc, ec, nw, nh, nd, ni, nl, nk, ne, np] = counts;
+        let signs = (ec + 1).checked_sub(bc)?;
+        if ec > 255 || lh < 2 || lf != 6 + lh + signs + nw + nh + nd + ni + nl + nk + ne + np {
+            return None;
+        }
+        let design = i32::from_be_bytes(words.word(28)?) / 16;
+        let size = if wanted >= 0 {
+            wanted
+        } else {
+            crate::arith::xn_over_d(design, -wanted, 1000)?.0
+        };
+        let mut at = 24 + 4 * lh;
+        let mut take = |n: usize| {
+            let start = at;
+            at += 4 * n;
+            start
+        };
+        let info = take(signs);
+        let table = |start: usize, n: usize| {
+            (0..n)
+                .map(|i| scale(words.word(start + 4 * i)?, size))
+                .collect::<Option<Vec<_>>>()
+        };
+        let widths = table(take(nw), nw)?;
+        let heights = table(take(nh), nh)?;
+        let depths = table(take(nd), nd)?;
+        let italics = table(take(ni), ni)?;
+        let start = take(nl);
+        let joins = (0..nl)
+            .map(|i| words.word(start + 4 * i))
+            .collect::<Option<Vec<_>>>()?;
+        let kerns = table(take(nk), nk)?;
+        take(ne);
+        let start = take(np);
+        let mut params = Vec::new();
+        for i in 0..np {
+            let word = words.word(start + 4 * i)?;
+            // The slant is a pure number and does not grow with the size.
+            params.push(if i == 0 {
+                i32::from_be_bytes(word) / 16
+            } else {
+                scale(word, size)?
+            });
+        }
+        params.resize(np.max(7), 0);
+        let mut list = Vec::new();
+        for i in 0..signs {
+            let [w, hd, it, rest] = words.word(info + 4 * i)?;
+            list.push(Sign {
+                extent: Extent {
+                    width: *widths.get(usize::from(w))?,
+                    height: *heights.get(usize::from(hd >> 4))?,
+                    depth: *depths.get(usize::from(hd & 15))?,
+                    italic: *italics.get(usize::from(it >> 2))?,
+                },
+                exists: w != 0,
+                tag: it & 3,
+                rest,
+            });
+        }
+        let edge = joins.first().filter(|j| j[0] == 255).map(|j| j[1]);
+        let edge_start = joins
+            .last()
+            .filter(|j| j[0] == 255)
+            .map(|j| usize::from(j[2]) << 8 | usize::from(j[3]));
+        Some(Font {
+            cs,
+            name: name.to_string(),
+            size,
+            design,
+            first: u32::try_from(bc).ok()?,
+            signs: list,
+            joins,
+            kerns,
+            params,
+            hyphen: 45,
+            skew: -1,
+            edge,
+            edge_start,
+        })
+    }
+
+    fn sign(&self, c: char) -> Option<&Sign> {
+        let index = u32::from(c).checked_sub(self.first)?;
+        self.signs.get(index as usize).filter(|s| s.exists)
+    }
+
+    /// The name with its size, if it is not the usual one.
+    pub fn full_name(&self) -> String {
+        if self.size == self.design {
+            return self.name.clone();
+        }
+        format!(
+            "{} at {}pt",
+            self.name,
+            crate::arith::scaled_text(self.size)
+        )
+    }
+
+    pub fn extent(&self, c: char) -> Option<Extent> {
+        Some(self.sign(c)?.extent)
+    }
+
+    /// The kind of a sign for formulas (1 joins, 2 has a larger one, 3 is built) and its value.
+    pub fn tag(&self, c: char) -> (u8, u8) {
+        self.sign(c).map_or((0, 0), |s| (s.tag, s.rest))
+    }
+
+    pub fn has_edge_program(&self) -> bool {
+        self.edge_start.is_some()
+    }
+
+    /// What happens between two signs. No left sign is the edge of the word.
+    pub fn join(&self, left: Option<char>, right: char) -> Option<Join> {
+        let right = u8::try_from(u32::from(right)).ok()?;
+        let mut at = match left {
+            None => self.edge_start?,
+            Some(c) => {
+                let (tag, rest) = self.tag(c);
+                let start = usize::from(rest);
+                let step = self.joins.get(start).filter(|_| tag == 1)?;
+                if step[0] > 128 {
+                    usize::from(step[2]) << 8 | usize::from(step[3])
+                } else {
+                    start
+                }
+            }
+        };
+        // The program goes forward only, so that it always ends.
+        loop {
+            let [skip, next, op, rest] = *self.joins.get(at)?;
+            if next == right && skip <= 128 {
+                return Some(if op >= 128 {
+                    let index = (usize::from(op) - 128) << 8 | usize::from(rest);
+                    Join::Kern(*self.kerns.get(index)?)
+                } else {
+                    Join::Ligature(op, rest)
+                });
+            }
+            if skip >= 128 {
+                return None;
+            }
+            at += usize::from(skip) + 1;
+        }
+    }
+
+    pub fn param(&self, number: usize) -> Scaled {
+        number
+            .checked_sub(1)
+            .and_then(|i| self.params.get(i))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// The space between words.
+    pub fn space(&self) -> Glue {
+        Glue {
+            width: self.param(2),
+            stretch: self.param(3),
+            shrink: self.param(4),
+            ..Glue::default()
+        }
+    }
+}

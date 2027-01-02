@@ -1,7 +1,8 @@
 //! The engine against the original: `cases/*.expected` holds what pdfTeX 1.40.25 (TeX Live 2023)
 //! wrote to its log for `cases/*.tex`, run with `-ini -etex -interaction=nonstopmode` and
 //! `max_print_line=10000`. Kept are the lines that the cases write (`R:`), mistakes (`!`) and what
-//! `\show` gives (`>` and the line after it).
+//! `\show` and `\showbox` give. `ligtest.tfm` is a font of our own with every kind of ligature, made from
+//! `ligtest.pl`; the others are the original files of Computer Modern.
 
 use rune_kit_extended_tex::{Clock, Host, Limits, Outcome, Stop, run};
 use std::collections::HashMap;
@@ -26,10 +27,33 @@ const CLOCK: Clock = Clock {
 };
 
 fn start(source: &str, job: &str, limits: Limits) -> Outcome {
-    let sub = include_bytes!("cases/cases-sub.tex").to_vec();
-    let mut files = Files(HashMap::from([("cases-sub.tex".to_string(), sub)]));
+    let all: [(&str, &[u8]); 4] = [
+        ("cases-sub.tex", include_bytes!("cases/cases-sub.tex")),
+        ("cmr10.tfm", include_bytes!("cases/cmr10.tfm")),
+        ("cmti10.tfm", include_bytes!("cases/cmti10.tfm")),
+        ("ligtest.tfm", include_bytes!("cases/ligtest.tfm")),
+    ];
+    let files = all.map(|(name, content)| (name.to_string(), content.to_vec()));
+    let mut files = Files(HashMap::from(files));
     run(&mut files, source.as_bytes(), job, CLOCK, limits)
 }
+
+/// How the lines begin that are compared.
+const BEGINNINGS: [&str; 13] = [
+    "R:",
+    "!",
+    ">",
+    "|",
+    "\\",
+    "###",
+    "Overfull",
+    "Underfull",
+    "Loose",
+    "Tight",
+    "prevdepth",
+    "spacefactor",
+    "Missing character",
+];
 
 /// The lines of a log that are compared.
 fn chosen(log: &str) -> String {
@@ -37,9 +61,12 @@ fn chosen(log: &str) -> String {
     let mut shown = false;
     for line in log.lines() {
         let show = line.starts_with('>');
-        if show || line.starts_with("R:") || line.starts_with('!') || (shown && line.contains("->"))
+        let content = line.trim_start_matches('.');
+        if BEGINNINGS.iter().any(|b| line.starts_with(b))
+            || (content.len() < line.len() && content.starts_with('\\'))
+            || (shown && line.contains("->"))
         {
-            out.push_str(line);
+            out.push_str(line.trim_end());
             out.push('\n');
         }
         shown = show;
@@ -59,7 +86,7 @@ macro_rules! cases {
     )*};
 }
 
-cases!(macros conditions numbers etex errors lexer files);
+cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs);
 
 const BRACES: &str = "\\catcode`\\{=1 \\catcode`\\}=2 \\catcode`\\#=6 ";
 

@@ -22,6 +22,12 @@ pub(crate) struct Glue {
     pub shrink_order: u8,
 }
 
+impl Glue {
+    pub fn is_zero(&self) -> bool {
+        self.width == 0 && self.stretch == 0 && self.shrink == 0
+    }
+}
+
 /// A decimal fraction, given by its digits, in units of 1/65536.
 pub(crate) fn round_decimals(digits: &[u8]) -> Scaled {
     let mut a = 0_i32;

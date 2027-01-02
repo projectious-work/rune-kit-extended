@@ -1,0 +1,440 @@
+> \box1=
+\hbox(6.94444+1.94444)x276.47266
+.\tenrm W
+.\kern-0.83334
+.\tenrm a
+.\tenrm ^^O (ligature ffl)
+.\tenrm e
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm ^^M (ligature fl)
+.\tenrm y
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm ^^L (ligature fi)
+.\tenrm f
+.\kern 0.77779
+.\tenrm ^^L (ligature fi)
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm \ (ligature ``)
+.\tenrm H
+.\tenrm i
+.\tenrm " (ligature '')
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm A
+.\kern-1.11113
+.\tenrm V
+.\kern-1.11113
+.\tenrm A
+.\tenrm | (ligature ---)
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm x
+.\tenrm -
+.\tenrm y
+.\tenrm > (ligature ?`)
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm !
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm o
+.\tenrm ^^N (ligature ffi)
+.\tenrm c
+.\tenrm e
+.\tenrm .
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm T
+.\tenrm h
+.\tenrm e
+.\tenrm n
+.\tenrm ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm A
+.\tenrm .
+.\tenrm B
+.\tenrm .
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm c
+.\tenrm :
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm d
+.\tenrm ;
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm e
+.\tenrm !
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm f
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm g
+! OK.
+> \box2=
+\hbox(6.94444+1.94444)x100.0, glue set 39.5806fil
+.\tenit f
+.\tenit j
+.\tenit f
+.\glue 0.0 plus 1.0fil
+.\rule(3.0+*)x2.0
+.\glue 1.0 plus 2.0 minus 3.0
+.\kern 4.0
+.\penalty 5
+.\glue 0.0 plus 1.0fil minus 1.0fil
+.\tenit x
+! OK.
+Overfull \hbox (0.77777pt too wide) detected at line 12
+\tenrm a b c
+\hbox(6.94444+0.0)x18.66669, glue set - 1.0
+.\tenrm a
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm b
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm c
+> \box3=
+\hbox(6.94444+0.0)x18.66669, glue set - 1.0
+.\tenrm a
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm b
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm c
+! OK.
+Overfull \hbox (20.55562pt too wide) detected at line 13
+\tenrm abc def
+\hbox(6.94444+0.0)x10.0, glue set - 1.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm d
+.\tenrm e
+.\tenrm f
+> \box4=
+\hbox(6.94444+0.0)x10.0, glue set - 1.0
+.\tenrm a
+.\tenrm b
+.\kern0.27779
+.\tenrm c
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm d
+.\tenrm e
+.\tenrm f
+! OK.
+Overfull \hbox (8.0pt too wide) detected at line 14
+\hbox(0.0+0.0)x1.0, glue set - 1.0
+.\glue 10.0 minus 1.0
+> \box5=
+\hbox(0.0+0.0)x1.0, glue set - 1.0
+.\glue 10.0 minus 1.0
+! OK.
+Overfull \hbox (13.2778pt too wide) detected at line 15
+\hbox(4.30554+0.0)x1.0, glue set - 1.0
+.\glue 10.0 minus 1.0
+.\tenrm x
+.\rule(*+*)x5.0
+> \box5=
+\hbox(4.30554+0.0)x1.0, glue set - 1.0
+.\glue 10.0 minus 1.0
+.\tenrm x
+.\rule(*+*)x5.0
+! OK.
+> \box6=
+\vbox(48.95552+1.94444)x5.2778
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue(\baselineskip) 7.69446
+.\hbox(4.30554+1.94444)x5.00002
+..\tenrm g
+.\rule(0.4+0.0)x*
+.\hbox(0.0+20.0)x5.2778
+..\hbox(4.30554+0.0)x5.2778, shifted 20.0
+...\tenrm x
+.\glue 3.0
+.\kern 2.0
+.\glue(\lineskip) 1.0
+.\hbox(4.30554+1.94444)x5.2778
+..\tenrm y
+! OK.
+> \box7=
+\vbox(4.30554+13.94444)x5.00002
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue(\baselineskip) 7.69446
+.\hbox(4.30554+1.94444)x5.00002
+..\tenrm g
+! OK.
+> \box8=
+\vbox(0.0+63.94444)x9.00002, glue set 21.69446fil
+.\glue 0.0 plus 1.0fil minus 1.0fil
+.\hbox(4.30554+0.0)x5.00002
+..\tenrm a
+.\glue(\baselineskip) 7.69446
+.\hbox(4.30554+1.94444)x5.00002, shifted -3.0
+..\tenrm g
+.\glue(\baselineskip) 5.75002
+.\vbox(4.30554+13.94444)x5.00002, shifted 4.0
+..\hbox(4.30554+0.0)x5.00002
+...\tenrm a
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.00002
+...\tenrm g
+! OK.
+Overfull \vbox (43.95552pt too high) detected at line 19
+\vbox(5.0+1.94444)x5.2778
+.\vbox(48.95552+1.94444)x5.2778
+..\hbox(4.30554+0.0)x5.00002
+...\tenrm a
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.00002
+...\tenrm g
+..\rule(0.4+0.0)x*
+..\hbox(0.0+20.0)x5.2778
+...\hbox(4.30554+0.0)x5.2778, shifted 20.0
+....\tenrm x
+..\glue 3.0
+..\kern 2.0
+..\glue(\lineskip) 1.0
+..\hbox(4.30554+1.94444)x5.2778
+...\tenrm y
+> \box9=
+\vbox(5.0+1.94444)x5.2778
+.\vbox(48.95552+1.94444)x5.2778
+..\hbox(4.30554+0.0)x5.00002
+...\tenrm a
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.00002
+...\tenrm g
+..\rule(0.4+0.0)x*
+..\hbox(0.0+20.0)x5.2778
+...\hbox(4.30554+0.0)x5.2778, shifted 20.0
+....\tenrm x
+..\glue 3.0
+..\kern 2.0
+..\glue(\lineskip) 1.0
+..\hbox(4.30554+1.94444)x5.2778
+...\tenrm y
+! OK.
+Underfull \vbox (badness 10000) detected at line 20
+\vbox(500.0+0.0)x5.2778, glue set 449.10004
+.\vbox(48.95552+1.94444)x5.2778
+..\hbox(4.30554+0.0)x5.00002
+...\tenrm a
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.00002
+...\tenrm g
+..\rule(0.4+0.0)x*
+..\hbox(0.0+20.0)x5.2778
+...\hbox(4.30554+0.0)x5.2778, shifted 20.0
+....\tenrm x
+..\glue 3.0
+..\kern 2.0
+..\glue(\lineskip) 1.0
+..\hbox(4.30554+1.94444)x5.2778
+...\tenrm y
+.\glue 0.0 plus 1.0
+> \box9=
+\vbox(500.0+0.0)x5.2778, glue set 449.10004
+.\vbox(48.95552+1.94444)x5.2778
+..\hbox(4.30554+0.0)x5.00002
+...\tenrm a
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.00002
+...\tenrm g
+..\rule(0.4+0.0)x*
+..\hbox(0.0+20.0)x5.2778
+...\hbox(4.30554+0.0)x5.2778, shifted 20.0
+....\tenrm x
+..\glue 3.0
+..\kern 2.0
+..\glue(\lineskip) 1.0
+..\hbox(4.30554+1.94444)x5.2778
+...\tenrm y
+.\glue 0.0 plus 1.0
+! OK.
+R:5.2778pt,500.0pt,0.0pt,0.0pt,10000
+> \box9=
+\vbox(4.0+5.0)x3.0, glue set 449.10004
+.\vbox(48.95552+1.94444)x5.2778
+..\hbox(4.30554+0.0)x5.00002
+...\tenrm a
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.00002
+...\tenrm g
+..\rule(0.4+0.0)x*
+..\hbox(0.0+20.0)x5.2778
+...\hbox(4.30554+0.0)x5.2778, shifted 20.0
+....\tenrm x
+..\glue 3.0
+..\kern 2.0
+..\glue(\lineskip) 1.0
+..\hbox(4.30554+1.94444)x5.2778
+...\tenrm y
+.\glue 0.0 plus 1.0
+! OK.
+> \box10=
+\hbox(4.0+5.0)x3.0
+.\leaders 0.0 plus 1.0fil
+..\hbox(1.05554+0.0)x2.77779
+...\tenrm .
+.\cleaders 3.0
+..\rule(0.4+0.0)x*
+.\xleaders 0.0 plus 1.0fill
+..\vbox(4.0+5.0)x3.0, glue set 449.10004
+...\vbox(48.95552+1.94444)x5.2778
+....\hbox(4.30554+0.0)x5.00002
+.....\tenrm a
+....\glue(\baselineskip) 7.69446
+....\hbox(4.30554+1.94444)x5.00002
+.....\tenrm g
+....\rule(0.4+0.0)x*
+....\hbox(0.0+20.0)x5.2778
+.....\hbox(4.30554+0.0)x5.2778, shifted 20.0
+......\tenrm x
+....\glue 3.0
+....\kern 2.0
+....\glue(\lineskip) 1.0
+....\hbox(4.30554+1.94444)x5.2778
+.....\tenrm y
+...\glue 0.0 plus 1.0
+.\special{a b}
+.\mark{x\immediate \write 16{R:y}}
+.\insert3, natural size 18.24998; split(0.0,0.0); float cost 0
+..\hbox(4.30554+0.0)x5.2778
+...\tenrm x
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.2778
+...\tenrm y
+.\vadjust
+..\hbox(4.30554+0.0)x4.44444
+...\tenrm z
+! OK.
+> \box11=
+\hbox(9.20636+1.94444)x57.55003
+.\tenrm a
+.\discretionary replacing 3
+..\tenrm b
+..\tenrm -
+.\tenrm d
+.\tenrm e
+.\tenrm f
+.\tenrm g
+.\discretionary
+..\tenrm -
+.\tenrm h
+.\kern -0.27779 (for accent)
+.\tenrm ^^S
+.\kern -4.72223 (for accent)
+.\tenrm e
+.\tenrm ^^S
+.\tenit E
+.\kern 0.1389 (for accent)
+.\tenrm ^^?
+.\kern -5.13892 (for accent)
+.\tenrm x
+.\kern 2.92497 (for accent)
+.\hbox(6.67859+0.0)x5.00002, shifted -2.52777
+..\tenrm ^^?
+.\kern -7.92499 (for accent)
+.\tenit A
+! OK.
+! You can't use `\hrule' here except with leaders.
+! Missing } inserted.
+! Too many }'s.
+> \box13=
+\hbox(4.30554+13.94444)x10.67781
+.\rule(*+*)x0.4
+.\vbox(4.30554+13.94444)x5.00002
+..\hbox(4.30554+0.0)x5.00002
+...\tenrm a
+..\glue(\baselineskip) 7.69446
+..\hbox(4.30554+1.94444)x5.00002
+...\tenrm g
+.\hbox(0.0+0.0)x0.0
+.\tenrm x
+! OK.
+! Missing \endgroup inserted.
+! Missing } inserted.
+! Too many }'s.
+! Extra \endgroup.
+> \box14=
+\hbox(0.0+0.0)x0.0
+! OK.
+! Undefined control sequence.
+! Missing { inserted.
+R:cmr10,\tenrm ,3.33333pt,45,0
+R:cmr10 at 20.0pt,cmr10 at 11.0pt
+> \big=select font cmr10 at 20.0pt.
+R:\bigg select font cmr10 at 11.0pt
+R:11.00003pt,4.7361pt
+! Font \bad=nofont not loadable: Metric (TFM) file not found.
+! Font \bad has only 7 fontdimen parameters.
+! Font \tenrm has only 7 fontdimen parameters.
+R:0.0pt,5.0pt
+! You can't use `\moveleft' in horizontal mode.
+! A <box> was supposed to be here.
+! Leaders not followed by proper glue.
+! You can't use `\prevdepth' in horizontal mode.
+! Bad space factor (0).
+R:yn5.00002pt,4.30554pt,1.94444pt,2.11945pt
+> \box1=
+\hbox(6.94444+1.94444)x276.47266
+.\tenrm W
+.\kern-0.83334
+.\tenrm a
+.\tenrm ^^O (ligature ffl)
+.\tenrm e
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm ^^M (ligature fl)
+.\tenrm y
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm ^^L (ligature fi)
+.\tenrm f
+.\kern 0.77779
+.\tenrm ^^L (ligature fi)
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm \ (ligature ``)
+.\tenrm H
+.\tenrm i
+.\tenrm " (ligature '')
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm A
+.\kern-1.11113
+.\tenrm V
+.\kern-1.11113
+.\tenrm A
+.\tenrm | (ligature ---)
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm x
+.\tenrm -
+.\tenrm y
+.\tenrm > (ligature ?`)
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm !
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm o
+.\tenrm ^^N (ligature ffi)
+.\tenrm c
+.\tenrm e
+.\tenrm .
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm T
+.\tenrm h
+.\tenrm e
+.\tenrm n
+.\tenrm ,
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm A
+.\tenrm .
+.\tenrm B
+.\tenrm .
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm c
+.\tenrm :
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm d
+.\tenrm ;
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm e
+.\tenrm !
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm f
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\tenrm g
+! OK.
+! You can't use `\end' in internal vertical mode.

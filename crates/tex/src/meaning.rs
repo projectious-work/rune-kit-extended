@@ -42,6 +42,8 @@ pub(crate) enum Meaning {
     Macro(Rc<Macro>),
     /// A register or a parameter: the place in the table of its kind.
     Register(Kind, u32),
+    /// A font by its number.
+    Font(u16),
 }
 
 impl PartialEq for Meaning {
@@ -54,6 +56,7 @@ impl PartialEq for Meaning {
             (M::Sign(a, x), M::Sign(b, y)) => a == b && x == y,
             (M::Char(a), M::Char(b)) | (M::MathChar(a), M::MathChar(b)) => a == b,
             (M::Macro(a), M::Macro(b)) => Rc::ptr_eq(a, b) || a == b,
+            (M::Font(a), M::Font(b)) => a == b,
             (M::Register(k, a), M::Register(l, b)) => k == l && a == b,
             _ => false,
         }

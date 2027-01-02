@@ -89,7 +89,8 @@ pub(crate) mod frozen {
     pub const INACCESSIBLE: Cs = Cs(4);
     pub const FI: Cs = Cs(5);
     pub const END_WRITE: Cs = Cs(6);
-    pub const COUNT: u32 = 7;
+    pub const END_GROUP: Cs = Cs(7);
+    pub const COUNT: u32 = 8;
 }
 
 /// What a control sequence is called.
@@ -98,6 +99,8 @@ pub(crate) enum Name {
     Active(char),
     Word(Rc<str>),
     Frozen(u32),
+    /// The name that the engine gives a font, which no document can write.
+    Font(Rc<str>),
 }
 
 /// All names that were ever used.
@@ -142,6 +145,13 @@ impl Names {
         self.number(Name::Word(Rc::from(word)))
     }
 
+    /// A new name for a font.
+    pub fn frozen(&mut self, word: &str) -> Cs {
+        let cs = Cs(u32::try_from(self.list.len()).unwrap_or(u32::MAX >> 1));
+        self.list.push(Name::Font(Rc::from(word)));
+        cs
+    }
+
     /// The number of a word that was used before.
     pub fn find(&self, word: &str) -> Option<Cs> {
         self.numbers.get(&Name::Word(Rc::from(word))).copied()
@@ -161,7 +171,7 @@ impl Name {
                 let mut signs = w.chars();
                 signs.next().filter(|_| signs.next().is_none())
             }
-            Name::Frozen(_) => None,
+            Name::Frozen(_) | Name::Font(_) => None,
         }
     }
 }

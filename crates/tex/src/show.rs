@@ -49,10 +49,11 @@ impl Machine<'_> {
         match self.names.get(cs) {
             Some(Name::Active(c)) => c.to_string(),
             Some(Name::Word(w)) if w.is_empty() => format!("{escape}csname{escape}endcsname"),
-            Some(Name::Word(w)) => format!("{escape}{w}"),
+            Some(Name::Word(w) | Name::Font(w)) => format!("{escape}{w}"),
             Some(Name::Frozen(_)) | None => match cs {
                 frozen::RELAX => format!("{escape}relax"),
                 frozen::FI => format!("{escape}fi"),
+                frozen::END_GROUP => format!("{escape}endgroup"),
                 _ => format!("{escape}inaccessible "),
             },
         }
@@ -63,7 +64,7 @@ impl Machine<'_> {
         out.push_str(&self.cs_text(cs));
         let space = match self.names.get(cs) {
             Some(Name::Active(_)) => false,
-            Some(Name::Word(w)) => {
+            Some(Name::Word(w) | Name::Font(w)) => {
                 let mut signs = w.chars();
                 match (signs.next(), signs.next()) {
                     (Some(c), None) => self.values.cat(c) == cat::LETTER,
@@ -129,6 +130,10 @@ impl Machine<'_> {
             Meaning::Char(c) => format!("{escape}char\"{c:X}"),
             Meaning::MathChar(c) => format!("{escape}mathchar\"{c:X}"),
             Meaning::Register(kind, index) => format!("{escape}{}", register_name(*kind, *index)),
+            Meaning::Font(f) => {
+                let font = &self.fonts[usize::from(*f)];
+                format!("select font {}", font.full_name())
+            }
             Meaning::Sign(kind, c) => {
                 let what = match *kind {
                     cat::BEGIN => "begin-group character",

@@ -112,6 +112,89 @@ pub(crate) enum Prim {
     Dump,
     Par,
     Char,
+    FontOf,
+    TextFont,
+    ScriptFont,
+    ScriptScriptFont,
+    FontDimen,
+    HyphenChar,
+    SkewChar,
+    FontCharWd,
+    FontCharHt,
+    FontCharDp,
+    FontCharIc,
+    Wd,
+    Ht,
+    Dp,
+    SetBox,
+    BoxOf,
+    Copy,
+    LastBox,
+    HBox,
+    VBox,
+    VTop,
+    UnHBox,
+    UnHCopy,
+    UnVBox,
+    UnVCopy,
+    Raise,
+    Lower,
+    MoveLeft,
+    MoveRight,
+    ShipOut,
+    Leaders,
+    CLeaders,
+    XLeaders,
+    HSkip,
+    HFil,
+    HFill,
+    HSs,
+    HFilNeg,
+    VSkip,
+    VFil,
+    VFill,
+    VSs,
+    VFilNeg,
+    KernOf,
+    PenaltyOf,
+    UnSkip,
+    UnKern,
+    UnPenalty,
+    LastSkip,
+    LastKern,
+    LastPenalty,
+    LastNodeType,
+    HRule,
+    VRule,
+    Indent,
+    NoIndent,
+    Accent,
+    Slash,
+    Space,
+    Hyphen,
+    DiscretionaryOf,
+    NoBoundary,
+    VAdjust,
+    InsertOf,
+    MarkOf,
+    Marks,
+    Special,
+    SetLanguage,
+    ShowBox,
+    ShowLists,
+    Patterns,
+    Hyphenation,
+    PrevDepth,
+    SpaceFactor,
+    PrevGraf,
+    ParShape,
+    InterLinePenalties,
+    ClubPenalties,
+    WidowPenalties,
+    DisplayWidowPenalties,
+    ParShapeLength,
+    ParShapeIndent,
+    ParShapeDimen,
     NumExpr,
     DimExpr,
     GlueExpr,
@@ -243,6 +326,89 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("dump", Prim::Dump),
     ("par", Prim::Par),
     ("char", Prim::Char),
+    ("font", Prim::FontOf),
+    ("textfont", Prim::TextFont),
+    ("scriptfont", Prim::ScriptFont),
+    ("scriptscriptfont", Prim::ScriptScriptFont),
+    ("fontdimen", Prim::FontDimen),
+    ("hyphenchar", Prim::HyphenChar),
+    ("skewchar", Prim::SkewChar),
+    ("fontcharwd", Prim::FontCharWd),
+    ("fontcharht", Prim::FontCharHt),
+    ("fontchardp", Prim::FontCharDp),
+    ("fontcharic", Prim::FontCharIc),
+    ("wd", Prim::Wd),
+    ("ht", Prim::Ht),
+    ("dp", Prim::Dp),
+    ("setbox", Prim::SetBox),
+    ("box", Prim::BoxOf),
+    ("copy", Prim::Copy),
+    ("lastbox", Prim::LastBox),
+    ("hbox", Prim::HBox),
+    ("vbox", Prim::VBox),
+    ("vtop", Prim::VTop),
+    ("unhbox", Prim::UnHBox),
+    ("unhcopy", Prim::UnHCopy),
+    ("unvbox", Prim::UnVBox),
+    ("unvcopy", Prim::UnVCopy),
+    ("raise", Prim::Raise),
+    ("lower", Prim::Lower),
+    ("moveleft", Prim::MoveLeft),
+    ("moveright", Prim::MoveRight),
+    ("shipout", Prim::ShipOut),
+    ("leaders", Prim::Leaders),
+    ("cleaders", Prim::CLeaders),
+    ("xleaders", Prim::XLeaders),
+    ("hskip", Prim::HSkip),
+    ("hfil", Prim::HFil),
+    ("hfill", Prim::HFill),
+    ("hss", Prim::HSs),
+    ("hfilneg", Prim::HFilNeg),
+    ("vskip", Prim::VSkip),
+    ("vfil", Prim::VFil),
+    ("vfill", Prim::VFill),
+    ("vss", Prim::VSs),
+    ("vfilneg", Prim::VFilNeg),
+    ("kern", Prim::KernOf),
+    ("penalty", Prim::PenaltyOf),
+    ("unskip", Prim::UnSkip),
+    ("unkern", Prim::UnKern),
+    ("unpenalty", Prim::UnPenalty),
+    ("lastskip", Prim::LastSkip),
+    ("lastkern", Prim::LastKern),
+    ("lastpenalty", Prim::LastPenalty),
+    ("lastnodetype", Prim::LastNodeType),
+    ("hrule", Prim::HRule),
+    ("vrule", Prim::VRule),
+    ("indent", Prim::Indent),
+    ("noindent", Prim::NoIndent),
+    ("accent", Prim::Accent),
+    ("/", Prim::Slash),
+    (" ", Prim::Space),
+    ("-", Prim::Hyphen),
+    ("discretionary", Prim::DiscretionaryOf),
+    ("noboundary", Prim::NoBoundary),
+    ("vadjust", Prim::VAdjust),
+    ("insert", Prim::InsertOf),
+    ("mark", Prim::MarkOf),
+    ("marks", Prim::Marks),
+    ("special", Prim::Special),
+    ("setlanguage", Prim::SetLanguage),
+    ("showbox", Prim::ShowBox),
+    ("showlists", Prim::ShowLists),
+    ("patterns", Prim::Patterns),
+    ("hyphenation", Prim::Hyphenation),
+    ("prevdepth", Prim::PrevDepth),
+    ("spacefactor", Prim::SpaceFactor),
+    ("prevgraf", Prim::PrevGraf),
+    ("parshape", Prim::ParShape),
+    ("interlinepenalties", Prim::InterLinePenalties),
+    ("clubpenalties", Prim::ClubPenalties),
+    ("widowpenalties", Prim::WidowPenalties),
+    ("displaywidowpenalties", Prim::DisplayWidowPenalties),
+    ("parshapelength", Prim::ParShapeLength),
+    ("parshapeindent", Prim::ParShapeIndent),
+    ("parshapedimen", Prim::ParShapeDimen),
     ("numexpr", Prim::NumExpr),
     ("dimexpr", Prim::DimExpr),
     ("glueexpr", Prim::GlueExpr),
@@ -305,6 +471,61 @@ impl Prim {
                     | P::Expanded
                     | P::StrCmp
             )
+    }
+
+    /// Whether it gives a box.
+    pub fn is_box(self) -> bool {
+        use Prim as P;
+        matches!(
+            self,
+            P::BoxOf | P::Copy | P::LastBox | P::HBox | P::VBox | P::VTop
+        )
+    }
+
+    /// Whether it gives a space in this direction.
+    pub fn is_skip(self, vertical: bool) -> bool {
+        use Prim as P;
+        if vertical {
+            matches!(self, P::VSkip | P::VFil | P::VFill | P::VSs | P::VFilNeg)
+        } else {
+            matches!(self, P::HSkip | P::HFil | P::HFill | P::HSs | P::HFilNeg)
+        }
+    }
+
+    /// Whether it begins a paragraph when it stands between paragraphs.
+    pub fn begins_paragraph(self) -> bool {
+        use Prim as P;
+        self.is_skip(false)
+            || matches!(
+                self,
+                P::Char
+                    | P::UnHBox
+                    | P::UnHCopy
+                    | P::VRule
+                    | P::Accent
+                    | P::DiscretionaryOf
+                    | P::Hyphen
+                    | P::Space
+                    | P::NoBoundary
+            )
+    }
+
+    /// Whether it ends a paragraph.
+    pub fn needs_vertical(self) -> bool {
+        use Prim as P;
+        self.is_skip(true) || matches!(self, P::End | P::Dump | P::HRule | P::UnVBox | P::UnVCopy)
+    }
+
+    /// The place of a list such as `\parshape`, and how many numbers each line has.
+    pub fn shape(self) -> Option<(u32, usize)> {
+        Some(match self {
+            Prim::ParShape => (0, 2),
+            Prim::InterLinePenalties => (1, 1),
+            Prim::ClubPenalties => (2, 1),
+            Prim::WidowPenalties => (3, 1),
+            Prim::DisplayWidowPenalties => (4, 1),
+            _ => return None,
+        })
     }
 
     /// Whether it begins a condition.
