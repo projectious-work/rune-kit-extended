@@ -162,6 +162,7 @@ impl Systems {
                 TopologyChange::Place { .. } => "Moved into another group".into(),
                 TopologyChange::Rename { name, .. } => format!("Renamed to {name}"),
                 TopologyChange::Label { .. } => "Renamed the connection".into(),
+                _ => "Changed".into(),
             }
         });
         if let Some(said) = said {

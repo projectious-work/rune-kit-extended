@@ -53,6 +53,7 @@ impl Stamp {
 
 /// One act of a person in a session, as a value to send.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SessionChange {
     /// About the timer.
     Timer(TimerChange),

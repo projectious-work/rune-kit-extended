@@ -155,6 +155,7 @@ impl Networks {
                 NetworkChange::Move { nodes, .. } => format!("Moved {}", packages(nodes.len())),
                 NetworkChange::Rename { name, .. } => format!("Renamed to {name}"),
                 NetworkChange::Arrange(_) => "Arranged".into(),
+                _ => "Changed".into(),
             }
         });
         match change {

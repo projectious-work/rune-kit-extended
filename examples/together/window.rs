@@ -422,6 +422,7 @@ impl Desk {
                 }
                 self.open = false;
             }
+            _ => {}
         }
     }
 }

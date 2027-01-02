@@ -52,6 +52,8 @@ does not depend on them, so an application without them does not pay for them:
 | `sim` | simulation in fixed steps, with exact replay and physics |
 | `scene` | 2D and 3D scenes, 3D charts and glTF models, linked to the other views |
 
+These packages have version 0.1.0 and are [not stable yet](stability.md#packages-of-their-own).
+
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already
 do the job.

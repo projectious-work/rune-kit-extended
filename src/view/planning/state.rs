@@ -23,6 +23,7 @@ const TASKS: &str = "tasks";
 
 /// How much time a point of the axis is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Zoom {
     /// A column for each day.
     Day,

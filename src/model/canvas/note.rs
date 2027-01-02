@@ -49,6 +49,7 @@ impl Tag {
 
 /// The paper of a note.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Paper {
     /// As wide as high.
     #[default]
@@ -74,6 +75,7 @@ impl Paper {
 
 /// What someone says about a note without words.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ReactionSign {
     /// A thumb: agreed.
     #[default]
