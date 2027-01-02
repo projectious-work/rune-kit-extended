@@ -9,9 +9,8 @@ use rune_kit_extended::view::messages::{ChartMessages, Messages};
 use rune_kit_extended::view::tokens::ChartTokens;
 
 use crate::desk::{
-    Desk, Shown, apart, click_at, code, colorful, days, days_mut, described, everything, fixed,
-    heard, key, limit, nothing_leaves, one_tab_stop, pixels, press_and_hear, push_button, reach,
-    texts,
+    Desk, Shown, apart, click_at, code, colorful, days, days_mut, described, fixed, key, limit,
+    nothing_leaves, one_tab_stop, pixels, press_and_hear, push_button, reach, texts,
 };
 use crate::support::{press, settle};
 
@@ -262,18 +261,53 @@ fn cal003_a_day_without_a_value() {
             })
             .max();
         assert!(dot.unwrap() > 40, "no dot in a day without a value");
-        click_at(&mut rt, hollow);
-        let said = (heard(&mut rt) + &everything(&mut rt)).to_lowercase();
+        // The legend has the words too, so only what is announced counts: nothing on the day before.
+        reach(&mut rt, |s| days(s).current().is_some());
+        for _ in 0..5 {
+            press(&mut rt, Key::Down);
+        }
+        assert_eq!(days(&rt.state).current(), Some(later(closed, -1)));
+        let empty = |said: &str| {
+            let said = said.to_lowercase();
+            words.iter().any(|w| said.contains(w))
+        };
+        let (on, off) = (
+            press_and_hear(&mut rt, Key::Down),
+            press_and_hear(&mut rt, Key::Down),
+        );
+        assert!(empty(&on), "{words:?} is not announced: {on}");
         assert!(
-            words.iter().any(|w| said.contains(w)),
-            "{words:?} is not in {said}"
+            !empty(&off),
+            "a day with a value is said to have none: {off}"
+        );
+        // The row of the day in the table.
+        let sheet = days(&rt.state).sheet(&messages);
+        assert_eq!(sheet.rows.len(), 14);
+        let rows: Vec<_> = sheet.rows.iter().map(|row| format!("{row:?}")).collect();
+        assert!(
+            rows.iter()
+                .enumerate()
+                .all(|(at, row)| row.contains(&(56 + at).to_string()) != (at == 6)),
+            "the seventh day alone has no value: {rows:?}"
         );
         days_mut(&mut rt.state).set_table(true);
         settle(&mut rt);
-        let table = everything(&mut rt).to_lowercase();
+        let all: Vec<_> = rt
+            .elements()
+            .into_iter()
+            .filter_map(|e| Some((e.text?, e.rect[1] + e.rect[3] / 2.0)))
+            .collect();
+        let rows = all.iter().filter(|(text, _)| text.contains("12"));
+        let mut rows = rows.map(|(_, height)| {
+            let beside = all.iter().filter(|(_, other)| (other - height).abs() < 4.0);
+            beside
+                .map(|(text, _)| text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        });
         assert!(
-            words.iter().any(|w| table.contains(w)),
-            "{words:?} is not in the table {table}"
+            rows.any(|row| empty(&row)),
+            "{words:?} is not in the row of the day: {all:?}"
         );
     }
 }
@@ -512,10 +546,13 @@ fn cal010_what_is_reported() {
 /// `CAL-011`: the description says the range, the number of values, the lowest and the highest with their days.
 #[test]
 fn cal011_it_describes_itself() {
+    // Five values: no day and no value that the description can name has a 5.
     let values = [
         (day("2026-07-09"), 313.0),
         (day("2026-07-14"), 977.0),
-        (day("2026-07-22"), 555.0),
+        (day("2026-07-17"), 400.0),
+        (day("2026-07-22"), 600.0),
+        (day("2026-07-24"), 700.0),
     ];
     let mut rt =
         shown(DayValues::new(day("2026-07-03"), day("2026-07-28"), &values).unwrap()).open();
@@ -523,11 +560,7 @@ fn cal011_it_describes_itself() {
     for part in ["3", "28", "313", "9", "977", "14", "2026"] {
         assert!(said.contains(part), "{part} is not in {said}");
     }
-    let without: String = said.replace("313", "");
-    assert!(
-        without.contains('3'),
-        "the number of values is not in {said}"
-    );
+    assert!(said.contains('5'), "the number of values is not in {said}");
 }
 
 /// `CAL-012`: texts and colors come from the kit.

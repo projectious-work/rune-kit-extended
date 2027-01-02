@@ -409,6 +409,23 @@ fn bnd020_an_error_bar_reaches_over_its_range() {
     assert!(y_at(plot, 77.0) >= 0.0, "the axis reaches around the range");
 }
 
+/// `BND-020`: the axis reaches around the range on both sides, also below the values and below zero.
+#[test]
+fn bnd020_the_axis_reaches_below_a_low_value() {
+    for mark in [Mark::Bars, Mark::Points] {
+        let values = series("time", mark, all(&[40.0, 50.0]));
+        let spec = named(&["Old", "New"]).series(values.errors([Some((-35.0, 95.0)), None]));
+        let rt = Desk::spec(spec).open();
+        let plot = plot(&rt);
+        let (top, bottom) = (y_at(plot, 95.0), y_at(plot, -35.0));
+        let height = f64::from(plot.scene().size().1);
+        assert!(
+            top >= 0.0 && bottom <= height,
+            "{mark:?}: the range is at {top} to {bottom} of {height}"
+        );
+    }
+}
+
 /// `BND-020`: tooltip and table say the range with the value.
 #[test]
 fn bnd020_the_range_is_said_with_the_value() {

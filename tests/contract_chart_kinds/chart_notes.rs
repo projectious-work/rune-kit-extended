@@ -387,9 +387,24 @@ fn not014_a_note_has_a_sign_and_a_line() {
         );
     }
 
-    let list = texts(&with).join("\n");
-    for part in ["1", "Requests", "2", "Campaign"] {
-        assert!(list.contains(part), "{part} is not in {list}");
+    // The line in the list: what stands at the height of the text of the note.
+    let all = with.elements();
+    let campaign = all
+        .iter()
+        .find(|e| e.text.as_deref().is_some_and(|t| t.contains("Campaign")))
+        .unwrap()
+        .rect;
+    let height = campaign[1] + campaign[3] / 2.0;
+    let line: Vec<_> = all
+        .iter()
+        .filter(|e| e.rect[1] <= height && e.rect[1] + e.rect[3] >= height)
+        .filter_map(|e| e.text.clone())
+        .collect();
+    let line = line.join("\n");
+    assert!(line.contains("Requests"), "no series in {line}");
+    let found = crate::plane::numbers(&line);
+    for (part, number) in [("number", 1.0), ("place", 2.0)] {
+        assert!(found.contains(&number), "no {part} in {line}");
     }
     reach(&mut with, has_current);
     press(&mut with, Key::Right);
@@ -542,6 +557,54 @@ fn not020_changes_as_computed_by_hand() {
     }
     near(state.start(), 1.0, 1e-9);
     assert!(everything(&mut rt).contains("Since the fair"));
+}
+
+/// `NOT-020`: a line stands at the start, and the label of the host stands at it.
+#[test]
+fn not020_a_line_with_the_label_stands_at_the_start() {
+    let mut rt = indexed(regions(), 1.0).open();
+    let plot = index(&rt.state).chart().plot();
+    let origin = plot_origin(&rt, "c", plot);
+    let (start, other) = (
+        origin.0 + small(x_at(plot, 1.0)),
+        origin.0 + small(x_at(plot, 2.0)),
+    );
+    let height = plot.scene().size().1;
+    let label = rt
+        .elements()
+        .into_iter()
+        .find(|e| {
+            e.text
+                .as_deref()
+                .is_some_and(|t| t.contains("Since the fair"))
+        })
+        .expect("the label of the host")
+        .rect;
+    assert!(
+        label[0] - 16.0 <= start && start <= label[0] + label[2] + 16.0,
+        "the label is at {label:?}, the start at {start}"
+    );
+    let drawn = pixels(&mut rt);
+    // How strong a column of the picture is against the places beside it, without the series.
+    let strength = |x: f32| -> u32 {
+        (20_u16..)
+            .map(f32::from)
+            .take_while(|y| *y < height - 40.0)
+            .map(|y| {
+                let at = |dx: f32| drawn.at((x + dx, origin.1 + y));
+                let most = [-1.0, 0.0, 1.0]
+                    .map(|dx| apart(at(dx), at(6.0)))
+                    .into_iter();
+                most.max().unwrap()
+            })
+            .sum()
+    };
+    assert!(
+        f64::from(strength(start)) > f64::from(strength(other)) * 1.2,
+        "no line at the start: {} there, {} at another place",
+        strength(start),
+        strength(other)
+    );
 }
 
 fn has_value(s: &Desk) -> bool {

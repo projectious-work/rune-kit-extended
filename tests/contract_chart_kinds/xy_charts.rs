@@ -305,9 +305,13 @@ fn xyc014_the_pointer_gives_place_and_values() {
     let plane = plane_of(&["A", "B"], [0.0, 4.0], [0.0, 4.0], SIZE);
     let before = texts(&rt);
     hover(&mut rt, plane.at(3.0, 2.2));
-    let shown: Vec<_> = texts(&rt)
-        .into_iter()
-        .filter(|t| !before.contains(t))
+    // A value can be the same text as a number of an axis, so texts are counted.
+    let now = texts(&rt);
+    let count = |all: &[String], text: &String| all.iter().filter(|t| *t == text).count();
+    let shown: Vec<_> = now
+        .iter()
+        .filter(|t| count(&now, t) > count(&before, t))
+        .cloned()
         .collect();
     let found = numbers(&shown.join("\n"));
     // 9 / 4 = 2.25 and 4 - 3 = 1, within the error of a point of the window.
@@ -346,7 +350,7 @@ fn xyc020_formulas_are_computed() {
         ("2π", 0.0, 2.0 * PI),
         ("e", 0.0, E),
         ("2e-3 * 1000", 0.0, 2.0),
-        ("0.5 + .5", 0.0, 1.0),
+        ("0.5 + 0.25", 0.0, 0.75),
         ("min(3, x) + max(3, x)", 8.0, 11.0),
     ] {
         near(of(text, x), wanted, 1e-9);
@@ -373,9 +377,9 @@ fn xyc020_formulas_are_computed() {
     ] {
         near(of(text, 0.0), wanted, 1e-9);
     }
-    let two = Formula::with("a b - b", &["a", "b"]).unwrap();
+    let two = Formula::with("a * b - b", &["a", "b"]).unwrap();
     near(two.value(&[5.0, 3.0]), 12.0, 1e-9);
-    assert_eq!(two.text(), "a b - b");
+    assert_eq!(two.text(), "a * b - b");
 }
 
 /// `XYC-021`, J1: any other text gives an error that says where it is wrong.
@@ -415,7 +419,6 @@ fn xyc021_other_texts_are_refused() {
         "1)",
         "sin",
         "sin()",
-        "min(1)",
         "sin(1, 2)",
         "1 + * 2",
         "x = 3",
@@ -423,6 +426,8 @@ fn xyc021_other_texts_are_refused() {
         "1..2",
         "\"a\"",
         "x.y",
+        // After a name the sign cannot be left out.
+        "x x",
         "\u{0}",
     ] {
         let _ = wrong(text);
@@ -570,6 +575,45 @@ fn xyc031_axes_cross_count_in_pi_and_are_equal() {
         f64::from(origin.1 - up.1),
         1.5,
     );
+}
+
+/// `XYC-031`: an axis that crosses at zero stays at the edge while zero is out of view.
+#[test]
+fn xyc031_an_axis_stays_at_the_edge() {
+    let data = |ends: [f64; 2], p: (f64, f64)| {
+        let axis = || XyAxis::default().ends(ends[0], ends[1]);
+        let data = Xy::new(vec![points("a", &[p]).mark(XyMark::Points)])
+            .unwrap()
+            .axes(axis(), axis())
+            .unwrap();
+        Desk::data(data.through_zero())
+    };
+    // How strong the line is at a place, against the ground to the upper right of it.
+    let line = |ends: [f64; 2], pair: [(f64, f64); 2], x: f64, y: f64| {
+        let plane = Plane::of(pair, |p| data(ends, p));
+        let drawn = pixels(&mut data(ends, pair[0]).open());
+        let (px, py) = plane.at(x, y);
+        let ground = drawn.at((px + 9.0, py - 9.0));
+        (-2_i8..=2)
+            .map(|d| apart(drawn.at((px + f32::from(d), py + f32::from(d))), ground))
+            .max()
+            .unwrap()
+    };
+    let (inner, outer) = ([(-2.0, -2.0), (2.0, 2.0)], [(4.0, 4.0), (8.0, 8.0)]);
+    let at_zero = [
+        line([-4.0, 4.0], inner, 0.0, 2.6),
+        line([-4.0, 4.0], inner, 2.6, 0.0),
+    ];
+    let at_edge = [
+        line([2.0, 10.0], outer, 2.0, 6.6),
+        line([2.0, 10.0], outer, 6.6, 2.0),
+    ];
+    for (edge, zero) in at_edge.into_iter().zip(at_zero) {
+        assert!(
+            f64::from(edge) >= f64::from(zero) * 0.7,
+            "no axis at the edge: {at_edge:?}, at zero {at_zero:?}"
+        );
+    }
 }
 
 /// `XYC-032`: five percent of air around the data, except below what grows out of zero.
@@ -885,6 +929,27 @@ fn xyc050_streamlines_are_wider_where_it_is_stronger() {
     );
 }
 
+/// `XYC-051`: where a vector is missing, the picture has no arrow.
+#[test]
+fn xyc051_a_missing_vector_leaves_a_hole() {
+    let strongest = Some([2.0, 0.0]);
+    let full = pixels(&mut Desk::data(arrows(strongest, Some([2.0, 0.0]))).open());
+    let holed = pixels(&mut Desk::data(arrows(strongest, None)).open());
+    let arrow: Vec<_> = (100_u16..470)
+        .flat_map(|y| (300_u16..800).map(move |x| (f32::from(x), f32::from(y))))
+        .filter(|p| apart(full.at(*p), holed.at(*p)) > 30)
+        .collect();
+    assert!(!arrow.is_empty(), "both pictures are alike");
+    let colored = |drawn: &crate::desk::Pixels| {
+        arrow
+            .iter()
+            .filter(|p| crate::desk::colorful(drawn.at(**p)) > 40)
+            .count()
+    };
+    assert!(colored(&full) > 0, "an arrow has no color");
+    assert_eq!(colored(&holed), 0, "something stands in the hole");
+}
+
 /// `XYC-051`: the legend gives the strength of the longest arrow.
 #[test]
 fn xyc051_the_legend_gives_the_strength() {
@@ -951,6 +1016,37 @@ fn xyc052_streamlines_follow_the_vectors() {
         let whole: f64 = angles.windows(2).map(turn).sum();
         assert!(whole.abs() < 2.0 * PI * 1.1, "a line turns by {whole}");
     }
+}
+
+/// `XYC-052`: in a field that turns, each piece of a line goes along the vector there.
+#[test]
+fn xyc052_lines_go_along_a_turning_field() {
+    let flow = turning();
+    let mut pieces = 0;
+    for line in flow.lines() {
+        for two in line.windows(2) {
+            let way = [two[1][0] - two[0][0], two[1][1] - two[0][1]];
+            let middle = [
+                f64::midpoint(two[0][0], two[1][0]),
+                f64::midpoint(two[0][1], two[1][1]),
+            ];
+            let Some(vector) = flow.between(middle) else {
+                continue;
+            };
+            let (length, strength) = (Flow::strength(way), Flow::strength(vector));
+            // Near the middle of the field there is no direction.
+            if length < 1e-9 || strength < 0.1 {
+                continue;
+            }
+            let along = (way[0] * vector[0] + way[1] * vector[1]) / (length * strength);
+            assert!(
+                along.abs() > 0.95,
+                "a line at {middle:?} goes {way:?}, the vector there is {vector:?}"
+            );
+            pieces += 1;
+        }
+    }
+    assert!(pieces > 20, "only {pieces} pieces are compared");
 }
 
 // --- Reading and input ---

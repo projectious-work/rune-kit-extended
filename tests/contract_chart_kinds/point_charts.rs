@@ -633,6 +633,53 @@ fn ptc032_only_marked_lines_have_a_color() {
     );
 }
 
+/// `PTC-032`: of six marked lines five have the look of series, with patterns, and the sixth is gray.
+///
+/// The shapes at the ends are not compared, because the contract does not say where they stand.
+#[test]
+fn ptc032_five_marked_lines_look_like_series() {
+    let values = [15.0, 30.0, 45.0, 60.0, 75.0, 90.0];
+    let changes = values
+        .iter()
+        .zip(["aa", "bb", "cc", "dd", "ee", "ff"])
+        .map(|(value, key)| change(key, *value, *value).marked());
+    let mut rt = slopes(changes.collect()).sized(800.0, 700.0).open();
+    let (left, right) = (labels(&rt, "2020")[0].0, labels(&rt, "2024")[0].0);
+    let drawn = pixels(&mut rt);
+    let colored = |x: f32, y: f32| colorful(drawn.most_colorful((x, y), 6)) > 70;
+    let middle = f32::midpoint(left, right);
+    let heights: Vec<_> = values
+        .iter()
+        .map(|value| labels(&rt, &value.to_string())[0].1)
+        .collect();
+    let with_color: Vec<_> = heights
+        .iter()
+        .filter(|y| (-6_i8..=6).any(|dx| colored(middle + f32::from(dx), **y)))
+        .collect();
+    assert_eq!(with_color.len(), 5, "lines with a color at {with_color:?}");
+    // How much of the middle half of each line is drawn: a dashed line has gaps.
+    let quarter = (right - left) / 4.0;
+    let steps = || {
+        (0_u16..)
+            .map(f32::from)
+            .take_while(|x| *x < 2.0 * quarter)
+            .map(|x| left + quarter + x)
+    };
+    let drawn_part: Vec<_> = with_color
+        .iter()
+        .map(|y| {
+            let on =
+                |x: &f32| (-6_i8..=6).any(|dy| colorful(drawn.at((*x, **y + f32::from(dy)))) > 50);
+            steps().filter(on).count() * 100 / steps().count()
+        })
+        .collect();
+    let (least, most) = (drawn_part.iter().min(), drawn_part.iter().max());
+    assert!(
+        most.unwrap() - least.unwrap() > 10,
+        "all lines have one pattern, drawn in percent: {drawn_part:?}"
+    );
+}
+
 /// `PTC-033`: names and values stand at both ends, and a long name is shortened.
 #[test]
 fn ptc033_names_stand_at_both_ends() {

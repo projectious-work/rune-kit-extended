@@ -2,11 +2,12 @@
 
 use rune_kit_extended::model::chart::{
     AxisKind, AxisSpec, BandSample, Bubble, ChartSpec, Dumbbell, Dumbbells, EventRow, Events,
-    Funnel, Gauge, Goal, Goals, Live, Mark, Polar, PolarMark, PolarSeries, Radar, RadarAxis,
-    Series, SpecialData, SpecialSeries, Stacking, Stage, Trend, Xy, XyAxis, XyMark, XySeries,
+    Formula, Funnel, Gauge, Goal, Goals, Live, Mark, Polar, PolarMark, PolarSeries, Radar,
+    RadarAxis, Series, SpecialData, SpecialSeries, Stacking, Stage, Trend, Xy, XyAxis, XyMark,
+    XySeries,
 };
 use rune_kit_extended::model::map::{MapItem, MapPlace, MapShapes, MapSpec};
-use rune_kit_extended::model::plot::{PlotState, Primitive, Sample, Window};
+use rune_kit_extended::model::plot::{PaintRole, PlotState, Primitive, Sample, Window};
 use rune_kit_extended::rune::{Cursor, Key, Mods, Runtime, TouchPhase};
 use rune_kit_extended::view::charts::{
     ChartEvent, ChartState, MovedPart, SpecialItem, SpecialMove, ValueMove,
@@ -285,6 +286,12 @@ fn drv010_values_go_in_steps() {
         assert!(digits(found) <= 2, "{found}");
         near(found, wanted, 0.011);
     }
+    // Seven digits in the data, of which six count, while a point is worth less than a millionth.
+    for part in [0.313, 0.527] {
+        let (found, wanted, _) = dragged([0.000_002_5, 0.000_008_4, 0.000_004_1], part);
+        assert!(digits(found) <= 6, "{found}");
+        near(found, wanted, 1.1e-6);
+    }
     // Large numbers: a point is worth thousands, so a step is the next one of 1, 2, 5 above it.
     for part in [0.313, 0.527, 0.871] {
         let (found, wanted, point) = dragged([200_000.0, 1_400_001.0, 300_000.0], part);
@@ -308,7 +315,10 @@ fn drv010_values_go_in_steps() {
 /// `DRV-012`, J2: Alt and an arrow go one step, of about four points.
 #[test]
 fn drv012_keys_go_one_step() {
-    let mut rt = Desk::spec(quarters()).moving().open();
+    // With a digit after the point the data allow steps of less than 1, so the points decide.
+    let costs = series("costs", Mark::Bars, all(&[20.5, 40.5, 30.5]));
+    let spec = named(&["Q1", "Q2", "Q3"]).series(costs);
+    let mut rt = Desk::spec(spec).moving().open();
     reach(&mut rt, has_current);
     press(&mut rt, Key::Right);
     for (key, larger) in [
@@ -489,6 +499,94 @@ fn drv020_bars_follow_in_every_arrangement() {
     );
 }
 
+/// The three values of a series of points, lines or an area, in the order of their categories.
+fn three_of(plot: &PlotState, series: u8, lying: bool) -> Vec<[f32; 2]> {
+    let mine =
+        |role: PaintRole| matches!(role, PaintRole::Series(n) | PaintRole::Area(n) if n == series);
+    let by_sign = signs(plot).into_iter().filter(|s| mine(s.0)).map(|s| s.1);
+    let by_line = crate::desk::lines(plot).into_iter().filter(|l| mine(l.0));
+    let by_area = crate::desk::fills(plot).into_iter().filter(|f| mine(f.0));
+    let ways = [
+        by_sign.collect::<Vec<_>>(),
+        by_line.flat_map(|l| l.1).collect(),
+        by_area.flat_map(|f| f.1.0).collect(),
+    ];
+    for mut way in ways {
+        let across = usize::from(lying);
+        way.sort_by(|a, b| a[across].total_cmp(&b[across]));
+        way.dedup_by(|a, b| (a[across] - b[across]).abs() < 0.5);
+        if way.len() == 3 {
+            return way;
+        }
+    }
+    panic!("the series {series} has no three values in the picture")
+}
+
+/// Drags the middle of three values to the height of its neighbor and expects the value of this one.
+fn to_its_neighbor(name: &str, spec: ChartSpec, at: u8, values: [f64; 3], lying: bool) {
+    let mut rt = Desk::spec(spec).moving().open();
+    let places = three_of(plot(&rt), at, lying);
+    let mut target = places[1];
+    target[usize::from(!lying)] = places[0][usize::from(!lying)];
+    let (from, to) = (in_window(&rt, places[1]), in_window(&rt, target));
+    drag(&mut rt, from, to);
+    assert_eq!(rt.state.moved.len(), 1, "{name}: {:?}", rt.state.moved);
+    let moved = one_move(&rt);
+    assert_eq!((moved.index, y(moved.from)), (1, values[1]), "{name}");
+    assert!(
+        (y(moved.to) - values[0]).abs() <= 1.5,
+        "{name}: {} instead of {}",
+        y(moved.to),
+        values[0]
+    );
+    near(moved.to.x, moved.from.x, 1e-9);
+}
+
+/// `DRV-020`, `DRV-021`: points lying and to the left, and lines and areas in stacks, in shares and on a
+/// second axis follow the pointer. Equal heights of two places mean equal values there, because the
+/// other series is the same everywhere.
+#[test]
+fn drv020_points_lines_and_areas_follow_in_their_arrangements() {
+    let values = [30.0, 60.0, 30.0];
+    let names = || named(&["A", "B", "C"]);
+    let level = |mark| series("level", mark, all(&[60.0, 60.0, 60.0]));
+    let points = || names().series(series("v", Mark::Points, all(&values)));
+    to_its_neighbor("points, lying", points().horizontal(), 0, values, true);
+    to_its_neighbor("points, to the left", points().leftward(), 0, values, true);
+    for mark in [Mark::Line, Mark::Area] {
+        let moving = || series("v", mark, all(&values));
+        for (name, stacking) in [("values", Stacking::Values), ("shares", Stacking::Shares)] {
+            let spec = names().series(moving()).series(level(mark));
+            to_its_neighbor(
+                &format!("{mark:?} in {name}"),
+                spec.stacked(stacking).stacked_marks(&[mark]),
+                0,
+                values,
+                false,
+            );
+        }
+        let spec = names().series(level(mark)).series(moving());
+        to_its_neighbor(
+            &format!("{mark:?} on another"),
+            spec.stacked(Stacking::Values).stacked_marks(&[mark]),
+            1,
+            values,
+            false,
+        );
+        let spec = names()
+            .second_y(AxisSpec::new("", AxisKind::Linear))
+            .series(series("bars", Mark::Bars, all(&[5.0, 5.0, 5.0])))
+            .series(moving().on_second_axis());
+        to_its_neighbor(
+            &format!("{mark:?} on a second axis"),
+            spec,
+            1,
+            values,
+            false,
+        );
+    }
+}
+
 /// Drags a value of a chart with an axis of numbers by points and gives the move with the scale.
 fn point_dragged(spec: ChartSpec, at: (f64, f64), by: (f32, f32)) -> (ValueMove, f64, f64) {
     let mut rt = Desk::spec(spec).moving().open();
@@ -565,8 +663,23 @@ fn drv022_values_stay_above_zero_and_keep_their_sign() {
         .series(series("gain", Mark::Bars, all(&[-20.0, -30.0, -10.0])))
         .stacked(Stacking::Values);
     for (which, positive) in [(0, true), (1, false)] {
+        // A way of a third of the bar hands one value over, with the sign that it had.
         let mut rt = Desk::spec(stack.clone()).moving().open();
         let [x, top, w, h] = bars(plot(&rt))[which][1];
+        let (y_end, inwards) = if positive {
+            (top + 0.5, h / 3.0)
+        } else {
+            (top + h - 0.5, -h / 3.0)
+        };
+        let end = in_window(&rt, [x + w / 2.0, y_end]);
+        drag(&mut rt, end, (end.0, end.1 + inwards));
+        let moved = one_move(&rt);
+        assert!(
+            y(moved.to) != 0.0 && (y(moved.to) > 0.0) == positive,
+            "{moved:?}"
+        );
+
+        let mut rt = Desk::spec(stack.clone()).moving().open();
         let end = in_window(
             &rt,
             [
@@ -630,6 +743,12 @@ fn drv023_computed_banded_and_live_values_do_not_move() {
     let mut rt = Desk::new(crate::desk::Shown::Core(Box::new(state)))
         .moving()
         .open();
+    let plot = plot(&rt);
+    let from = in_window(&rt, [small(x_at(plot, 1.0)), small(y_at(plot, 50.0))]);
+    hover(&mut rt, from);
+    assert_ne!(rt.cursor(), Cursor::Grab);
+    drag(&mut rt, from, (from.0, from.1 + 80.0));
+    assert!(rt.state.moved.is_empty(), "{:?}", rt.state.moved);
     reach(&mut rt, has_current);
     press(&mut rt, Key::Right);
     alt_press(&mut rt, Key::Up);
@@ -980,9 +1099,11 @@ fn drv040_values_stop_at_the_ends() {
     let mut rt = for_a_finger(data());
     let from = grip(&rt);
     swipe(&mut rt, from, (from.0, 1.0), 10.0);
-    for moved in &rt.state.special_moved {
-        assert!(moved.to <= top + (top - bottom) / 2.0 + 1e-9, "{moved:?}");
-    }
+    let moved = one_special(&rt);
+    assert!(
+        moved.to > 10.0 && moved.to <= top + (top - bottom) / 2.0 + 1e-9,
+        "{moved:?}"
+    );
     let fixed = data()
         .axes(XyAxis::default(), XyAxis::default().ends(0.0, 12.0))
         .unwrap();
@@ -1008,6 +1129,70 @@ fn drv040_a_value_follows_the_finger() {
     );
     swipe(&mut rt, at_60, to, 10.0);
     near(one_special(&rt).to, 40.0, 1.0);
+}
+
+/// `DRV-040`, `DRV-020`: values of funnels, radars, polar charts and events follow the finger along their
+/// scale. Where a value of 40 stands is read from a chart that has it.
+#[test]
+fn drv040_every_kind_follows_the_finger() {
+    fn funnel(value: f64) -> SpecialData {
+        Funnel::new(vec![
+            Stage::new("a", "A", 90.0),
+            Stage::new("b", "B", value),
+        ])
+        .unwrap()
+        .into()
+    }
+    fn radar(value: f64) -> SpecialData {
+        let axes = ["X", "Y", "Z"].map(|t| RadarAxis::new(t).scale(0.0, 100.0));
+        let values = vec![Some(value), Some(45.0), Some(50.0)];
+        Radar::new(axes.to_vec(), vec![SpecialSeries::new("a", "A", values)])
+            .unwrap()
+            .into()
+    }
+    fn polar(value: f64) -> SpecialData {
+        let values = vec![(0.0, Some(value)), (120.0, Some(45.0)), (240.0, Some(50.0))];
+        Polar::new(vec![PolarSeries::new("a", "A", PolarMark::Line, values)])
+            .unwrap()
+            .scale(0.0, 100.0)
+            .unwrap()
+            .into()
+    }
+    fn events(value: f64) -> SpecialData {
+        let row = EventRow::new("a", "A", vec![10.0, value, 100.0]);
+        Events::new(vec![row], AxisKind::Linear).unwrap().into()
+    }
+    type Make = fn(f64) -> SpecialData;
+    let kinds: [(&str, Make, usize); 4] = [
+        ("funnel", funnel, 1),
+        ("radar", radar, 0),
+        ("polar", polar, 0),
+        ("events", events, 1),
+    ];
+    for (name, data, steps) in kinds {
+        let open = |value: f64| {
+            let mut rt = for_a_finger(data(value));
+            for _ in 0..steps {
+                press(&mut rt, Key::Right);
+            }
+            rt
+        };
+        let to = grip(&open(40.0));
+        let mut rt = open(60.0);
+        let from = grip(&rt);
+        assert!(
+            (from.0 - to.0).hypot(from.1 - to.1) > 5.0,
+            "{name}: 40 and 60 stand at one place"
+        );
+        swipe(&mut rt, from, to, 10.0);
+        let moved = one_special(&rt);
+        assert_eq!(moved.from, 60.0, "{name}");
+        assert!(
+            (moved.to - 40.0).abs() <= 2.0,
+            "{name}: {} instead of 40",
+            moved.to
+        );
+    }
 }
 
 /// The middle and the radius of the circle through three places.
@@ -1150,18 +1335,29 @@ fn drv043_both_values_of_an_item_move() {
     }
 }
 
-/// `DRV-044`, `DRV-040`: functions do not move; points of an XY chart move up and down only.
+/// `DRV-044`, `DRV-040`: functions and rules, such as a formula and a course, do not move; points of an XY
+/// chart move up and down only.
 #[test]
 fn drv044_functions_do_not_move() {
-    let data = Xy::new(vec![XySeries::function("a", "A", |x| x).within(0.0, 10.0)]).unwrap();
-    let mut rt = Desk::data(data).moving().open();
-    for _ in 0..6 {
-        press(&mut rt, Key::Tab);
-        press(&mut rt, Key::End);
-        alt_press(&mut rt, Key::Up);
+    let rules = [
+        XySeries::function("a", "A", |x| x).within(0.0, 10.0),
+        XySeries::formula("b", Formula::new("x / 2").unwrap()).within(0.0, 10.0),
+        XySeries::course("c", "C", [0.0, 10.0], |t| [t, t * t / 10.0]),
+    ];
+    for rule in rules {
+        let mut rt = Desk::data(Xy::new(vec![rule]).unwrap()).moving().open();
+        for _ in 0..6 {
+            press(&mut rt, Key::Tab);
+            press(&mut rt, Key::End);
+            alt_press(&mut rt, Key::Up);
+        }
+        assert!(
+            rt.state.special_moved.is_empty(),
+            "{:?}",
+            rt.state.special_moved
+        );
+        assert_eq!(open_hand(&mut rt), None);
     }
-    assert!(rt.state.special_moved.is_empty());
-    assert_eq!(open_hand(&mut rt), None);
 
     let points =
         XySeries::new("a", "A", vec![(3.0, Some(20.0)), (7.0, Some(40.0))]).mark(XyMark::Points);
@@ -1261,12 +1457,12 @@ fn drv051_a_place_stays_on_the_map() {
         let mut rt = depot(start);
         let from = grip(&rt);
         swipe(&mut rt, from, to, 10.0);
-        for moved in &rt.state.place_moved {
-            assert!(
-                (-180.0..=180.0).contains(&moved.to[0]) && (-90.0..=90.0).contains(&moved.to[1]),
-                "{moved:?}"
-            );
-        }
+        // The contract does not say how far north and south the map goes, so the poles are the limit.
+        let (_, end) = place_moved(&rt);
+        assert!(
+            (-180.0..=180.0).contains(&end[0]) && (-90.0..=90.0).contains(&end[1]),
+            "from {start:?} to {end:?}"
+        );
     }
     let mut rt = depot([180.0, 10.0]);
     alt_press(&mut rt, Key::Right);

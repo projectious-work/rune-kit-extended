@@ -355,6 +355,54 @@ fn cbu005_too_many_places_or_series() {
     );
 }
 
+/// `CBU-005`, `limits`: 6 rings, 24 slices and a field of 2 to 400 on each side, and not one more.
+#[test]
+fn cbu005_rings_slices_and_fields() {
+    let count = |gap: Option<RecipeGap>| match gap {
+        Some(RecipeGap::TooMany { count, limit, .. }) => (count, limit),
+        Some(RecipeGap::TooFew { count, least, .. }) => (count, least),
+        other => panic!("{other:?}"),
+    };
+    let rings = recipe(
+        ChartChoice::Rings,
+        &[(Role::X, "x"), (Role::Y, "y"), (Role::Group, "g")],
+    );
+    build(&rings, &many(3, 6));
+    assert_eq!(count(rings.build("Chart", &many(3, 7)).err()), (7, 6));
+    let slices = recipe(ChartChoice::Pie, &[(Role::X, "x"), (Role::Y, "y")]);
+    build(&slices, &many(24, 1));
+    assert_eq!(count(slices.build("Chart", &many(25, 1)).err()), (25, 24));
+
+    let field = recipe(
+        ChartChoice::Contours,
+        &[(Role::X, "x"), (Role::Y, "y"), (Role::Height, "h")],
+    );
+    let grid = |columns: u16, rows: u16| {
+        let all: Vec<_> = (0..columns)
+            .flat_map(|x| (0..rows).map(move |y| (f64::from(x), f64::from(y))))
+            .collect();
+        let of = |f: fn(&(f64, f64)) -> f64| all.iter().map(f).collect::<Vec<_>>();
+        BuilderTable::new(vec![
+            values("x", "X", &of(|p| p.0)),
+            values("y", "Y", &of(|p| p.1)),
+            values("h", "H", &of(|p| p.0 + p.1)),
+        ])
+        .unwrap()
+    };
+    for (columns, rows) in [(2, 2), (400, 2), (2, 400)] {
+        build(&field, &grid(columns, rows));
+    }
+    for (columns, rows, wanted) in [
+        (1, 3, (1, 2)),
+        (3, 1, (1, 2)),
+        (401, 2, (401, 400)),
+        (2, 401, (401, 400)),
+    ] {
+        let gap = field.build("Chart", &grid(columns, rows)).err();
+        assert_eq!(count(gap), wanted, "{columns} by {rows}");
+    }
+}
+
 /// `CBU-005`: too few axes of a radar chart, the ends of a slope chart, a long calendar and huge sums.
 #[test]
 fn cbu005_other_gaps() {
@@ -1153,6 +1201,120 @@ fn cbu014_every_choice_by_keyboard() {
                 rt.state.builder.len(),
                 1,
                 "{name} cannot be chosen by keyboard"
+            );
+        }
+    }
+}
+
+/// What of a recipe differs from another one of the same kind.
+fn differs(a: &Recipe, b: &Recipe) -> BTreeSet<String> {
+    let roles = [
+        Role::X,
+        Role::Y,
+        Role::Group,
+        Role::Size,
+        Role::Second,
+        Role::Height,
+        Role::High,
+        Role::Low,
+        Role::Open,
+        Role::Volume,
+    ];
+    let mut all: BTreeSet<_> = roles
+        .into_iter()
+        .filter(|role| a.column(*role) != b.column(*role))
+        .map(|role| format!("{role:?}"))
+        .collect();
+    for (name, differs) in [
+        ("toward", a.toward != b.toward),
+        ("axis", a.second_axis != b.second_axis),
+    ] {
+        if differs {
+            all.insert(name.to_owned());
+        }
+    }
+    all
+}
+
+/// `CBU-014`, `CBU-061`: every role and every other choice of a kind can be changed by keyboard. The
+/// test goes through all tab stops, because the contract does not say how each choice is named.
+#[test]
+fn cbu014_every_role_by_keyboard() {
+    let (amount, pieces) = ((Role::X, "amount"), (Role::Y, "pieces"));
+    let stock = prices(["Time", "Open", "High", "Low", "Close", "Volume"]);
+    let cases = [
+        (
+            recipe(
+                ChartChoice::Bars,
+                &[
+                    (Role::X, "region"),
+                    (Role::Y, "amount"),
+                    (Role::Group, "product"),
+                ],
+            ),
+            orders(),
+            vec!["X", "Y", "Group", "toward"],
+        ),
+        (
+            recipe(
+                ChartChoice::Points,
+                &[amount, pieces, (Role::Size, "pieces")],
+            ),
+            orders(),
+            vec!["X", "Y", "Size"],
+        ),
+        (
+            recipe(
+                ChartChoice::Combination,
+                &[
+                    (Role::X, "region"),
+                    (Role::Y, "amount"),
+                    (Role::Second, "pieces"),
+                ],
+            ),
+            orders(),
+            vec!["Second", "axis"],
+        ),
+        (
+            recipe(
+                ChartChoice::Contours,
+                &[amount, pieces, (Role::Height, "pieces")],
+            ),
+            orders(),
+            vec!["X", "Y", "Height"],
+        ),
+        (
+            Recipe::new(ChartChoice::Stock).fitted(&stock),
+            stock,
+            vec!["High", "Low", "Y", "Open", "Volume"],
+        ),
+    ];
+    for (recipe, table, wanted) in cases {
+        let mut found = BTreeSet::new();
+        for stop in 1..=18 {
+            // The chosen line can be the last one, so go down in one window and up in another.
+            for key in [Key::Down, Key::Up] {
+                let mut state = BuilderState::new("c", "Built", table.clone()).unwrap();
+                state.set_recipe(recipe.clone());
+                let mut rt = Desk::new(Shown::Builder(Box::new(state))).open();
+                for _ in 0..stop {
+                    press(&mut rt, Key::Tab);
+                }
+                press(&mut rt, Key::Enter);
+                press(&mut rt, key);
+                press(&mut rt, Key::Enter);
+                let now = builder(&rt.state).recipe();
+                // Another kind brings columns of its own.
+                if now.chart == recipe.chart {
+                    found.append(&mut differs(now, &recipe));
+                }
+            }
+        }
+        for wanted in wanted {
+            assert!(
+                found.contains(wanted),
+                "{wanted} of {:?} cannot be changed by keyboard, only {found:?}",
+                recipe.chart
             );
         }
     }

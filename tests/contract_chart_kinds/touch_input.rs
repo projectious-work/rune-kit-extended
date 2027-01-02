@@ -627,6 +627,7 @@ fn tch021_one_finger_scrolls_the_views() {
             .take(3)
             .collect();
         drop(rt);
+        assert!(!controls.is_empty(), "{name} has no control to start on");
         for control in controls {
             let (_, mut rt) = others()
                 .into_iter()
@@ -636,14 +637,15 @@ fn tch021_one_finger_scrolls_the_views() {
                 control[0] + (control[2] / 2.0).min(20.0),
                 control[1] + control[3] / 2.0,
             );
+            let before = places(&rt);
             swipe(&mut rt, from, (from.0 + 4.0, from.1 - 120.0), 50.0);
-            let pressed = rt.state.events.iter().any(|e| {
-                ["Activated", "CurrentChanged", "Opened", "Selected"]
-                    .iter()
-                    .any(|p| e.starts_with(p))
-            });
+            let way = went(&before, &places(&rt));
             assert!(
-                !pressed,
+                name == "roadmap" || way.1 < -40.0,
+                "{name} does not scroll from a control at {from:?}: {way:?}"
+            );
+            assert!(
+                rt.state.events.iter().all(|e| e.starts_with("Scrolled")),
                 "a control of {name} is pressed by a drag: {:?}",
                 rt.state.events
             );
@@ -690,14 +692,18 @@ fn tch030_rows_and_controls_have_room_for_a_finger() {
         assert!(row[3] >= size - 0.1, "the row {task} is {} high", row[3]);
     }
     tap_row(&mut rt, "t1");
-    let small_ones: Vec<_> = rt
+    let controls: Vec<_> = rt
         .elements()
         .into_iter()
         .filter(|e| {
             e.role == "button" && e.key.as_deref().is_some_and(|k| k.starts_with("p/edit/"))
         })
-        .filter(|e| e.rect[2] < size - 0.1 || e.rect[3] < size - 0.1)
         .map(|e| (e.key, e.rect))
+        .collect();
+    assert!(!controls.is_empty(), "a chosen task has no controls");
+    let small_ones: Vec<_> = controls
+        .iter()
+        .filter(|(_, r)| r[2] < size - 0.1 || r[3] < size - 0.1)
         .collect();
     assert!(small_ones.is_empty(), "{small_ones:?}");
     assert!(has(&mut rt, "Plan"));

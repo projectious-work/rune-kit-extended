@@ -1028,6 +1028,35 @@ fn spr043_small_parts_stand_beside_the_circle() {
     );
 }
 
+/// `SPR-043`: the small parts are one gray slice in the circle.
+#[test]
+fn spr043_the_slice_of_the_small_parts_is_gray() {
+    // The gray colors that cover an area, the ground among them.
+    let grays = |data: Pie| {
+        let drawn = pixels(&mut Desk::data(data).open());
+        let mut all = std::collections::BTreeMap::<[u8; 4], usize>::new();
+        for y in 40_u16..500 {
+            for x in 0_u16..800 {
+                let color = drawn.at((f32::from(x), f32::from(y)));
+                if colorful(color) <= 40 {
+                    *all.entry(color).or_default() += 1;
+                }
+            }
+        }
+        all.retain(|_, count| *count > 300);
+        all
+    };
+    let plain = grays(languages());
+    for shown in [PieRest::Pie, PieRest::Bar] {
+        // From the third part on: 90 and 60 of 1000 books, which is 15 percent.
+        let with = grays(languages().rest(2, shown).unwrap());
+        assert!(
+            with.keys().any(|color| !plain.contains_key(color)),
+            "no gray slice: {with:?}, without small parts {plain:?}"
+        );
+    }
+}
+
 /// `SPR-044`: a slice can be pulled out; missing and negative values have no slice and are named in the table.
 #[test]
 fn spr044_pulled_missing_and_negative_slices() {
