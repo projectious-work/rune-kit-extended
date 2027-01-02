@@ -155,11 +155,14 @@ fn lnd030_the_forest_grows_shows_its_places_and_is_measured() {
         clock += 0.05;
         frames.frame(Drawn::default());
         app.forest.frame(clock);
-        assert!(clock < begun + 60.0, "{}", app.forest.words());
+        assert!(clock < begun + 130.0, "{}", app.forest.words());
     }
     let report = app.forest.report();
-    assert_eq!(report.lines().count(), 8, "{report}");
-    assert!(report.contains("By the lake | 20.0 | 50.00"), "{report}");
+    assert_eq!(report.lines().count(), 14, "{report}");
+    for time in ["Noon", "Morning"] {
+        let line = format!("{time} | By the lake | 20.0 | 50.00");
+        assert!(report.contains(&line), "{report}");
+    }
 
     app.forest.tour = 2.5 * STAY;
     let stage = app.stage.clone();

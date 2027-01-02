@@ -8,7 +8,7 @@
 
 ## J2 Measure
 
-1. Choose a detail and a number of trees, then Measure; wait 40 seconds (`LND-031`).
+1. Choose a detail and a number of trees, then Measure; wait two minutes (`LND-031`, `LND-034`).
 2. Choose "Copy the result" and paste it somewhere (`LND-032`).
 
 ## Verification
@@ -24,3 +24,4 @@
 | `LND-021` | test | Unit test of `draw/wgsl.rs` |
 | `LND-022` | inspection | `src/land/`: no file is read, and the package names no new dependency |
 | `LND-030`, `LND-031`, `LND-032`, `LND-033` | test | `tests/gallery.rs`, J1, J2 |
+| `LND-034` | test | `tests/land.rs` with a software driver, J2 |

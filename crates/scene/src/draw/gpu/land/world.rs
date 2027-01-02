@@ -296,7 +296,12 @@ impl Painter<'_> {
                 .get(at as usize * GRADES)
                 .and_then(Option::as_ref)
             {
-                let mut pass = pass(f.encoder, &[&large[0], &large[1]], Some((&depth, 0.0)));
+                let mut pass = pass(
+                    f.encoder,
+                    &[&large[0], &large[1]],
+                    Some((&depth, 0.0)),
+                    None,
+                );
                 pass.set_pipeline(&self.pipelines.paint);
                 pass.set_bind_group(0, &self.frame, &[]);
                 pass.set_bind_group(1, &self.pictures, &[]);
@@ -336,7 +341,7 @@ impl Painter<'_> {
                 ..Default::default()
             });
             let larger = group(f.device, &self.pipelines.halve_layout, &[reads(&from)]);
-            let mut pass = pass(f.encoder, &[&to], None);
+            let mut pass = pass(f.encoder, &[&to], None, None);
             pass.set_pipeline(&self.pipelines.halve);
             pass.set_bind_group(0, &self.frame, &[]);
             pass.set_bind_group(1, &larger, &[]);

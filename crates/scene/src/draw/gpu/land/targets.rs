@@ -75,6 +75,18 @@ pub(super) fn pass<'a>(
     encoder: &'a mut wgpu::CommandEncoder,
     colors: &[&wgpu::TextureView],
     depth: Option<(&wgpu::TextureView, f32)>,
+    times: Option<wgpu::RenderPassTimestampWrites<'_>>,
+) -> wgpu::RenderPass<'a> {
+    open(encoder, colors, depth, times, false)
+}
+
+/// A pass that clears its targets, or goes on with what they hold.
+pub(super) fn open<'a>(
+    encoder: &'a mut wgpu::CommandEncoder,
+    colors: &[&wgpu::TextureView],
+    depth: Option<(&wgpu::TextureView, f32)>,
+    times: Option<wgpu::RenderPassTimestampWrites<'_>>,
+    goes_on: bool,
 ) -> wgpu::RenderPass<'a> {
     let colors: Vec<_> = colors
         .iter()
@@ -84,7 +96,11 @@ pub(super) fn pass<'a>(
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    load: if goes_on {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                    },
                     store: wgpu::StoreOp::Store,
                 },
             })
@@ -97,13 +113,17 @@ pub(super) fn pass<'a>(
             wgpu::RenderPassDepthStencilAttachment {
                 view,
                 depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(clear),
+                    load: if goes_on {
+                        wgpu::LoadOp::Load
+                    } else {
+                        wgpu::LoadOp::Clear(clear)
+                    },
                     store: wgpu::StoreOp::Store,
                 }),
                 stencil_ops: None,
             }
         }),
-        timestamp_writes: None,
+        timestamp_writes: times,
         occlusion_query_set: None,
         multiview_mask: None,
     })

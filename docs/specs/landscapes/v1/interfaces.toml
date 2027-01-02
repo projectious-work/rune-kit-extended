@@ -14,6 +14,10 @@ LandDetail = "{ pixels, reach, grass, shadows, air }; HIGH, MEDIUM, LOW; with_pi
 [scene]
 Scene3 = "set_landscape(Option<(Arc<Landscape>, Weather)>) -> Result<(), SceneError>, landscape()"
 
+[stage]
+Stage = "time_landscapes(on), landscape_times() -> Option<LandTimes>"
+LandTimes = "{ frames, shadows, trees, plants, grass, ground, light, finish }"
+
 [limits]
 MAX_TREES = 12000000
 

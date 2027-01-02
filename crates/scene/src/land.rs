@@ -156,6 +156,29 @@ impl Landscape {
     }
 }
 
+/// How many milliseconds the graphics card worked on each step of a landscape, on average. While
+/// this is measured, the steps are drawn one after the other, so a frame takes a little longer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct LandTimes {
+    /// How many frames count.
+    pub frames: u32,
+    /// The pictures of shadows, including those of far places.
+    pub shadows: f32,
+    /// Trees, near ones and the pictures of far ones.
+    pub trees: f32,
+    /// Smaller plants, stones and wood on the ground.
+    pub plants: f32,
+    /// Blades of grass.
+    pub grass: f32,
+    /// The ground and the water.
+    pub ground: f32,
+    /// Light, shade in corners and the air.
+    pub light: f32,
+    /// The calm picture from many.
+    pub finish: f32,
+}
+
 /// How finely a landscape is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]

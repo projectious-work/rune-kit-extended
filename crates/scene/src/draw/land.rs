@@ -11,7 +11,7 @@ use super::solid::Drawing3;
 use crate::land::ground::{Map, WATER};
 use crate::land::models::{GRADES, TREES, small};
 use crate::land::woods::{BED, BLOCK, BLOCKS, Block, LAND, Plant, bed};
-use crate::land::{Landscape, Weather};
+use crate::land::{LandTimes, Landscape, Weather};
 
 /// Pictures of shadows, from the nearest to the widest.
 pub(crate) const SHADES: usize = 3;
@@ -25,6 +25,73 @@ const TREE_ENDS: [f32; GRADES] = [32.0, 75.0, 140.0];
 const FADE: f32 = 0.16;
 /// How high the closed tops of far trees stand, in parts of a usual tree.
 const TOPS: f32 = 15.0;
+
+/// A step of drawing a landscape.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    Shadows,
+    Trees,
+    Plants,
+    Grass,
+    Ground,
+    Light,
+    Finish,
+}
+
+pub(crate) const STEPS: usize = 7;
+
+/// The times of the steps, while somebody wants them.
+#[derive(Debug, Default)]
+pub(crate) struct Timing {
+    pub(crate) on: bool,
+    /// Goes up with every new beginning; what belongs to an older one does not count.
+    pub(crate) round: u32,
+    frames: u32,
+    /// Milliseconds.
+    sums: [f64; STEPS],
+}
+
+impl Timing {
+    pub(crate) fn set(&mut self, on: bool) {
+        let round = self.round.wrapping_add(1);
+        *self = Timing {
+            on,
+            round,
+            ..Timing::default()
+        };
+    }
+
+    /// Adds a frame: the start and the end of each pass, `period` nanoseconds each tick. The card
+    /// may begin a pass before the last one ends, and no time counts twice.
+    pub(crate) fn add(&mut self, steps: &[Step], ticks: &[u64], period: f64) {
+        let mut last = 0;
+        for (step, own) in steps.iter().zip(ticks.chunks_exact(2)) {
+            let [start, end] = [own[0].max(last), own[1]];
+            if let Some(sum) = self.sums.get_mut(*step as usize) {
+                *sum += end.saturating_sub(start) as f64 * period / 1e6;
+            }
+            last = last.max(end);
+        }
+        self.frames += 1;
+    }
+
+    pub(crate) fn times(&self) -> Option<LandTimes> {
+        let of = |step: Step| {
+            let sum = self.sums.get(step as usize).copied().unwrap_or(0.0);
+            (sum / f64::from(self.frames)) as f32
+        };
+        (self.frames > 0).then(|| LandTimes {
+            frames: self.frames,
+            shadows: of(Step::Shadows),
+            trees: of(Step::Trees),
+            plants: of(Step::Plants),
+            grass: of(Step::Grass),
+            ground: of(Step::Ground),
+            light: of(Step::Light),
+            finish: of(Step::Finish),
+        })
+    }
+}
 
 /// One landscape in a scene, as the host wants to see it.
 #[derive(Clone, Debug)]

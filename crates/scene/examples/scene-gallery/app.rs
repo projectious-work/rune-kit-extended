@@ -83,8 +83,10 @@ pub struct App {
 
 impl App {
     pub fn new() -> Result<App, Box<dyn std::error::Error>> {
+        let stage = Stage::new();
         Ok(App {
-            stage: Stage::new(),
+            forest: forest::Forest::new(&stage),
+            stage,
             page: Page::Twin,
             look: 0,
             narrow: false,
@@ -94,7 +96,6 @@ impl App {
             cave: cave::Underground::new()?,
             twin: twin::Twin::new()?,
             yard: yard::Yard::new()?,
-            forest: forest::Forest::new(),
             trial: trial::Trial::new(),
         })
     }

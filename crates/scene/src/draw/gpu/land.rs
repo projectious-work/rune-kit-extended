@@ -5,23 +5,30 @@
 
 mod pipelines;
 mod targets;
+mod timer;
 mod world;
+
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use rune::compose::PaintFrame;
 use rune::wgpu;
 
 use self::pipelines::LandPipelines;
-use self::targets::{Targets, pass};
+use self::targets::{Targets, open, pass};
+use self::timer::Timer;
 use self::world::{Kinds, World};
 use super::buffers::Growing;
-use crate::draw::land::{BLADES, Given, Land3, Numbers, SHADES, Shown, Walk, matrix};
+use crate::draw::land::{BLADES, Given, Land3, Numbers, SHADES, Shown, Step, Timing, Walk, matrix};
 use crate::draw::solid::Drawing3;
+use crate::land::models::TREES;
 use crate::land::sky::{self, Sky};
 
 /// What all landscapes of a window share.
 pub(super) struct Lands {
     pipelines: LandPipelines,
     world: Option<World>,
+    timer: Timer,
 }
 
 /// The landscape of one view.
@@ -66,10 +73,11 @@ impl Outdoors {
 }
 
 impl Lands {
-    pub(super) fn new(device: &wgpu::Device) -> Lands {
+    pub(super) fn new(device: &wgpu::Device, timing: Rc<RefCell<Timing>>) -> Lands {
         Lands {
             pipelines: LandPipelines::new(device),
             world: None,
+            timer: Timer::new(timing),
         }
     }
 
@@ -147,8 +155,10 @@ impl Lands {
         for (buffer, tiles) in own.grass.iter_mut().zip(&shown.grass) {
             buffer.write(f, bytemuck::cast_slice(tiles));
         }
+        self.timer.begin(f);
         let drawn = Drawn {
             pipelines,
+            timer: &self.timer,
             world,
             group: &group,
             shown,
@@ -187,6 +197,7 @@ impl Lands {
 /// Everything that the passes of a frame need.
 struct Drawn<'a> {
     pipelines: &'a LandPipelines,
+    timer: &'a Timer,
     world: &'a World,
     group: &'a wgpu::BindGroup,
     shown: &'a Shown,
@@ -197,7 +208,12 @@ struct Drawn<'a> {
 
 impl Drawn<'_> {
     fn far_light(&self, encoder: &mut wgpu::CommandEncoder, targets: &Targets) {
-        let mut pass = pass(encoder, &[&targets.far_light], None);
+        let mut pass = pass(
+            encoder,
+            &[&targets.far_light],
+            None,
+            self.timer.of(Step::Shadows),
+        );
         pass.set_pipeline(&self.pipelines.far);
         pass.set_bind_group(0, self.group, &[]);
         pass.draw(0..3, 0..1);
@@ -259,7 +275,12 @@ impl Drawn<'_> {
         if !shade.fresh {
             return;
         }
-        let mut pass = pass(encoder, &[], Some((view, 1.0)));
+        let mut pass = pass(
+            encoder,
+            &[],
+            Some((view, 1.0)),
+            self.timer.of(Step::Shadows),
+        );
         pass.set_bind_group(0, self.group, &[]);
         pass.set_bind_group(1, &self.world.pictures, &[]);
         pass.set_pipeline(&self.pipelines.plant_shade);
@@ -269,14 +290,65 @@ impl Drawn<'_> {
         self.pictures(&mut pass, near, &shade.blocks, Kinds::Shade(at));
     }
 
-    /// The color and the direction of everything that shows.
+    /// The color and the direction of everything that shows. This is one pass, unless somebody
+    /// wants to know how long each part takes.
     fn surfaces(&self, encoder: &mut wgpu::CommandEncoder, targets: &Targets) {
+        const PARTS: [Step; 5] = [
+            Step::Trees,
+            Step::Plants,
+            Step::Grass,
+            Step::Ground,
+            Step::Trees,
+        ];
+        if self.timer.runs() {
+            for (at, step) in PARTS.into_iter().enumerate() {
+                let mut pass = self.surface(encoder, targets, step, at > 0);
+                self.part(&mut pass, at);
+            }
+        } else {
+            let mut pass = self.surface(encoder, targets, Step::Trees, false);
+            for at in 0..PARTS.len() {
+                self.part(&mut pass, at);
+            }
+        }
+    }
+
+    fn surface<'a>(
+        &self,
+        encoder: &'a mut wgpu::CommandEncoder,
+        targets: &Targets,
+        step: Step,
+        goes_on: bool,
+    ) -> wgpu::RenderPass<'a> {
         let views = [&targets.color, &targets.way];
-        let mut pass = pass(encoder, &views, Some((&targets.depth, 0.0)));
+        let depth = Some((&targets.depth, 0.0));
+        let mut pass = open(encoder, &views, depth, self.timer.of(step), goes_on);
         pass.set_bind_group(0, self.group, &[]);
         pass.set_bind_group(1, &self.world.pictures, &[]);
-        pass.set_pipeline(&self.pipelines.plant);
-        self.groups(&mut pass, &self.shown.groups, Kinds::View);
+        pass
+    }
+
+    /// One part of the surfaces: near trees, smaller plants, grass, the ground, or far trees.
+    fn part(&self, pass: &mut wgpu::RenderPass<'_>, part: usize) {
+        let groups = &self.shown.groups;
+        let trees = groups.partition_point(|own| usize::from(own.model) < TREES);
+        let (trees, plants) = groups.split_at(trees);
+        match part {
+            0 | 1 => {
+                pass.set_pipeline(&self.pipelines.plant);
+                self.groups(pass, if part == 0 { trees } else { plants }, Kinds::View);
+            }
+            2 => self.blades(pass),
+            3 => self.ground(pass),
+            _ => {
+                pass.set_pipeline(&self.pipelines.picture);
+                let near = self.shown.pictures.clone();
+                self.pictures(pass, near, &self.shown.blocks, Kinds::View);
+            }
+        }
+    }
+
+    fn blades(&self, pass: &mut wgpu::RenderPass<'_>) {
         let all = self.pipelines.grass.iter().zip(&self.world.blades);
         for ((pipeline, blades), (buffer, tiles)) in
             all.zip(self.grass.iter().zip(&self.shown.grass))
@@ -290,6 +362,9 @@ impl Drawn<'_> {
                 pass.draw_indexed(0..blades.count, 0, 0..tiles.len() as u32);
             }
         }
+    }
+
+    fn ground(&self, pass: &mut wgpu::RenderPass<'_>) {
         if let Some(tiles) = self.tiles.slice() {
             let soil = &self.world.soil;
             pass.set_pipeline(&self.pipelines.soil);
@@ -299,15 +374,12 @@ impl Drawn<'_> {
         }
         pass.set_pipeline(&self.pipelines.water);
         pass.draw(0..6, 0..1);
-        pass.set_pipeline(&self.pipelines.picture);
-        let near = self.shown.pictures.clone();
-        self.pictures(&mut pass, near, &self.shown.blocks, Kinds::View);
     }
 
     fn light(&self, f: &mut PaintFrame<'_>, targets: &Targets, air: bool) {
         let [thin, lit] = targets.lit_groups(f.device, self.pipelines);
         let run = |encoder: &mut wgpu::CommandEncoder, to, pipeline, group: &wgpu::BindGroup| {
-            let mut pass = pass(encoder, &[to], None);
+            let mut pass = pass(encoder, &[to], None, self.timer.of(Step::Light));
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, self.group, &[]);
             pass.set_bind_group(1, group, &[]);
@@ -322,7 +394,7 @@ impl Drawn<'_> {
     fn finish(&self, f: &mut PaintFrame<'_>, targets: &mut Targets) {
         targets.turn();
         for step in targets.steps(f.device, self.pipelines) {
-            let mut pass = pass(f.encoder, &[&step.to], None);
+            let mut pass = pass(f.encoder, &[&step.to], None, self.timer.of(Step::Finish));
             pass.set_pipeline(match step.what {
                 targets::What::Calm => &self.pipelines.calm,
                 targets::What::Smaller => &self.pipelines.smaller,

@@ -10,7 +10,9 @@ mod lights;
 mod pipelines;
 mod surfaces;
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use rune::compose::PaintFrame;
 use rune::render::EffectSite;
@@ -22,6 +24,7 @@ use self::land::{Lands, Outdoors};
 use self::lights::Lights;
 use self::pipelines::Pipelines;
 use super::flat::{Drawing2, Lit};
+use super::land::Timing;
 use super::solid::{Drawing3, Run};
 use crate::stage::Drawing;
 
@@ -74,6 +77,7 @@ pub(super) struct Gpu {
     uploads: Uploads,
     /// What landscapes need, once one of the scenes has one.
     lands: Option<Lands>,
+    timing: Rc<RefCell<Timing>>,
     slots: HashMap<u32, Slot>,
     targets: HashMap<[u32; 2], Targets>,
     placing: HashMap<wgpu::TextureFormat, wgpu::RenderPipeline>,
@@ -81,13 +85,18 @@ pub(super) struct Gpu {
 }
 
 impl Gpu {
-    pub(super) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Gpu {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        timing: Rc<RefCell<Timing>>,
+    ) -> Gpu {
         rune::gpu::register_wgsl_compiler();
         let pipelines = Pipelines::new(device);
         Gpu {
             uploads: Uploads::new(device, queue, &pipelines),
             pipelines,
             lands: None,
+            timing,
             slots: HashMap::new(),
             targets: HashMap::new(),
             placing: HashMap::new(),
@@ -213,7 +222,10 @@ impl Gpu {
                 }
                 if let Some(land) = &drawing.land {
                     let device = &self.device;
-                    let lands = self.lands.get_or_insert_with(|| Lands::new(device));
+                    let timing = &self.timing;
+                    let lands = self
+                        .lands
+                        .get_or_insert_with(|| Lands::new(device, Rc::clone(timing)));
                     lands.paint(f, &mut slot.outdoors, drawing, land, pixels);
                 } else {
                     slot.outdoors = None;

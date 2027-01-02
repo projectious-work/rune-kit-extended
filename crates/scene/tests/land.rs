@@ -137,3 +137,38 @@ fn lnd010_a_landscape_shows_in_every_detail_and_things_stand_in_it() {
     let corner = shots.window.at(&pixels, 30.0, 30.0);
     assert!(apart(corner, shots.window.at(&pixels, 120.0, 130.0)) < 6);
 }
+
+#[test]
+fn lnd034_the_graphics_card_says_how_long_each_step_takes() {
+    let Some(mut shots) = Shots::new() else {
+        return;
+    };
+    let stage = shots.window.rt.state.stage.clone();
+    let high = shots.land.height(-420.0, 300.0) + 3.0;
+    let (from, to) = ([-420.0, high, 300.0], [-411.0, high - 0.6, 296.0]);
+    let weather = Some(Weather::new());
+    shots.shot(from, to, weather);
+    assert_eq!(stage.landscape_times(), None, "nobody asked");
+
+    stage.time_landscapes(true);
+    for _ in 0..4 {
+        shots.shot(from, to, weather);
+    }
+    let timed = shots.window.gpu.device.features();
+    if timed.contains(rune_kit_extended::rune::wgpu::Features::TIMESTAMP_QUERY) {
+        let times = stage.landscape_times().unwrap();
+        assert!(times.frames >= 2, "{times:?}");
+        let all = [
+            times.shadows,
+            times.trees,
+            times.plants,
+            times.grass,
+            times.ground,
+            times.light,
+            times.finish,
+        ];
+        assert!(all.iter().all(|ms| *ms > 0.0), "{times:?}");
+    }
+    stage.time_landscapes(false);
+    assert_eq!(stage.landscape_times(), None);
+}

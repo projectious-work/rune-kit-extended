@@ -39,7 +39,12 @@ Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused.
   of the day, three grades of detail and 1, 4 or 10 million trees. WHILE a landscape grows, the page SHALL say so.
 - **LND-031** WHEN a person starts the measurement, the page SHALL show each place for 1.5 seconds before it counts and
   then for 5 seconds, and SHALL then give for each: frames per second, the gap between frames and the time of the
-  application that 95 of 100 frames keep, and the median time of the graphics card where the system tells it.
+  application that 95 of 100 frames keep, and the median time of the graphics card where the system tells it. It SHALL
+  do so for the chosen detail at noon and in the morning, so that short and long shadows are measured in one run.
+- **LND-034** WHEN an application asks for it, the stage SHALL tell how many milliseconds the graphics card worked on
+  shadows, trees, smaller plants, grass, ground, light and the last steps, on average of the frames since then. WHERE
+  the graphics card cannot tell it, there SHALL be no times. The measurement SHALL use this after the frames of a place
+  were counted, because it costs time itself.
 - **LND-033** WHILE the system does not draw the window, because another covers it, the measurement SHALL wait and say
   so. The place SHALL then start again, and frames that were not drawn SHALL NOT count.
 - **LND-032** The result SHALL be copied as text together with the system, the size of the window, the detail and the

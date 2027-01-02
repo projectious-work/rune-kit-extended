@@ -6,7 +6,7 @@ use std::sync::Arc;
 use rune_kit_extended::rune::{Cx, El, Tx, TxHandler, col, row, text};
 use rune_kit_extended::rune_kit::{Button, ButtonVariant, Kit, SegmentedControl};
 use rune_kit_extended::view::tokens::Design;
-use rune_kit_extended_scene::land::{LandDetail, LandPlan, Landscape, Weather};
+use rune_kit_extended_scene::land::{LandDetail, LandPlan, LandTimes, Landscape, Weather};
 use rune_kit_extended_scene::solid::{Camera3, Lens, Scene3};
 use rune_kit_extended_scene::{SceneError, SceneState3, SceneView3, Stage, Tool};
 
@@ -41,6 +41,12 @@ pub const STAY: f32 = 11.0;
 /// Seconds at each place of a measurement, before it counts and while it does.
 const WARM: f64 = 1.5;
 const COUNTS: f64 = 5.0;
+/// Seconds after that in which each step of the graphics card is measured by itself, and how many
+/// of them do not count.
+const STEPS: f64 = 2.5;
+const SETTLES: f64 = 0.5;
+/// The times of day of a measurement: short shadows and long ones.
+const LIGHTS: [usize; 2] = [1, 0];
 /// How high the eye of somebody who walks is.
 const EYE: f32 = 1.7;
 
@@ -61,19 +67,40 @@ const MODES: [(&str, Mode); 3] = [
 /// The figures of one place.
 #[derive(Clone, Debug)]
 struct Figures {
+    time: &'static str,
     name: &'static str,
     per_second: f64,
     gap_p95: f64,
     app_p95: f64,
     gpu: Option<f64>,
+    steps: Option<LandTimes>,
+}
+
+/// What a measurement does at a place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Part {
+    /// It counts frames.
+    Whole,
+    /// It measures each step, before and after they settle.
+    Settles,
+    Steps,
 }
 
 /// A measurement that runs.
 struct Run {
+    /// Which place in which light.
     at: usize,
+    part: Part,
     since: Option<f64>,
     last: f64,
     gaps: Vec<f64>,
+}
+
+impl Run {
+    /// The time of day that it shows.
+    fn time(&self) -> usize {
+        LIGHTS[(self.at / SHOTS.len()).min(LIGHTS.len() - 1)]
+    }
 }
 
 /// A landscape that grows, beside the window where the system has threads.
@@ -98,6 +125,7 @@ fn grow(old: Option<Arc<Landscape>>, trees: u32) -> Growing {
 }
 
 pub struct Forest {
+    stage: Stage,
     /// Nothing until somebody opens the page, because it takes some seconds.
     land: Option<Arc<Landscape>>,
     growing: Option<Growing>,
@@ -162,8 +190,9 @@ fn shot(land: &Landscape, at: usize, t: f32) -> Option<Camera3> {
 }
 
 impl Forest {
-    pub fn new() -> Forest {
+    pub fn new(stage: &Stage) -> Forest {
         Forest {
+            stage: stage.clone(),
             land: None,
             growing: None,
             planted: 0,
@@ -197,6 +226,7 @@ impl Forest {
 
     pub fn rest(&mut self) {
         (self.clock, self.run) = (None, None);
+        self.stage.time_landscapes(false);
     }
 
     /// Plants the chosen number of trees.
@@ -250,7 +280,7 @@ impl Forest {
         };
         if let Some(run) = &self.run {
             let t = (self.clock.unwrap_or(0.0) - run.since.unwrap_or(0.0)) as f32;
-            if let Some(camera) = shot(&land, run.at, t) {
+            if let Some(camera) = shot(&land, run.at % SHOTS.len(), t) {
                 self.state.set_camera(camera);
             }
         } else if self.mode == Mode::Tour {
@@ -280,7 +310,8 @@ impl Forest {
             self.state.set_camera(camera);
         }
         let mut weather = Weather::new();
-        let [around, up] = SUNS.get(self.time).copied().unwrap_or(SUNS[1]);
+        let time = self.run.as_ref().map_or(self.time, Run::time);
+        let [around, up] = SUNS.get(time).copied().unwrap_or(SUNS[1]);
         weather.sun = way(around, up);
         weather.seconds = self.seconds;
         weather.detail = DETAILS
@@ -318,8 +349,10 @@ impl Forest {
 
     fn begin(&mut self, at: usize) {
         self.frames.clear();
-        self.run = Some(Run {
+        self.stage.time_landscapes(false);
+        self.run = (at < SHOTS.len() * LIGHTS.len()).then_some(Run {
             at,
+            part: Part::Whole,
             since: None,
             last: 0.0,
             gaps: Vec::new(),
@@ -338,9 +371,18 @@ impl Forest {
             (run.since, run.last) = (None, 0.0);
             run.gaps.clear();
             self.frames.clear();
+            if run.part != Part::Whole {
+                let at = run.at;
+                self.results.pop();
+                self.begin(at);
+            }
             return;
         }
         let time = clock - *run.since.get_or_insert(clock);
+        if run.part != Part::Whole {
+            self.steps(time - WARM - COUNTS);
+            return;
+        }
         if time > WARM {
             if run.last > 0.0 {
                 run.gaps.push((clock - run.last) * 1000.0);
@@ -351,26 +393,43 @@ impl Forest {
         if time <= WARM + COUNTS {
             return;
         }
-        let Some(run) = self.run.take() else {
-            return;
-        };
+        let gaps = std::mem::take(&mut run.gaps);
+        let (at, light) = (run.at, run.time());
+        run.part = Part::Settles;
         let (drawn, mut gpu) = self.frames.take();
-        if !all_drawn(drawn.len(), run.gaps.len()) {
-            self.begin(run.at);
+        if !all_drawn(drawn.len(), gaps.len()) {
+            self.begin(at);
             return;
         }
         gpu.sort_by(f64::total_cmp);
-        let total: f64 = run.gaps.iter().sum();
+        self.stage.time_landscapes(true);
+        let total: f64 = gaps.iter().sum();
         let app = drawn.iter().map(|own| own.update_ms + own.encode_ms);
         self.results.push(Figures {
-            name: SHOTS[run.at],
-            per_second: run.gaps.len() as f64 / (total / 1000.0).max(1e-3),
-            gap_p95: p95(run.gaps).unwrap_or(f64::INFINITY),
+            time: TIMES[light],
+            name: SHOTS[at % SHOTS.len()],
+            per_second: gaps.len() as f64 / (total / 1000.0).max(1e-3),
+            gap_p95: p95(gaps).unwrap_or(f64::INFINITY),
             app_p95: p95(app.collect()).unwrap_or(0.0),
             gpu: gpu.get(gpu.len() / 2).copied(),
+            steps: None,
         });
-        if run.at + 1 < SHOTS.len() {
-            self.begin(run.at + 1);
+    }
+
+    /// Measures each step by itself, after the frames of a place were counted.
+    fn steps(&mut self, time: f64) {
+        let Some(run) = &mut self.run else {
+            return;
+        };
+        if run.part == Part::Settles && time > SETTLES {
+            run.part = Part::Steps;
+            self.stage.time_landscapes(true);
+        } else if time > STEPS {
+            let next = run.at + 1;
+            if let Some(own) = self.results.last_mut() {
+                own.steps = self.stage.landscape_times();
+            }
+            self.begin(next);
         }
     }
 
@@ -389,19 +448,53 @@ impl Forest {
         let [wide, high] = self.window;
         let trees = self.land.as_ref().map_or(0, |land| land.trees());
         let mut out = format!(
-            "forest 1 | {place} | {build} | window {wide:.0} x {high:.0} | detail {} | {} | \
-             {trees} trees\nplace | frames/s | gap p95 ms | app p95 ms | gpu median ms\n",
+            "forest 2 | {place} | {build} | window {wide:.0} x {high:.0} | detail {} | \
+             {trees} trees\ntime | place | frames/s | gap p95 ms | app p95 ms | gpu median ms | \
+             steps ms: shadows | trees | plants | grass | ground | light | finish\n",
             DETAILS[self.detail.min(2)].0,
-            TIMES[self.time.min(3)],
         );
         for own in &self.results {
             let gpu = own.gpu.map_or("-".to_owned(), |ms| format!("{ms:.2}"));
+            let steps = own.steps.map_or("-".to_owned(), |t| {
+                let all = [
+                    t.shadows, t.trees, t.plants, t.grass, t.ground, t.light, t.finish,
+                ];
+                all.map(|ms| format!("{ms:.2}")).join(" | ")
+            });
             out += &format!(
-                "{} | {:.1} | {:.2} | {:.2} | {gpu}\n",
-                own.name, own.per_second, own.gap_p95, own.app_p95
+                "{} | {} | {:.1} | {:.2} | {:.2} | {gpu} | {steps}\n",
+                own.time, own.name, own.per_second, own.gap_p95, own.app_p95
             );
         }
         out
+    }
+
+    /// The result of one time of day in a line: its slowest place, and where most time goes there.
+    fn sum(&self, time: &str) -> Option<String> {
+        let all = self.results.iter().filter(|own| own.time == time);
+        let own = all.min_by(|a, b| a.per_second.total_cmp(&b.per_second))?;
+        let (name, rate) = (own.name, own.per_second);
+        let gpu = own.gpu;
+        let gpu = gpu.map_or(String::new(), |ms| format!(", graphics {ms:.1} ms"));
+        let steps = own.steps.map(|own| {
+            let all = [
+                ("shadows", own.shadows),
+                ("trees", own.trees),
+                ("plants", own.plants),
+                ("grass", own.grass),
+                ("ground", own.ground),
+                ("light", own.light),
+                ("finish", own.finish),
+            ];
+            let most = all.into_iter().max_by(|a, b| a.1.total_cmp(&b.1));
+            most.map_or(String::new(), |(name, ms)| {
+                format!(", most of it {name} with {ms:.1} ms")
+            })
+        });
+        let steps = steps.unwrap_or_default();
+        Some(format!(
+            "{time}: slowest {name} with {rate:.0} frames/s{gpu}{steps}"
+        ))
     }
 
     /// What the page says below its buttons.
@@ -416,8 +509,9 @@ impl Forest {
             if self.covered {
                 return COVERED.to_owned();
             }
-            let (at, all) = (run.at + 1, SHOTS.len());
-            return format!("Measuring {at} of {all}: {}", SHOTS[run.at]);
+            let (at, all) = (run.at + 1, SHOTS.len() * LIGHTS.len());
+            let (time, place) = (TIMES[run.time()], SHOTS[run.at % SHOTS.len()]);
+            return format!("Measuring {at} of {all}: {time}, {place}");
         }
         if self.growing.is_some() {
             return "The trees grow.".to_owned();
@@ -533,16 +627,8 @@ pub fn view(app: &App, cx: &mut Cx<App>, kit: &Kit, stage: &Stage) -> El {
     let muted = |words: String| text(words).font(kit.ty.ui).color(kit.c.text_muted).wrap();
     let mut results = Vec::new();
     if forest.run.is_none() {
-        results.extend(forest.results.iter().map(|own| {
-            let gpu = own
-                .gpu
-                .map_or(String::new(), |ms| format!(", graphics {ms:.1} ms"));
-            let figures = format!(
-                "{}: {:.0} frames/s, 95% within {:.1} ms{gpu}",
-                own.name, own.per_second, own.gap_p95
-            );
-            muted(figures)
-        }));
+        let times = LIGHTS.iter().filter_map(|at| TIMES.get(*at));
+        results.extend(times.filter_map(|time| forest.sum(time)).map(muted));
     }
     let results = row().flex_wrap().gap(space.group).children(results);
     col()
