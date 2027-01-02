@@ -5,7 +5,8 @@ Non-normative. Requirements (`WSC-NNN`) are in `requirements.md`, values in `int
 ## Changes from v5
 
 `CHANGES.md` lists them. The architecture catalog can now name features of several later parts at once: a feature whose own modules do not
-exist yet is announced, also when it uses modules that others have. The checks of version 5 stay as they are for all code that exists.
+exist yet is announced, also when it uses modules that others have. A feature without a module of its own
+says `announced = true` in the catalog. The checks of version 5 stay as they are for all code that exists.
 
 ## Goal
 
