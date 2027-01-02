@@ -1,0 +1,4 @@
+# Requirements without a test, and why.
+
+["range-overview@v1"]
+RNG-030 = "A copy of the samples has no result that the public interface shows: the values are the same with and without it. Counting what is allocated needs an allocator of its own, which is unsafe code and forbidden here."
