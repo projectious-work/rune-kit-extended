@@ -20,7 +20,7 @@ pub fn start() {
     let log = gallery.log().clone();
     native::record_panics(log.clone());
     native::write_in_background(log);
-    if let Err(error) = host::run(gallery, main_start) {
+    if let Err(error) = host::run(gallery, main_start, Vec::new()) {
         native::complain(&error);
     }
 }

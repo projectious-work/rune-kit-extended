@@ -59,6 +59,7 @@ No feature is on by default. Each one turns on the features it needs.
 | `chemistry` | formulas, reactions and structures | `model::chemistry`, `view::chemistry` |
 | `chess` | diagrams, a board and games | `model::chess`, `view::chess` |
 | `chords` | songs with chords, tablature and fingerings | `model::chords`, `view::chords` |
+| `commands` | commands that scripts and agents on the same device may send, with a switch and a list for the user | `model::command`, `view::commands` |
 | **Assistant and operations** | | |
 | `assistant` | a conversation with an AI service | `view::assistant` |
 | `operations` | log, catalog of services and status cards | `model::log`, `view::operations` |

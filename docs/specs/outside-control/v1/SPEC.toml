@@ -1,0 +1,27 @@
+slug = "outside-control"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v9"]
+roadmap = ["F-163"]
+
+[answers]
+figures = false
+options = false
+plan = false
+concept = false
+incident = false
+running = true
+architecture = "Nothing new beside the parts that are there; Rune brings the access, the library gives its controls names."
+module = "It stands in the modules that draw controls."
+network = "The library opens no connection. The gallery lets Rune open a local socket when a person asks for it."
+data = "Nothing is stored."
+process = "Each command is one request with one answer."
+messages = "A script talks to Rune's own access, the library is not involved."
+code = false
+breaking = "It adds something; applications have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+none = "Nothing on the screen changes; the access is for programs."

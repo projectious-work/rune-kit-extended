@@ -19,6 +19,8 @@ pub mod chemistry;
 pub mod chess;
 #[cfg(feature = "chords")]
 pub mod chords;
+#[cfg(feature = "commands")]
+pub mod commands;
 #[cfg(any(feature = "canvas", feature = "editors", feature = "marks"))]
 pub mod comments;
 #[cfg(feature = "document-view")]

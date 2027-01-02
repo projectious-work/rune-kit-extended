@@ -154,6 +154,21 @@ impl ActionSpec {
         }
     }
 
+    /// The name that the agent uses.
+    pub fn id(&self) -> &Id {
+        &self.id
+    }
+
+    /// What the user reads.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// The fields in the order of the user.
+    pub fn fields(&self) -> &[ActionField] {
+        &self.fields
+    }
+
     /// Says what is dangerous about it. The user then has to choose such an action by hand.
     pub fn warning(mut self, text: impl Into<String>) -> ActionSpec {
         self.warning = Some(text.into());

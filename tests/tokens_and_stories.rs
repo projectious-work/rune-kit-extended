@@ -537,6 +537,7 @@ fn tcs014_the_list_is_in_the_order_of_the_features() {
         "canvas",
         "latex",
         "marks",
+        "commands",
     ];
     let ranks: Vec<_> = stories()
         .iter()

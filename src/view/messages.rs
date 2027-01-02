@@ -190,6 +190,10 @@ mod written;
 pub use functions::FunctionMessages;
 #[cfg(feature = "charts-special")]
 pub use special::SpecialMessages;
+#[cfg(feature = "commands")]
+mod commands;
+#[cfg(feature = "commands")]
+pub use commands::CommandMessages;
 #[cfg(feature = "export")]
 mod export;
 #[cfg(feature = "export")]
