@@ -211,9 +211,8 @@ fn grounds(f: &PaintFrame<'_>, own: &Grounds) -> [wgpu::TextureView; 3] {
 fn plain_pixels(bytes: &[u8], side: usize, size: usize) -> Vec<u8> {
     let mut all = vec![0; side * side * size * PARTS];
     let across = side / 4;
-    let blocks = bytes.chunks_exact(16);
-    let blocks = blocks.filter_map(|own| <[u8; 16]>::try_from(own).ok());
-    for (at, block) in blocks.enumerate() {
+    let (blocks, _) = bytes.as_chunks::<16>();
+    for (at, block) in blocks.iter().copied().enumerate() {
         let (x, y) = (at % across * 4, at / across * 4);
         let mut put = |pixel: usize, own: &[u8]| {
             let place = (y + pixel / 4) * side + x + pixel % 4;

@@ -115,9 +115,11 @@ impl Slot {
             State::Mapping if ready == DONE => {
                 if let Ok(bytes) = self.read.slice(..).get_mapped_range() {
                     let ticks: Vec<u64> = bytes
-                        .chunks_exact(8)
+                        .as_chunks::<8>()
+                        .0
+                        .iter()
                         .take(count as usize)
-                        .filter_map(|own| own.try_into().ok().map(u64::from_le_bytes))
+                        .map(|own| u64::from_le_bytes(*own))
                         .collect();
                     let period = f64::from(f.queue.get_timestamp_period());
                     let mut timing = timing.borrow_mut();

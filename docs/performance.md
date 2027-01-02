@@ -122,7 +122,7 @@ measured: lower details, a larger window, the browser.
 
 Since then the application decides faster what shows: near trees and smaller plants are sorted into small squares. In the
 cloud this part took 13 to 18 ms before and 0.9 to 1.3 ms after (median, 10 million trees, detail High, five places,
-`speed_of_a_look` in `src/draw/land/tests.rs`), with the same plants in every list.
+`speed_of_a_look`, kept in commit `da7a2a3`), with the same plants in every list.
 
 Second session 2027-01-02, same Mac, window and trees, with that change, in the morning light of the page
 ([results as copied](performance/forest-2027-01-02-macos-2.txt)):

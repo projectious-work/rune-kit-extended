@@ -2,8 +2,10 @@
 
 The library rune-kit-extended contains no third-party code, fonts or icons. Its optional color themes come from
 others and are named below. Its example gallery contains copies of Rune's own examples (MIT,
-`examples/standard_components/README.md`). It fetches its dependencies through Cargo. All of them have permissive
-licenses, and `deny.toml` keeps it that way.
+`examples/standard_components/README.md`).
+Its page Forest loads scans of ground, stone and bark from [Poly Haven](https://polyhaven.com/license) (CC0, no notice
+needed) when `scripts/scene-gallery.sh run` starts it; they are not part of this repository.
+It fetches its dependencies through Cargo. All of them have permissive licenses, and `deny.toml` keeps it that way.
 
 An application that you build with it does contain third-party parts. **Ship their copyright notices and
 license texts with your application**, for example on an "About" page or in a file next to the program.

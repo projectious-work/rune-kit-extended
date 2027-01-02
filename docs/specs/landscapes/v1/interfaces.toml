@@ -5,7 +5,10 @@ package = "rune-kit-extended-scene"
 
 [land]
 LandPlan = "{ seed, trees }; new(), seed(u32), trees(u32)"
-Landscape = "SIDE; grow(LandPlan) -> Result<Landscape, SceneError>, replant(trees) -> Result<Landscape, SceneError>, height(x, z) -> f32, path(x) -> [f32; 3], trees() -> usize"
+Landscape = "SIDE; grow(LandPlan) -> Result<Landscape, SceneError>, grow_with(LandPlan, LandScans) -> Result<Landscape, SceneError>, replant(trees) -> Result<Landscape, SceneError>, height(x, z) -> f32, path(x) -> [f32; 3], trees() -> usize"
+LandPart = "Needles, Leaves, Turf, Path, Rock, Shore, SpruceBark, PineBark, BirchBark, BeechBark, Stone"
+LandScan = "new(side, metres, depth, color, surface) -> Result<LandScan, SceneError>"
+LandScans = "new(), with(LandPart, LandScan), is_empty()"
 
 [weather]
 Weather = "{ sun, seconds, wind, haze, clouds, exposure, detail }; new()"
@@ -20,6 +23,7 @@ LandTimes = "{ frames, shadows, trees, plants, grass, ground, light, finish }"
 
 [limits]
 MAX_TREES = 12000000
+MAX_SCAN = 4096
 
 [errors]
 codes = ["limit_exceeded", "bad_number", "bad_shape"]

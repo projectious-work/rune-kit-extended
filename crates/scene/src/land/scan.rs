@@ -131,8 +131,7 @@ impl LandScan {
         };
         let blocks = |at: usize| {
             let first = self.packed[at].first().map_or(&[][..], Vec::as_slice);
-            let blocks = first.chunks_exact(16);
-            blocks.filter_map(|own| <[u8; 16]>::try_from(own).ok())
+            first.as_chunks::<16>().0.iter().copied()
         };
         let place = |block: usize, pixel: usize| {
             let (x, y) = (block % (side / 4) * 4, block / (side / 4) * 4);

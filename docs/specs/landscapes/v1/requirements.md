@@ -31,12 +31,18 @@ Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused.
 - **LND-020** Weather and detail with numbers that are not finite or out of range, and plans with more than `MAX_TREES`
   trees SHALL be refused with a typed error, and the scene SHALL stay as it was.
 - **LND-021** A landscape SHALL keep to `LSC-052` of `lit-scenes@v1`.
-- **LND-022** All forms and pictures SHALL be made by the package. It SHALL load no file and open no connection for them.
+- **LND-022** The package SHALL make all forms, and all pictures for which the application gives no scan. It SHALL load no
+  file and open no connection for them.
+- **LND-023** WHEN an application grows a landscape with scans, the parts that they name SHALL look like them, with their
+  depth near the camera. A scan whose side is not a power of two from 4 to `MAX_SCAN`, whose bytes do not fit its side
+  or whose lengths are not finite or out of range SHALL be refused with a typed error.
 
 ## The page Forest
 
 - **LND-030** The page `Forest` of `scene-gallery` SHALL offer a tour of six places, a walk and a free flight, four times
   of the day, three grades of detail and 1, 4 or 10 million trees. WHILE a landscape grows, the page SHALL say so.
+- **LND-035** The page SHALL use free scans of ground, stone and bark where `scene-gallery.sh` loaded them, and SHALL work
+  without them. The script SHALL keep only files with the expected SHA-256 digest.
 - **LND-031** WHEN a person starts the measurement, the page SHALL show each place for 1.5 seconds before it counts and
   then for 5 seconds, and SHALL then give for each: frames per second, the gap between frames and the time of the
   application that 95 of 100 frames keep, and the median time of the graphics card where the system tells it. It SHALL
@@ -52,8 +58,8 @@ Normative, *EARS* style. IDs `LND-NNN` are unique in this slug and never reused.
 
 ## Security and data
 
-Nothing is read from outside, stored or sent. What an application gives are numbers; `LND-020` refuses those that do not
-fit, and `MAX_TREES` bounds the memory for trees to 96 MB.
+Nothing is read from outside, stored or sent. What an application gives are numbers and pixels; `LND-020` and `LND-023`
+refuse those that do not fit, and `MAX_TREES` bounds the memory for trees to 96 MB.
 
 ## Quality
 

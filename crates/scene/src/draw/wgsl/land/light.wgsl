@@ -26,10 +26,79 @@ fn cloud_noise(at: vec2<f32>) -> f32 {
     return a * 0.62 + b * 0.3 + c * 0.1;
 }
 const CLOUDS: f32 = 1500.0;
+// How high the largest clouds stand above their foot.
+const CLOUD_TOP: f32 = 1100.0;
 fn cloud_at(at: vec2<f32>) -> f32 {
     let origin = mix(0.86, 0.3, frame.air.z);
     return smoothstep(origin, origin + 0.24, cloud_noise(at));
 }
+// How thick the cloud is at a place in space: flat at its foot, in heaps above.
+fn cloud_in(at: vec3<f32>) -> f32 {
+    let up = (at.y - CLOUDS) / CLOUD_TOP;
+    if (up < 0.0 || up > 1.0) {
+        return 0.0;
+    }
+    let move_by = vec2<f32>(0.0042, 0.0019) * frame.air.x;
+    let origin = mix(0.86, 0.3, frame.air.z);
+    let whole = (cloud_noise(at.xz) - origin) / 0.3;
+    // Only thick clouds are high, and every one is round at its top.
+    let heap = whole - up * up * 1.15 - up * 0.12;
+    if (heap < -0.25) {
+        return 0.0;
+    }
+    let puff = textureSampleLevel(grain, again, at.xz / 1900.0 + at.y * vec2<f32>(0.00041, 0.00023) + move_by, 0.0).g;
+    let wisp = textureSampleLevel(grain, again, at.xz / 520.0 - at.y * vec2<f32>(0.0011, 0.0016) + move_by * 2.0, 0.0).b;
+    let own = heap + (puff - 0.62) * 0.55 + (wisp - 0.5) * 0.4;
+    return smoothstep(0.0, 0.5, own) * smoothstep(0.0, 0.1, up);
+}
+// The light of clouds on the way of the view, and how much of the sky behind them is left.
+fn clouds(way: vec3<f32>, dot: f32) -> vec4<f32> {
+    let low = (CLOUDS - frame.eye.y) / way.y;
+    let long = min(CLOUD_TOP / way.y, 4200.0);
+    let toward = dot_of(way, frame.sun.xyz);
+    // Much of the light goes on almost straight, and some comes back.
+    let gleam = phase(toward, 0.75) * 1.6 + phase(toward, -0.2) * 2.6;
+    let sun = normalize(vec3<f32>(frame.sun.x, max(frame.sun.y, 0.12), frame.sun.z));
+    let steps = 28.0;
+    let pace = long / steps;
+    var left = 1.0;
+    var light = vec3<f32>(0.0);
+    var depth = 0.0;
+    for (var i = 0.0; i < steps; i += 1.0) {
+        let at = frame.eye.xyz + way * (low + (i + dot) * pace);
+        let thick = cloud_in(at);
+        if (thick <= 0.001) {
+            continue;
+        }
+        let before = cloud_in(at + sun * 110.0) * 150.0 + cloud_in(at + sun * 330.0) * 330.0;
+        let up = clamp((at.y - CLOUDS) / CLOUD_TOP, 0.0, 1.0);
+        // Light that was thrown about many times gets deeper than the first.
+        let reached = exp(-before * 0.011) + 0.32 * exp(-before * 0.0024);
+        let own = frame.sunlight.rgb * reached * gleam * 0.3
+            + (frame.above.rgb * mix(0.16, 0.34, up) + frame.beside.rgb * 0.05);
+        let stop = 1.0 - exp(-thick * pace * 0.008);
+        light += own * stop * left;
+        depth += stop * left * (low + i * pace);
+        left *= 1.0 - stop;
+        if (left < 0.02) {
+            break;
+        }
+    }
+    // Far clouds vanish in the haze.
+    let near = exp(-depth / max(1.0 - left, 0.01) / 24000.0);
+    return vec4<f32>(light * near, 1.0 - (1.0 - left) * near);
+}
+// The sky with clouds in space.
+fn deep_sky(way: vec3<f32>, dot: f32) -> vec3<f32> {
+    let disc = smoothstep(0.99994, 0.99998, dot_of(way, frame.sun.xyz));
+    let light = clear_sky(way) + frame.sunlight.rgb * disc * 90.0;
+    if (way.y <= 0.03 || frame.air.z <= 0.0 || frame.eye.y > CLOUDS - 50.0) {
+        return light;
+    }
+    let own = clouds(way, dot);
+    return mix(light, light * own.a + own.rgb, smoothstep(0.03, 0.07, way.y));
+}
+// The same with flat clouds, for what water shows.
 fn sky(way: vec3<f32>) -> vec3<f32> {
     var light = clear_sky(way);
     let toward = dot(way, frame.sun.xyz);
@@ -214,7 +283,7 @@ fn lit(in: Corner) -> @location(0) vec4<f32> {
     let dot = dots(in.position.xy);
     let air = textureSampleLevel(thin_air, edges, in.uv, 0.0);
     if (depth <= 0.0) {
-        let light = sky(way_out);
+        let light = deep_sky(way_out, dot);
         // The glow of the sun between trees.
         let glow = frame.sunlight.rgb * phase(dot_of(way_out, frame.sun.xyz), 0.72) * 0.03 * air.r;
         return vec4<f32>(light + glow * frame.shift.w, 1.0);
@@ -232,7 +301,8 @@ fn lit(in: Corner) -> @location(0) vec4<f32> {
     }
     let through = more.w;
     let cloud = cloud_shade(place);
-    let sun = sun_on(place, way, dot) * cloud * mix(air.b, 1.0, smoothstep(40.0, 70.0, far));
+    let deep = mix(1.0, mix(0.3, 1.0, smoothstep(0.25, 0.85, own.a)), smoothstep(0.02, 0.15, more.w));
+    let sun = sun_on(place, way, dot) * deep * cloud * mix(air.b, 1.0, smoothstep(40.0, 70.0, far));
     let facing = dot_of(way, frame.sun.xyz);
     let leaf = smoothstep(0.02, 0.15, through);
     // Leaves are never flat, so light wraps around them a little.
@@ -257,7 +327,7 @@ fn lit(in: Corner) -> @location(0) vec4<f32> {
     let under = smoothstep(0.1, 0.8, cover.wood) * (1.0 - smoothstep(1.0, frame.trees.z * 1.1, above));
     let open = own.a * air.g;
     let level = mix(frame.beside.rgb, frame.above.rgb, clamp(way.y * 0.5 + 0.5, 0.0, 1.0));
-    let bounced = frame.sunlight.rgb * max(frame.sun.y, 0.0) * mix(vec3<f32>(0.06, 0.07, 0.03), vec3<f32>(0.016, 0.02, 0.008), under)
+    let bounced = frame.sunlight.rgb * max(frame.sun.y, 0.0) * mix(vec3<f32>(0.07, 0.075, 0.035), vec3<f32>(0.036, 0.037, 0.018), under)
         * (0.65 - 0.35 * way.y) * cloud;
     var all = level * mix(vec3<f32>(1.0), vec3<f32>(0.46, 0.38, 0.2), under) + bounced;
     // Light that goes through the crowns from above reaches leaves as well.

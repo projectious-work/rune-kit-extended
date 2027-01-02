@@ -23,7 +23,7 @@ A scene can stand in a landscape of 16.8 square kilometres with up to 12 million
 
 | Point | What it means |
 |---|---|
-| Everything is made by the package | No photographs: leaves and bark look real from some steps away, not under a magnifier. |
+| Scans come from the application | Ground, stones and bark look like photographs only with scans that the application gives. Without them the package makes simpler pictures. Trees and leaves are always made by the package. |
 | One kind of landscape | The plan chooses a number and the count of trees, not the shape of the land. |
 | Objects get no shadow from trees | A house in the wood is lit as if it stood alone. |
 
@@ -48,11 +48,12 @@ A scene can stand in a landscape of 16.8 square kilometres with up to 12 million
 |---|---|
 | A scene without a landscape looks as before. | `LND-011` |
 | Wrong numbers cannot stop the application. | `LND-020` |
-| Nothing is loaded from the network. | `LND-022` |
+| The package loads nothing from the network. | `LND-022` |
+| A wrong scan cannot stop the application. | `LND-023` |
 
 ## The contract in prose
 
-An application grows a landscape from a plan and puts it around a scene. With every frame it says where the sun stands, how strong the wind is and how many seconds passed.
+An application grows a landscape from a plan, with scans of real surfaces if it has some, and puts it around a scene. With every frame it says where the sun stands, how strong the wind is and how many seconds passed.
 
 The view shows it only through a camera with perspective. What the application has in its scene stands in the landscape. The landscape tells how high the ground is, so that things and people can stand on it.
 

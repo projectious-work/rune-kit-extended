@@ -106,8 +106,9 @@ fn part_of(bits: u32) -> f32 {
 }
 // Even noise over neighbouring pixels that moves with each frame.
 fn dots(pixel: vec2<f32>) -> f32 {
-    let at = pixel + 5.588238 * (frame.sun.w % 64.0);
-    return fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715))));
+    // Frames that follow each other fill the gaps of those before as evenly as can be.
+    let own = 52.9829189 * fract(dot(pixel, vec2<f32>(0.06711056, 0.00583715)));
+    return fract(own + 0.61803399 * (frame.sun.w % 64.0));
 }
 fn grass_color(at: vec2<f32>, lush: f32, wood: f32) -> vec3<f32> {
     let large = textureSampleLevel(grain, again, at / 310.0, 0.0).r;
@@ -121,7 +122,9 @@ fn grass_height(own: Cover, at: vec2<f32>) -> f32 {
     let patchy = textureSampleLevel(grain, again, at / 29.0, 1.0).b;
     let open = (1.0 - smoothstep(0.1, 0.55, own.wood)) * mix(0.3, 0.85, own.lush);
     let under = own.wood * smoothstep(0.52, 0.72, patchy) * 0.34;
-    let high = max(open * mix(0.65, 1.15, patchy), under);
+    // Grass stands in tufts.
+    let tuft = mix(0.55, 1.3, smoothstep(0.3, 0.75, textureSampleLevel(grain, again, at / 13.0, 0.0).b));
+    let high = max(open * mix(0.65, 1.15, patchy), under) * tuft;
     let reeds = smoothstep(0.02, 0.3, own.wet) * (1.0 - smoothstep(0.6, 0.85, own.wet)) * 0.9;
     return max(high, reeds) * (1.0 - smoothstep(0.02, 0.4, own.path)) * (1.0 - smoothstep(0.25, 0.7, own.rock))
         * (1.0 - smoothstep(0.75, 0.95, own.wet));

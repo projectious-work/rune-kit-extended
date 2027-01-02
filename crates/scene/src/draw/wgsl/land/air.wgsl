@@ -39,7 +39,9 @@ fn thin(in: Corner) -> @location(0) vec4<f32> {
     let reach = 0.55;
     let wide = min(reach / (z * frame.up.w * 2.0), 0.12);
     for (var i = 0; i < 9; i++) {
-        let r = sqrt((f32(i) + 0.3 + dot * 0.7) / 9.0);
+        // Every third one looks further, for the shade inside of crowns and under bushes.
+        let wider = select(1.0, 4.0, i % 3 == 2);
+        let r = sqrt((f32(i) + 0.3 + dot * 0.7) / 9.0) * wider;
         let angle = f32(i) * 2.4 + dot * 6.283;
         let uv = in.uv + vec2<f32>(cos(angle) * frame.up.w / frame.right.w, sin(angle)) * r * wide;
         let other = depth_at(uv);
@@ -49,7 +51,7 @@ fn thin(in: Corner) -> @location(0) vec4<f32> {
         let to = frame.eye.xyz + way_of(uv) * (frame.eye.w / other) - place;
         let length2 = dot_of(to, to);
         let rise = dot_of(to, way) / sqrt(length2 + 1e-5) - 0.12;
-        shut += max(rise, 0.0) * smoothstep(reach * reach * 4.0, 0.0, length2);
+        shut += max(rise, 0.0) * smoothstep(reach * reach * 4.0 * wider * wider, 0.0, length2);
     }
     let open = pow(clamp(1.0 - shut / 9.0 * 2.3, 0.0, 1.0), 1.35);
     // Small things cast shadows that the pictures of shadows do not have.

@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
+#![allow(clippy::unwrap_used)]
 
 use std::collections::BTreeSet;
 
@@ -6,7 +6,7 @@ use rune_kit_extended::rune_kit::Kit;
 
 use super::*;
 use crate::draw::solid::Look3;
-use crate::land::{LandDetail, LandPlan};
+use crate::land::LandDetail;
 use crate::solid::{Camera3, Lens, Scene3};
 use crate::tone::SceneTokens;
 use crate::tools::Measuring;
@@ -106,41 +106,4 @@ fn lnd041_near_trees_show_as_if_each_was_looked_at() {
         }
     }
     assert!(some > 300, "{some}");
-}
-
-#[test]
-#[ignore = "measures; run it alone with --release --nocapture"]
-fn speed_of_a_look() {
-    let count = std::env::var("TREES").map_or(10_000_000, |own| own.parse().unwrap());
-    let land = high(Landscape::grow(LandPlan::new().trees(count)).unwrap());
-    for (at, eye) in eyes(&land.land).iter().enumerate() {
-        let mut walk = Walk::default();
-        let mut times = Vec::new();
-        for _ in 0..64 {
-            let start = std::time::Instant::now();
-            walk.look(eye, &land, matrix(eye));
-            times.push(start.elapsed().as_secs_f64() * 1e3);
-        }
-        let first = times[0];
-        times.sort_by(f64::total_cmp);
-        let mut sum = 0_u64;
-        let mut add = |range: &Range<u32>| {
-            for own in sorted(&walk.shown, range) {
-                sum = (sum ^ u64::from_le_bytes(own)).wrapping_mul(0x0100_0000_01b3);
-            }
-            sum = sum.wrapping_mul(31).wrapping_add(7);
-        };
-        walk.shown.groups.iter().for_each(|own| add(&own.range));
-        add(&walk.shown.pictures);
-        for shade in &walk.shown.shades {
-            shade.groups.iter().for_each(|own| add(&own.range));
-            add(&shade.pictures);
-        }
-        println!(
-            "{at}: first {first:.2} median {:.2} p95 {:.2} ms, {} plants, sum {sum:x}",
-            times[32],
-            times[60],
-            walk.shown.plants.len()
-        );
-    }
 }

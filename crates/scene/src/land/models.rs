@@ -60,7 +60,9 @@ pub(crate) mod small {
     pub(crate) const PEBBLE_SHARP: u8 = 13;
     pub(crate) const TWIG: u8 = 14;
     pub(crate) const CONE: u8 = 15;
-    pub(crate) const COUNT: usize = 16;
+    /// Fallen leaves that lie close together.
+    pub(crate) const LEAVES: u8 = 16;
+    pub(crate) const COUNT: usize = 17;
 }
 
 /// What a leaf picture is fixed to.
@@ -364,7 +366,7 @@ fn conifer(seed: u32, own: &Conifer) -> Growth {
                 });
                 growth.limbs.push((knots.collect(), own.bark, 4, 1.0, 1));
             }
-            let count = ((long / own.card) * 1.9).ceil().max(1.0) as usize;
+            let count = ((long / own.card) * 2.3).ceil().max(1.0) as usize;
             for at in 0..count {
                 let u = (at as f32 + 0.35) / count as f32;
                 let u = mix(0.12, 1.0, u);
@@ -515,8 +517,8 @@ fn broad(seed: u32, own: &Broad) -> Growth {
 /// The grades of a tree.
 const TREE_GRADES: [Grade; GRADES] = [
     grade(1, 1.0, 3, 1, 2),
-    grade(4, 1.8, 1, 2, 1),
-    grade(13, 3.0, 0, 3, 1),
+    grade(5, 1.9, 1, 2, 1),
+    grade(19, 3.3, 0, 3, 1),
 ];
 
 /// The kinds of trees: two spruces, two pines, two birches and two beeches.
@@ -527,9 +529,9 @@ pub(crate) fn trees(seed: u32) -> Vec<Model> {
         reach,
         from,
         whorls,
-        each: 6,
+        each: 7,
         hang: 0.42,
-        card: 1.15,
+        card: 1.05,
         leaf: layer::SPRUCE,
         bark: layer::SPRUCE_BARK,
         bare: 16,
@@ -554,8 +556,8 @@ pub(crate) fn trees(seed: u32) -> Vec<Model> {
         reach,
         boughs: 11,
         rise: 1.1,
-        card: 0.95,
-        each: 5,
+        card: 0.85,
+        each: 8,
         leaf: layer::BIRCH,
         bark: layer::BIRCH_BARK,
         hang: 0.55,
@@ -567,8 +569,8 @@ pub(crate) fn trees(seed: u32) -> Vec<Model> {
         reach,
         boughs: 12,
         rise: 0.62,
-        card: 1.25,
-        each: 5,
+        card: 1.05,
+        each: 8,
         leaf: layer::BEECH,
         bark: layer::BEECH_BARK,
         hang: 0.1,
@@ -725,6 +727,64 @@ fn cone() -> Model {
     }
 }
 
+/// Curled leaves that fell from a beech.
+fn fallen(seed: u32) -> Model {
+    let chance = &mut Chance::new(seed);
+    let mut shape = Shape::default();
+    for _ in 0..14 {
+        let angle = chance.within(0.0, TAU);
+        let far = 0.3 * chance.next().sqrt();
+        let way = chance.within(0.0, TAU);
+        let at = Vec3::new(
+            angle.sin() * far,
+            chance.within(0.004, 0.02),
+            angle.cos() * far,
+        );
+        let along =
+            Vec3::new(way.sin(), chance.around(0.35), way.cos()) * chance.within(0.032, 0.05);
+        let side = along.cross(Vec3::Y) * 0.58;
+        let curl = Vec3::Y * chance.within(0.004, 0.017);
+        let first = shape.corners.len() as u32;
+        let up = side.cross(along).normalize_or(Vec3::Y);
+        let up = if up.y < 0.0 { -up } else { up };
+        let shade = chance.next();
+        for (step, wide, high) in [
+            (-1.0, 0.0, 0.4),
+            (-0.25, 1.0, 1.0),
+            (-0.1, 0.0, 0.0),
+            (1.0, 0.0, 0.9),
+        ] {
+            let middle = at + along * step + curl * high;
+            let sides: &[f32] = if wide > 0.0 { &[-1.0, 1.0] } else { &[0.0] };
+            for own in sides {
+                let uv = [shade + own * 0.02, step * 0.03 + shade];
+                let bow = up + side * (own * -6.0);
+                let look = [layer::PINE_BARK, 0, 0, 0];
+                shape
+                    .corners
+                    .push(corner(middle + side * *own, bow, 0.95, uv, look));
+            }
+        }
+        // The stem, both sides, the rib and the tip.
+        let [stem, left, right, rib, tip] = std::array::from_fn(|own| first + own as u32);
+        shape.triangles.extend([
+            [stem, left, rib],
+            [stem, rib, right],
+            [left, tip, rib],
+            [rib, tip, right],
+        ]);
+    }
+    let few = Shape {
+        corners: shape.corners.clone(),
+        triangles: shape.triangles.iter().copied().skip(28).collect(),
+    };
+    Model {
+        grades: vec![shape, few],
+        high: 0.05,
+        wide: 0.36,
+    }
+}
+
 /// A trunk that fell.
 fn log(seed: u32, long: f32, wide: f32, bark: u8) -> Model {
     let chance = &mut Chance::new(seed);
@@ -849,6 +909,7 @@ pub(crate) fn plants(seed: u32) -> Vec<Model> {
         boulder(seed + 43, Vec3::new(0.07, 0.056, 0.06), [7, 3], 20.0),
         log(seed + 44, 0.42, 0.0075, layer::SPRUCE_BARK),
         cone(),
+        fallen(seed + 45),
     ];
     debug_assert_eq!(all.len(), small::COUNT);
     all.into()

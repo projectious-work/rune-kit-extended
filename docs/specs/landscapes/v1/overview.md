@@ -28,7 +28,9 @@ trees, an editor.
 
 | Choice | Rejected | Why |
 |---|---|---|
-| All forms and pictures are made by the package | photographs and scanned plants | no license of others, no download, a few kilobytes |
+| All forms are made by the package | scanned plants | no license of others, no download, a few kilobytes |
+| Applications can give scans of ground, stone and bark | scans inside the package | real detail where somebody wants it; the package stays small |
+| The page Forest loads free scans (CC0) from Poly Haven | pictures of its own only | Bernhard's choice on 2027-01-02: stones and bark looked flat |
 | A renderer of its own behind the scene | trees as objects of the scene | ten million objects need another order: squares, pictures, one light for all |
 | Surfaces are stored first and lit afterwards | light while drawing | a pixel that many leaves cover is lit once |
 | The processor sorts out squares | the graphics card sorts out trees | no compute shaders, which not every browser has |

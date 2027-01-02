@@ -264,6 +264,10 @@ pub(crate) fn litter(map: &Map, px: i32, pz: i32, seed: u32) -> Vec<Plant> {
             (small::PEBBLE_SHARP, 0.24 * stones),
             (small::TWIG, 0.2 * wood + 0.03 * bare),
             (small::CONE, 0.09 * wood * cover.needles),
+            (
+                small::LEAVES,
+                0.45 * (wood + 0.25 * bare) * (1.0 - cover.needles),
+            ),
         ];
         let pick = unit(bits.wrapping_mul(0x9e37_79b1) ^ more);
         let mut sum = 0.0;

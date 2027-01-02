@@ -23,5 +23,7 @@
 | `LND-041` | test | `src/draw/land/tests.rs` |
 | `LND-021` | test | Unit test of `draw/wgsl.rs` |
 | `LND-022` | inspection | `src/land/`: no file is read, and the package names no new dependency |
+| `LND-023` | test | Unit tests of `src/land/scan.rs` |
+| `LND-035` | test, inspection | J1 with and without `target/scene-gallery/scans` |
 | `LND-030`, `LND-031`, `LND-032`, `LND-033` | test | `tests/gallery.rs`, J1, J2 |
 | `LND-034` | test | `tests/land.rs` with a software driver, J2 |

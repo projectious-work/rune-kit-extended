@@ -122,16 +122,21 @@ fn plant_color(in: Leaf, @builtin(front_facing) front: bool) -> Surface {
     let sign = select(-1.0, 1.0, du.x * dv.y - du.y * dv.x > 0.0);
     let eye = normalize(frame.eye.xyz - in.at);
     if (leaf) {
-        let color = textureSampleGrad(flora_color, again, in.uv, in.layer, du, dv);
+        // Finer than one pixel: pictures that follow each other are put together.
+        let color = textureSampleGrad(flora_color, again, in.uv, in.layer, du * 0.55, dv * 0.55);
         let own = textureSampleGrad(flora_surface, again, in.uv, in.layer, du, dv);
-        if (color.a < mix(0.3, 0.6, dots(in.position.yx + 11.0))) {
+        // Far away a whole twig is one pixel, and chance shows the gaps between its leaves.
+        let pixels = 512.0 * sqrt(max(dot(du, du), dot(dv, dv)));
+        let small = smoothstep(3.0, 14.0, pixels);
+        let limits = mix(vec2<f32>(0.3, 0.6), vec2<f32>(0.18, 0.85), small);
+        if (color.a < mix(limits.x, limits.y, dots(in.position.yx + 11.0))) {
             discard;
         }
         let bend = own.xy * 2.0 - 1.0;
         way = normalize(way + (side * bend.x + along * bend.y) * scale * sign * 0.55);
         // A leaf that turns its back shows the other side.
         way = normalize(way + eye * max(-dot(way, eye) + 0.05, 0.0) * 1.2);
-        return surface(color.rgb * in.color, in.way.w * mix(0.65, 1.0, own.w), way, 0.5,
+        return surface(color.rgb * in.color, in.way.w * mix(0.65, 1.0, own.w), way, mix(0.5, 0.9, small),
             in.look.x * mix(0.5, 1.0, own.z) * 0.9);
     }
     let layer = in.layer - 2;
@@ -307,7 +312,7 @@ fn picture_color(in: Picture) -> Surface {
     let turn = vec2<f32>(sin(in.origin.z), cos(in.origin.z));
     let round = vec3<f32>(way.x * turn.y + way.z * turn.x, way.y, way.z * turn.y - way.x * turn.x);
     // Colors count as roots here, and what is clear holds the average color.
-    return surface(color.rgb * color.rgb * in.color, own.w, normalize(round + vec3<f32>(0.0, 0.01, 0.0)), 0.6, 0.42);
+    return surface(color.rgb * color.rgb * in.color, own.w, normalize(round + vec3<f32>(0.0, 0.01, 0.0)), 0.9, 0.42);
 }
 @fragment
 fn picture_shade(in: Picture) {

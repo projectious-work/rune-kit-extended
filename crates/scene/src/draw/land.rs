@@ -70,8 +70,8 @@ impl Timing {
     /// may begin a pass before the last one ends, and no time counts twice.
     pub(crate) fn add(&mut self, steps: &[Step], ticks: &[u64], period: f64) {
         let mut last = 0;
-        for (step, own) in steps.iter().zip(ticks.chunks_exact(2)) {
-            let [start, end] = [own[0].max(last), own[1]];
+        for (step, [start, end]) in steps.iter().zip(ticks.as_chunks::<2>().0) {
+            let (start, end) = ((*start).max(last), *end);
             if let Some(sum) = self.sums.get_mut(*step as usize) {
                 *sum += end.saturating_sub(start) as f64 * period / 1e6;
             }
@@ -301,7 +301,7 @@ fn small_ends(model: u8) -> [f32; 2] {
         small::SPRUCE | small::BEECH => [22.0, 120.0],
         small::BRANCH => [12.0, 38.0],
         small::PEBBLE | small::PEBBLE_FLAT | small::PEBBLE_SHARP => [5.0, LITTER],
-        small::TWIG | small::CONE => [6.0, LITTER * 0.8],
+        small::TWIG | small::CONE | small::LEAVES => [6.0, LITTER * 0.8],
         _ => [26.0, 130.0],
     }
 }

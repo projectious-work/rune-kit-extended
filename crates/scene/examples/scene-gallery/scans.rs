@@ -97,6 +97,7 @@ mod files {
     }
 
     /// The pixels of a picture, three bytes each, and its side.
+    #[allow(clippy::disallowed_methods)]
     fn picture(name: &str, kind: &str) -> Option<(u32, Vec<[u8; 3]>)> {
         let bytes = std::fs::read(folder().join(format!("{name}-{kind}.jpg"))).ok()?;
         let mut decoder = JpegDecoder::new(ZCursor::new(&bytes));

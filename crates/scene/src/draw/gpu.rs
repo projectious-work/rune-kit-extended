@@ -221,11 +221,8 @@ impl Gpu {
                     _ => slot.lights = None,
                 }
                 if let Some(land) = &drawing.land {
-                    let device = &self.device;
-                    let timing = &self.timing;
-                    let lands = self
-                        .lands
-                        .get_or_insert_with(|| Lands::new(device, Rc::clone(timing)));
+                    let own = || Lands::new(&self.device, Rc::clone(&self.timing));
+                    let lands = self.lands.get_or_insert_with(own);
                     lands.paint(f, &mut slot.outdoors, drawing, land, pixels);
                 } else {
                     slot.outdoors = None;
