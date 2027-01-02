@@ -110,6 +110,7 @@ pub(crate) const INT_NAMES: &[&str] = &[
     "pdfomitcharset",
     // Asks an editor's helper for a file; kept so that documents may set it.
     "synctex",
+    "TeXXeTstate",
 ];
 
 /// Names of sizes.
@@ -305,6 +306,9 @@ pub(crate) mod at {
     pub const PDFIMAGERESOLUTION: u32 = REGISTERS + 78;
     pub const PDFADJUSTSPACING: u32 = REGISTERS + 71;
     pub const PDFPROTRUDECHARS: u32 = REGISTERS + 70;
+    pub const PDFADJUSTINTERWORDGLUE: u32 = REGISTERS + 88;
+    pub const PDFPREPENDKERN: u32 = REGISTERS + 89;
+    pub const PDFAPPENDKERN: u32 = REGISTERS + 90;
     pub const PDFPAGEWIDTH: u32 = REGISTERS + 23;
     pub const PDFPAGEHEIGHT: u32 = REGISTERS + 24;
     pub const PDFFIRSTLINEHEIGHT: u32 = REGISTERS + 29;

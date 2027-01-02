@@ -44,8 +44,9 @@ impl Machine<'_> {
         let mut out = Vec::new();
         let mut depth = 1_u32;
         loop {
+            let careful = expanded || self.values.param_known;
             self.run_through(|token, _| {
-                if token.has_cat(cat::PARAM) || (expanded && token.as_control().is_some()) {
+                if token.has_cat(cat::PARAM) || (careful && token.as_control().is_some()) {
                     return false;
                 }
                 if token.has_cat(cat::BEGIN) {
@@ -64,7 +65,8 @@ impl Machine<'_> {
             } else {
                 self.next()?;
             }
-            if let Some((kind, _)) = self.tok.as_sign() {
+            let param = self.now.is_sign(cat::PARAM).then_some((cat::PARAM, '#'));
+            if let Some((kind, _)) = self.tok.as_sign().or(param) {
                 match (kind, arguments) {
                     (cat::BEGIN, _) => depth += 1,
                     (cat::END, _) => {
@@ -132,9 +134,14 @@ impl Machine<'_> {
         let mut count = 0_u32;
         loop {
             self.next()?;
-            let Some((kind, sign)) = self.tok.as_sign() else {
-                out.push(self.tok);
-                continue;
+            let (kind, sign) = match (self.tok.as_sign(), &self.now) {
+                (Some(found), _) => found,
+                // A name may stand for `#`.
+                (None, Meaning::Sign(cat::PARAM, sign)) => (cat::PARAM, *sign),
+                _ => {
+                    out.push(self.tok);
+                    continue;
+                }
             };
             match kind {
                 cat::BEGIN => return Ok((out, count, None)),

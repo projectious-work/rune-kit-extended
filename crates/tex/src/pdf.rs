@@ -4,7 +4,7 @@
 use crate::arith::Scaled;
 use crate::engine::{Machine, Mode};
 use crate::host::Run;
-use crate::node::{BoxNode, GlueKind, KernKind, Node, RUNNING, Rule};
+use crate::node::{BoxNode, GlueKind, KernKind, Node, RUNNING, Rule, Whatsit};
 use crate::param::at;
 use crate::pdf_file::{Dict, read_dict};
 use crate::prim::Prim;
@@ -19,6 +19,17 @@ pub(crate) enum Literal {
     Here,
     Page,
     Direct,
+}
+
+impl Literal {
+    /// The word for it after `\pdfliteral`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Here => "",
+            Self::Page => " page",
+            Self::Direct => " direct",
+        }
+    }
 }
 
 /// What `\pdfcolorstack` does.
@@ -228,12 +239,7 @@ const NO_SIZE: Rule = Rule {
 pub(crate) fn node_text(node: &PdfNode) -> String {
     match node {
         PdfNode::Literal(mode, text) => {
-            let mode = match mode {
-                Literal::Here => "",
-                Literal::Page => " page",
-                Literal::Direct => " direct",
-            };
-            format!("\\pdfliteral{mode}{{{text}}}")
+            format!("\\pdfliteral{}{{{text}}}", mode.word())
         }
         PdfNode::Color(n, step, text) => {
             let text = match step {
@@ -362,6 +368,7 @@ impl Machine<'_> {
     pub fn execute_pdf(&mut self, prim: Prim) -> Run<bool> {
         match prim {
             Prim::PdfLiteral => {
+                let later = self.keyword("shipout")?;
                 let mode = if self.keyword("direct")? {
                     Literal::Direct
                 } else if self.keyword("page")? {
@@ -369,6 +376,12 @@ impl Machine<'_> {
                 } else {
                     Literal::Here
                 };
+                if later {
+                    let text = self.scan_text(false)?;
+                    let what = Whatsit::Later(Some(mode), text);
+                    self.append(Node::Whatsit(Box::new(what)))?;
+                    return Ok(true);
+                }
                 let text = self.scan_string()?;
                 self.append_pdf(PdfNode::Literal(mode, text))?;
             }

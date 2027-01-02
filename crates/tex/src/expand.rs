@@ -127,8 +127,7 @@ impl Machine<'_> {
             Prim::ScanTokens => {
                 let tokens = self.scan_text(false)?;
                 let text = self.list_text(&tokens);
-                let newline = self.values.int(crate::param::at::NEWLINECHAR);
-                let newline = u32::try_from(newline).ok().and_then(char::from_u32);
+                let newline = self.sign_at(crate::param::at::NEWLINECHAR);
                 let text = match newline {
                     Some(c) => text.replace(c, "\n"),
                     None => text,

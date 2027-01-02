@@ -54,6 +54,8 @@ pub(crate) enum KernKind {
     Accent,
     /// What lets a letter go into the margin; true on the left.
     Margin(bool),
+    /// Beside a letter, from `\knbccode` and `\knaccode`.
+    Letter,
     /// `\mkern`
     Mu,
 }
@@ -137,6 +139,8 @@ pub(crate) enum Whatsit {
     Write(i32, Tokens),
     Close(i32),
     Special(String),
+    /// `\special shipout` or, with a place, `\pdfliteral shipout`: expanded with the page.
+    Later(Option<crate::pdf::Literal>, Tokens),
     Language(crate::list::Language),
 }
 

@@ -146,15 +146,20 @@ fn hex(c: Option<&char>) -> Option<u32> {
     c.filter(|c| !c.is_ascii_uppercase())?.to_digit(16)
 }
 
-/// Replaces `^^M`, `^^0d` and `^^^^00e4` at `at` by the sign they name.
-fn shorten(line: &mut Vec<char>, at: usize) -> bool {
+/// Replaces `^^M`, `^^0d` and, if signs are more than bytes, `^^^^00e4` at `at` by the sign they
+/// name.
+fn shorten(line: &mut Vec<char>, at: usize, bytes: bool) -> bool {
     let Some(hat) = line.get(at).copied() else {
         return false;
     };
     if line.get(at + 1) != Some(&hat) {
         return false;
     }
-    let hats = line[at..].iter().take_while(|c| **c == hat).take(4).count();
+    let hats = line[at..]
+        .iter()
+        .take_while(|c| **c == hat)
+        .take(if bytes { 2 } else { 4 })
+        .count();
     for (count, digits) in [(4, 4), (2, 2)] {
         if hats < count {
             continue;
@@ -299,8 +304,7 @@ impl Machine<'_> {
     }
 
     fn end_of_line(&self) -> Option<char> {
-        let end = u32::try_from(self.values.int(at::ENDLINECHAR)).ok()?;
-        char::from_u32(end)
+        self.sign_at(at::ENDLINECHAR)
     }
 
     /// Reads the next token into `tok` and what it stands for into `now`, without regard to tables.
@@ -407,7 +411,7 @@ impl Machine<'_> {
         let kind = self.values.cat(sign);
         file.place += 1;
         match kind {
-            cat::SUP if shorten(&mut file.line, file.place - 1) => {
+            cat::SUP if shorten(&mut file.line, file.place - 1, self.bytes) => {
                 file.place -= 1;
                 return Ok(false);
             }
@@ -460,7 +464,7 @@ impl Machine<'_> {
         let mut end = start;
         while let Some(sign) = file.line.get(end).copied() {
             let kind = values.cat(sign);
-            if kind == cat::SUP && shorten(&mut file.line, end) {
+            if kind == cat::SUP && shorten(&mut file.line, end, self.bytes) {
                 continue;
             }
             if kind == cat::LETTER {

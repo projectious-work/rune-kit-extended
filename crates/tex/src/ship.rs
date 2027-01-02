@@ -107,6 +107,28 @@ fn target(action: &Action) -> Target {
     }
 }
 
+fn draw_literal(s: &mut Sheet, mode: Literal, text: String) {
+    if mode == Literal::Here {
+        s.move_origin();
+    }
+    s.steps.push(Step::Run(text));
+}
+
+/// `\special{pdf:...}` is another way to write `\pdfliteral`; the others are for other programs.
+fn draw_special(s: &mut Sheet, text: &str) {
+    let Some(rest) = text.strip_prefix("pdf:").or(text.strip_prefix("PDF:")) else {
+        return;
+    };
+    let (mode, text) = if let Some(text) = rest.strip_prefix("direct:") {
+        (Literal::Direct, text)
+    } else if let Some(text) = rest.strip_prefix("page:") {
+        (Literal::Page, text)
+    } else {
+        (Literal::Here, rest)
+    };
+    draw_literal(s, mode, text.into());
+}
+
 impl Machine<'_> {
     /// `\shipout`: carries out what waited for the page and draws it.
     pub fn ship_out(&mut self, page: &Rc<BoxNode>) -> Run<()> {
@@ -258,7 +280,7 @@ impl Machine<'_> {
                     s.h += width;
                 }
                 Node::Kern(w, _) | Node::Math(w, _) => s.h += i64::from(*w),
-                Node::Whatsit(what) => self.draw_whatsit(what)?,
+                Node::Whatsit(what) => self.draw_whatsit(s, what)?,
                 Node::Pdf(what) => {
                     self.draw_pdf(s, b, what)?;
                     s.h += what.size().map_or(0, |r| i64::from(r.width));
@@ -305,7 +327,7 @@ impl Machine<'_> {
                     s.v += height;
                 }
                 Node::Kern(w, _) => s.v += i64::from(*w),
-                Node::Whatsit(what) => self.draw_whatsit(what)?,
+                Node::Whatsit(what) => self.draw_whatsit(s, what)?,
                 Node::Pdf(what) => {
                     let size = what.size();
                     s.v += size.map_or(0, |r| i64::from(r.height));
@@ -412,8 +434,20 @@ impl Machine<'_> {
         Ok(())
     }
 
-    fn draw_whatsit(&mut self, what: &Whatsit) -> Run<()> {
-        self.write_out(what)
+    fn draw_whatsit(&mut self, s: &mut Sheet, what: &Whatsit) -> Run<()> {
+        match what {
+            Whatsit::Special(text) => draw_special(s, text),
+            Whatsit::Later(place, tokens) => {
+                let tokens = self.expanded(tokens)?;
+                let text = self.list_text(&tokens);
+                match place {
+                    Some(mode) => draw_literal(s, *mode, text),
+                    None => draw_special(s, &text),
+                }
+            }
+            _ => self.write_out(what)?,
+        }
+        Ok(())
     }
 
     fn resources(&self) -> Dict {
@@ -424,12 +458,7 @@ impl Machine<'_> {
     /// Carries out a whatsit of pdfTeX; `b` is the box around it.
     fn draw_pdf(&mut self, s: &mut Sheet, b: &BoxNode, what: &PdfNode) -> Run<()> {
         match what {
-            PdfNode::Literal(mode, text) => {
-                if *mode == Literal::Here {
-                    s.move_origin();
-                }
-                s.steps.push(Step::Run(text.clone()));
-            }
+            PdfNode::Literal(mode, text) => draw_literal(s, *mode, text.clone()),
             PdfNode::Color(n, step, text) => self.draw_color(s, *n, *step, text),
             PdfNode::Matrix(text) => {
                 s.move_origin();

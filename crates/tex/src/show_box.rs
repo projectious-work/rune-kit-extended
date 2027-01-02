@@ -206,6 +206,12 @@ impl Machine<'_> {
                     scaled_text(*w),
                     if *left { "left" } else { "right" }
                 ),
+                KernKind::Letter => {
+                    format!(
+                        "\\kern {} (for \\pdfprependkern/\\pdfappendkern)",
+                        scaled_text(*w)
+                    )
+                }
                 KernKind::Accent => format!("\\kern {} (for accent)", scaled_text(*w)),
             }),
             Node::Insert(i) => {
@@ -329,7 +335,9 @@ impl Machine<'_> {
 
     fn show_glue(&self, glue: &Glue, kind: &GlueKind, view: &mut View) {
         match kind {
-            GlueKind::Plain | GlueKind::Nothing => view.out.push_str(&format!("\\glue {}", glue_text(glue))),
+            GlueKind::Plain | GlueKind::Nothing => {
+                view.out.push_str(&format!("\\glue {}", glue_text(glue)))
+            }
             GlueKind::Param(index) => {
                 let index = index.saturating_sub(REGISTERS) as usize;
                 let name = GLUE_NAMES.get(index).copied().unwrap_or("");
@@ -372,6 +380,16 @@ impl Machine<'_> {
             }
             Whatsit::Close(n) => format!("\\closeout{n}"),
             Whatsit::Special(text) => format!("\\special{{{}}}", self.printed(text)),
+            Whatsit::Later(place, tokens) => format!(
+                "\\{} shipout{}{{{}}}",
+                if place.is_some() {
+                    "pdfliteral"
+                } else {
+                    "special"
+                },
+                place.map_or("", crate::pdf::Literal::word),
+                self.printed(&self.list_text(tokens))
+            ),
             Whatsit::Language(l) => format!(
                 "\\setlanguage{} (hyphenmin {},{})",
                 l.number, l.left, l.right

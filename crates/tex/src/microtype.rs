@@ -99,9 +99,7 @@ impl Machine<'_> {
             Edge::Nothing | Edge::Other => return Margin::default(),
         };
         let font = self.font(font);
-        let part_of_quad = |code: i32| {
-            thousandths(i64::from(font.param(6)) * i64::from(code))
-        };
+        let part_of_quad = |code: i32| thousandths(i64::from(font.param(6)) * i64::from(code));
         let code = |side| font.code(side, sign);
         Margin {
             size: part_of_quad(code(if left { LEFT } else { RIGHT })),

@@ -299,9 +299,9 @@ kinds! {
         6 = Register(k, n), 7 = Font(f), 8 = EndTemplate, 9 = EndCell,
     }
     Sign { 0 = Normal, 1 = Stretching, 2 = Shrinking }
-    KernKind { 0 = Font, 1 = Explicit, 2 = Accent, 3 = Margin(l), 4 = Mu }
+    KernKind { 0 = Font, 1 = Explicit, 2 = Accent, 3 = Margin(l), 4 = Mu, 5 = Letter }
     GlueKind { 0 = Plain, 1 = Param(n), 2 = Mu, 3 = MuParam(n), 4 = NonScript, 5 = Nothing }
-    Whatsit { 0 = Special(t), 1 = Language(l) }
+    Whatsit { 0 = Special(t), 1 = Language(l), 2 = Later(p, t) }
     Literal { 0 = Here, 1 = Page, 2 = Direct }
     ColorStep { 0 = Set, 1 = Push, 2 = Pop, 3 = Current }
     PdfNode {
@@ -492,6 +492,7 @@ impl Values {
         take_table(&mut self.cs, names, r)?;
         let first = crate::token::frozen::COUNT;
         self.outer_known = (self.cs.cells()).any(|(cs, m)| cs >= first && m.is_outer());
+        self.param_known = (self.cs.cells()).any(|(_, m)| m.is_sign(crate::token::cat::PARAM));
         take_table(&mut self.ints, MOST_PLACES, r)?;
         take_table(&mut self.dimens, MOST_PLACES, r)?;
         take_table(&mut self.glues, MOST_PLACES, r)?;

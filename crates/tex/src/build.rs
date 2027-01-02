@@ -72,6 +72,14 @@ impl Machine<'_> {
         if after.is_empty() {
             return Ok(());
         }
+        // They count as put back, which matters for the braces of a table.
+        for token in &after {
+            if token.has_cat(cat::BEGIN) {
+                self.braces = self.braces.wrapping_sub(1);
+            } else if token.has_cat(cat::END) {
+                self.braces = self.braces.wrapping_add(1);
+            }
+        }
         self.push_list(after.into())
     }
 
@@ -614,7 +622,9 @@ impl Machine<'_> {
 
     /// `\special` and `\setlanguage`
     pub fn make_whatsit(&mut self, prim: Prim) -> Run<()> {
-        let node = if prim == Prim::Special {
+        let node = if prim == Prim::Special && self.keyword("shipout")? {
+            Whatsit::Later(None, self.scan_text(false)?)
+        } else if prim == Prim::Special {
             let tokens = self.scan_text(true)?;
             Whatsit::Special(self.list_text(&tokens))
         } else {
@@ -816,6 +826,7 @@ impl Machine<'_> {
                 let back = matches!(prim, Prim::MoveLeft | Prim::Raise);
                 self.scan_box(Purpose::Append(if back { -size } else { size }))?;
             }
+            Prim::Direction(_) => self.error(&format!("Improper \\{}", prim.name()))?,
             Prim::HAlign | Prim::VAlign => self.begin_align(prim)?,
             Prim::Span | Prim::Cr | Prim::CrCr => self.misplaced_cell_end()?,
             Prim::NoAlign | Prim::Omit => self.misplaced()?,

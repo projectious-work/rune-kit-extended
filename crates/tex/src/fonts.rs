@@ -123,7 +123,8 @@ impl Machine<'_> {
             } else {
                 xn_over_d(font.design, -size, 1000).map(|s| s.0)
             };
-            if !font.made && font.name == name && wanted == Some(font.size) {
+            let changed = font.made || font.expansion.is_some();
+            if !changed && font.name == name && wanted == Some(font.size) {
                 return Ok(u16::try_from(id).unwrap_or(0));
             }
         }

@@ -136,6 +136,8 @@ pub(crate) struct Values {
     /// Whether an outer macro was ever defined. Without one, tokens need no look at what they
     /// stand for while they are only collected.
     pub outer_known: bool,
+    /// The same for names that stand for `#`.
+    pub param_known: bool,
 }
 
 /// Sets a value, and keeps the one before if the group has to put it back.
@@ -189,6 +191,7 @@ impl Values {
             saved: Vec::new(),
             level: 1,
             outer_known: false,
+            param_known: false,
         }
     }
 
@@ -240,6 +243,7 @@ impl Values {
 
     pub fn set_cs(&mut self, cs: Cs, meaning: Meaning, global: bool) {
         self.outer_known |= meaning.is_outer();
+        self.param_known |= meaning.is_sign(cat::PARAM);
         let change_to = (cs.0, meaning);
         change(
             &mut self.cs,
@@ -668,6 +672,17 @@ impl<'h> Machine<'h> {
                 let cs = self.names.word(name);
                 self.values.set_cs(cs, Meaning::Register(kind, index), true);
             }
+        }
+        // Older names of pdfTeX, which packages still use.
+        for (old, name) in [
+            ("pdfoptionpdfminorversion", "pdfminorversion"),
+            ("pdfoptionalwaysusepdfpagebox", "pdfforcepagebox"),
+            ("pdfoptionpdfinclusionerrorlevel", "pdfinclusionerrorlevel"),
+        ] {
+            let same = self.names.word(name);
+            let meaning = self.values.cs(same);
+            let cs = self.names.word(old);
+            self.values.set_cs(cs, meaning, true);
         }
         for (cs, prim) in [
             (frozen::RELAX, Prim::Relax),

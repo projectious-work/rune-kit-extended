@@ -1,8 +1,8 @@
 //! Sets letters: ligatures, kerns and the spaces between words.
 
-use crate::arith::xn_over_d;
+use crate::arith::{Scaled, xn_over_d};
 use crate::engine::{Code, Machine, Mode, number};
-use crate::font::{Font, Join};
+use crate::font::{AFTER, BEFORE, Font, Join, SPACE};
 use crate::host::Run;
 use crate::meaning::{Kind, Meaning};
 use crate::node::{Discretionary, FontId, GlueKind, KernKind, Ligature, Node, Whatsit};
@@ -36,6 +36,8 @@ struct Word {
     right_hit: bool,
     /// Whether a break is allowed after `left`, because it is a hyphen.
     hyphen: bool,
+    /// The kern that comes after `left` from the codes of the letters.
+    kern: Scaled,
 }
 
 /// What comes next with a word.
@@ -105,6 +107,10 @@ impl Machine<'_> {
         let starts = font.has_edge_program() && !self.no_boundary;
         let edge = font.edge.map(char::from);
         self.no_boundary = false;
+        let before = self.letter_kern(id, None, Some(first));
+        if before != 0 {
+            self.append(Node::Kern(before, KernKind::Letter))?;
+        }
         let mut w = Word {
             font: id,
             left: Some(first),
@@ -120,6 +126,7 @@ impl Machine<'_> {
             left_hit: false,
             right_hit: false,
             hyphen: false,
+            kern: 0,
         };
         let mut step = Step::Take;
         if starts {
@@ -180,10 +187,23 @@ impl Machine<'_> {
             self.append(Node::Ligature(Box::new(ligature)))?;
             w.ligature = false;
         }
+        let kern = std::mem::take(&mut w.kern);
+        if kern != 0 {
+            self.append(Node::Kern(kern, KernKind::Letter))?;
+        }
         if std::mem::take(&mut w.hyphen) && !self.cur.inner {
             self.append(Node::Discretionary(Box::<Discretionary>::default()))?;
         }
         Ok(())
+    }
+
+    /// The kern between two letters that `\knaccode` and `\knbccode` ask for.
+    fn letter_kern(&self, font: FontId, left: Option<char>, right: Option<char>) -> Scaled {
+        let side = |on: u32, kind, sign: Option<char>| match sign {
+            Some(c) if self.values.int(on) > 0 => self.font(font).code_size(kind, c),
+            _ => 0,
+        };
+        side(at::PDFAPPENDKERN, AFTER, left) + side(at::PDFPREPENDKERN, BEFORE, right)
     }
 
     /// Goes past the next sign.
@@ -255,6 +275,14 @@ impl Machine<'_> {
     /// Looks whether the two signs join, and carries it out.
     fn join(&mut self, w: &mut Word) -> Run<Step> {
         self.step()?;
+        // A kern of this kind takes the place of ligatures and kerns of the font.
+        if w.left.is_some() {
+            let next = w.ahead.last().filter(|a| a.real).map(|a| a.sign);
+            w.kern = self.letter_kern(w.font, w.left, next);
+            if w.kern != 0 {
+                return Ok(Step::WrapUp);
+            }
+        }
         let found = w.right.and_then(|r| self.font(w.font).join(w.left, r));
         let (kind, sign) = match found {
             None => return Ok(Step::WrapUp),
@@ -323,6 +351,16 @@ impl Machine<'_> {
 
     /// The space between words, as the last sign of the word wants it.
     pub fn append_space(&mut self, plain: bool) -> Run<()> {
+        if self.values.int(at::PDFADJUSTINTERWORDGLUE) > 0 {
+            let mut before = self.cur.nodes.iter().rev();
+            let last = before.find(|n| !matches!(n, Node::Kern(_, KernKind::Letter)));
+            let letter = match last {
+                Some(Node::Char(font, sign)) => Some((*font, *sign)),
+                Some(Node::Ligature(l)) => Some((l.font, l.sign)),
+                _ => None,
+            };
+            return self.adjusted_space(letter);
+        }
         let factor = if plain { 1000 } else { self.cur.factor };
         let given = self.values.glue(Kind::Glue, at::SPACESKIP);
         let extra = self.values.glue(Kind::Glue, at::XSPACESKIP);
@@ -342,6 +380,23 @@ impl Machine<'_> {
             glue.shrink = xn_over_d(glue.shrink, 1000, factor).map_or(glue.shrink, |s| s.0);
         }
         self.append(Node::Glue(glue, GlueKind::Plain))
+    }
+
+    /// The space with `\pdfadjustinterwordglue`, which leaves out the space factor.
+    fn adjusted_space(&mut self, letter: Option<(FontId, char)>) -> Run<()> {
+        let given = self.values.glue(Kind::Glue, at::SPACESKIP);
+        let (mut glue, kind) = if given.is_zero() {
+            (self.font(self.font_number()).space(), GlueKind::Plain)
+        } else {
+            (given, GlueKind::Param(at::SPACESKIP))
+        };
+        if let Some((font, sign)) = letter {
+            let [width, stretch, shrink] = SPACE.map(|k| self.font(font).code_size(k, sign));
+            glue.width = glue.width.wrapping_add(width);
+            glue.stretch = glue.stretch.wrapping_add(stretch);
+            glue.shrink = glue.shrink.wrapping_add(shrink);
+        }
+        self.append(Node::Glue(glue, kind))
     }
 
     /// `\noboundary`: the next word has no left edge.

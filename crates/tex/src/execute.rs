@@ -2,7 +2,7 @@
 
 use crate::arith::{Glue, INFINITY, MAX_DIMEN, mult_and_add, x_over_n};
 use crate::define::Prefix;
-use crate::engine::{Code, Group, Machine, Mode};
+use crate::engine::{Code, Group, Machine, Mode, number};
 use crate::expression::add;
 use crate::host::{Run, Stop};
 use crate::input::Status;
@@ -480,7 +480,7 @@ impl Machine<'_> {
             Code::Space => 0x7FFF,
             Code::Math => 0x8000,
             Code::Delimiter => 0x00FF_FFFF,
-            Code::Lower | Code::Upper => 0x0010_FFFF,
+            Code::Lower | Code::Upper => number(self.last_sign()),
         };
         let sign = self.scan_sign_number()?;
         self.optional_equals()?;
@@ -670,12 +670,12 @@ impl Machine<'_> {
                 let text = self.list_text(&tokens);
                 self.write_line(stream(*n).map_or(Target::Log, Target::File), &text)
             }
-            Whatsit::Special(_) | Whatsit::Language(_) => Ok(()),
+            Whatsit::Special(_) | Whatsit::Language(_) | Whatsit::Later(..) => Ok(()),
         }
     }
 
     /// A list with its macros replaced, as `\write` does when it writes.
-    fn expanded(&mut self, tokens: &Tokens) -> Run<Tokens> {
+    pub fn expanded(&mut self, tokens: &Tokens) -> Run<Tokens> {
         let mut list = vec![Token::sign(cat::BEGIN, '{')];
         list.extend(tokens.iter());
         list.push(Token::sign(cat::END, '}'));

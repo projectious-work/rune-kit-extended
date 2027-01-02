@@ -22,8 +22,18 @@ impl Host for Folder {
             if let Some(path) = self.found.get(name) {
                 return std::fs::read(path).ok();
             }
-            let found = Command::new("kpsewhich").arg(name).output().ok()?.stdout;
-            let found = String::from_utf8(found).ok()?.trim_end().to_string();
+            let look = |more: &[&str]| {
+                let mut command = Command::new("kpsewhich");
+                let found = command.arg("-progname=pdflatex").args(more).arg(name);
+                let found = String::from_utf8(found.output().ok()?.stdout).ok()?;
+                Some(found.trim_end().to_string())
+            };
+            // A name such as `x.map` can be a text as well as a list of fonts.
+            let text = name.ends_with(".map").then(|| look(&["-format=tex"]));
+            let found = match text.flatten().filter(|f| !f.is_empty()) {
+                Some(found) => found,
+                None => look(&[])?,
+            };
             self.found.insert(name.to_string(), found.clone());
             std::fs::read(found).ok()
         })

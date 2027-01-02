@@ -33,6 +33,11 @@ pub(crate) const LEFT: usize = 0;
 pub(crate) const RIGHT: usize = 1;
 pub(crate) const EXPANSION: usize = 2;
 const TAG: usize = 3;
+/// What is added to the space after a letter: width, stretch and shrink.
+pub(crate) const SPACE: [usize; 3] = [4, 5, 6];
+/// The kerns before and after a letter.
+pub(crate) const BEFORE: usize = 7;
+pub(crate) const AFTER: usize = 8;
 
 #[derive(Clone)]
 pub(crate) struct Font {
@@ -314,6 +319,12 @@ impl Font {
         codes.map_or(usual, |l| {
             l.get(u32::from(c) as usize).copied().unwrap_or(usual)
         })
+    }
+
+    /// A code of a sign as a part of the width of an em.
+    pub fn code_size(&self, kind: usize, c: char) -> Scaled {
+        let code = i64::from(self.code(kind, c));
+        crate::microtype::thousandths(code * i64::from(self.param(6)))
     }
 
     pub fn set_code(&mut self, kind: usize, c: char, value: i32) {

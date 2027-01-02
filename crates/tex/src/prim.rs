@@ -332,6 +332,8 @@ pub(crate) enum Prim {
     SplitBotMarks,
     HAlign,
     VAlign,
+    /// `\beginL` and its relatives turn the direction of writing. This part of e-TeX is off.
+    Direction(u8),
     Span,
     Cr,
     CrCr,
@@ -707,6 +709,10 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("splitbotmarks", Prim::SplitBotMarks),
     ("halign", Prim::HAlign),
     ("valign", Prim::VAlign),
+    ("beginL", Prim::Direction(0)),
+    ("endL", Prim::Direction(1)),
+    ("beginR", Prim::Direction(2)),
+    ("endR", Prim::Direction(3)),
     ("span", Prim::Span),
     ("cr", Prim::Cr),
     ("crcr", Prim::CrCr),
@@ -893,6 +899,7 @@ impl Prim {
                 self,
                 P::Char
                     | P::VAlign
+                    | P::Direction(_)
                     | P::UnHBox
                     | P::UnHCopy
                     | P::VRule

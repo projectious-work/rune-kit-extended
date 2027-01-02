@@ -38,9 +38,7 @@ pub(crate) fn text_tokens(text: &str) -> Tokens {
 
 impl Machine<'_> {
     pub fn escape(&self) -> String {
-        u32::try_from(self.values.int(at::ESCAPECHAR))
-            .ok()
-            .and_then(char::from_u32)
+        self.sign_at(at::ESCAPECHAR)
             .map_or_else(String::new, String::from)
     }
 

@@ -140,10 +140,21 @@ impl Machine<'_> {
         }
     }
 
+    /// The greatest number of a sign.
+    pub fn last_sign(&self) -> u32 {
+        if self.bytes { 255 } else { 0x0010_FFFF }
+    }
+
+    /// The sign that a parameter such as `\escapechar` names, if it is one.
+    pub fn sign_at(&self, parameter: u32) -> Option<char> {
+        let n = u32::try_from(self.values.int(parameter)).ok()?;
+        char::from_u32(n).filter(|_| n <= self.last_sign())
+    }
+
     /// The sign of a command such as `\catcode`.
     pub fn scan_sign_number(&mut self) -> Run<u32> {
         let n = self.scan_int()?;
-        if let Some(c) = u32::try_from(n).ok().filter(|c| *c <= 0x0010_FFFF) {
+        if let Some(c) = u32::try_from(n).ok().filter(|c| *c <= self.last_sign()) {
             return Ok(c);
         }
         self.error(&format!("Bad character code ({n})"))?;
@@ -675,9 +686,10 @@ impl Machine<'_> {
 
     pub fn scan_glue(&mut self, mu: bool) -> Run<Glue> {
         let negative = self.scan_signs()?;
+        let computed = self.now.is(Prim::GlueExpr);
         let mut width = match self.number_value()? {
             Some(Value::Glue(g)) if !mu => {
-                self.nothing = !negative && g == Glue::default();
+                self.nothing = !negative && !computed && g == Glue::default();
                 return Ok(if negative { negated(g) } else { g });
             }
             Some(Value::Mu(g)) if mu => return Ok(if negative { negated(g) } else { g }),
