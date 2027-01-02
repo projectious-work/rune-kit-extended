@@ -1,5 +1,8 @@
 //! A whole message, as the user reads it.
 
+use std::borrow::Cow;
+use std::fmt;
+
 use super::address::MailAddress;
 use crate::model::base::Id;
 use crate::model::form::Attachment;
@@ -16,9 +19,9 @@ pub enum MailBody {
     Markdown(String),
 }
 
-impl std::fmt::Debug for MailBody {
+impl fmt::Debug for MailBody {
     /// Without the text, which may be confidential.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let (kind, text) = match self {
             MailBody::Plain(text) => ("Plain", text),
             MailBody::Markdown(text) => ("Markdown", text),
@@ -28,7 +31,7 @@ impl std::fmt::Debug for MailBody {
 }
 
 /// A message with all that the user sees of it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 #[non_exhaustive]
 pub struct MailLetter {
     /// The identity of its [`MailSummary`](super::MailSummary).
@@ -112,12 +115,30 @@ impl MailLetter {
     }
 }
 
+impl fmt::Debug for MailLetter {
+    /// Without people and texts, which may be confidential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let all = self.to.len() + self.cc.len() + self.bcc.len();
+        let (mail, body, files) = (&self.mail, &self.body, self.attachments.len());
+        write!(
+            f,
+            "MailLetter({mail:?}, {all} recipients, {body:?}, {files} files)"
+        )
+    }
+}
+
 /// The deepest quote that looks like one. Those within it stand on the same level.
 const QUOTES: usize = 6;
 
 /// Plain text as Markdown that looks the same: every sign stands for itself, each line stays a line,
 /// and quotes and web addresses are what they are.
 pub(crate) fn plain_as_markdown(text: &str) -> String {
+    // A carriage return alone ends a line too.
+    let text = if text.contains('\r') {
+        Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
+    } else {
+        Cow::Borrowed(text)
+    };
     let mut out = String::with_capacity(text.len() + text.len() / 8);
     let mut before = None;
     for line in text.lines() {
@@ -186,8 +207,13 @@ fn web_address(word: &str) -> Option<(&str, &str, &str)> {
     (link.len() > "https://".len()).then(|| (before, link, &word[before.len() + link.len()..]))
 }
 
-fn write_signs(out: &mut String, words: &str) {
+/// Words as Markdown that says the same.
+pub(crate) fn write_signs(out: &mut String, words: &str) {
     for c in words.chars() {
+        if let Some(code) = bracket(c) {
+            out.push_str(code);
+            continue;
+        }
         if c.is_ascii_punctuation() {
             out.push('\\');
         }
@@ -195,9 +221,22 @@ fn write_signs(out: &mut String, words: &str) {
     }
 }
 
+/// A bracket as a code. Behind a backslash it would start or end a formula of TeX.
+pub(crate) fn bracket(c: char) -> Option<&'static str> {
+    match c {
+        '(' => Some("&#40;"),
+        ')' => Some("&#41;"),
+        '[' => Some("&#91;"),
+        ']' => Some("&#93;"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::mailbox::{MailColleague, MailLabel, MailList, MailSummary};
+    use crate::model::time::Zone;
 
     #[test]
     fn mbx064_plain_text_stays_as_it_is_written() {
@@ -210,10 +249,12 @@ mod tests {
             (">> deep\n> less", "> > deep\n\n> less"),
             (
                 "See https://a.example/x_y?b=1).",
-                "See <https://a.example/x_y?b=1>\\)\\.",
+                "See <https://a.example/x_y?b=1>&#41;\\.",
             ),
             ("https:// alone", "https\\:\\/\\/ alone"),
             ("<img src=x>", "\\<img src\\=x\\>"),
+            ("(a) [1]", "&#40;a&#41; &#91;1&#93;"),
+            ("a\r    b\r\nc", "a\\\n\u{a0}\u{a0}\u{a0}\u{a0}b\\\nc"),
             ("", ""),
         ];
         for (plain, markdown) in cases {
@@ -226,5 +267,23 @@ mod tests {
     fn mbx090_the_text_stays_out_of_logs() {
         let body = MailBody::Plain("secret".into());
         assert_eq!(format!("{body:?}"), "Plain(6 bytes)");
+        let at = Instant::from_millis(0).unwrap();
+        let secret = || MailAddress::new("secret@b.example").named("secret");
+        let mut list = MailList::new(Zone::utc());
+        let mail = MailSummary::new("1", secret(), "secret", at)
+            .preview("secret")
+            .label(MailLabel::new("secret"));
+        list.put([mail]);
+        let letter = MailLetter::new("1", secret(), "secret", at, body)
+            .to([secret()])
+            .attachments([Attachment::new("a", "secret")]);
+        let who = MailColleague::reading("secret");
+        for said in [
+            format!("{list:?}"),
+            format!("{letter:?}"),
+            format!("{who:?}"),
+        ] {
+            assert!(!said.contains("secret"), "{said}");
+        }
     }
 }

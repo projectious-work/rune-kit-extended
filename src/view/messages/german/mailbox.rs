@@ -42,6 +42,7 @@ german_texts! {
         recipients_less: "Weniger Empfänger anzeigen",
         misleading: "Der Name enthält eine andere Adresse. Diese Nachricht kommt von {address}.",
         pictures_blocked: "Gesperrte Bilder von außen: {count}",
+        pictures_hidden: "Bilder in Tabellen und Überschriften, die hier nicht erscheinen: {count}",
         pictures_why: "Das Laden kann dem Absender verraten, dass Sie diese Nachricht gelesen haben.",
         pictures_load: "Bilder laden",
         pictures_always: "Immer laden von {address}",

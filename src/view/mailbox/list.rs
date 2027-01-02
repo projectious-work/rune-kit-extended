@@ -55,10 +55,12 @@ impl<S: 'static> List<'_, S> {
         } else {
             let mut version = DefaultHasher::new();
             (state.list().revision(), height.to_bits(), day.to_bits()).hash(&mut version);
+            let mut names = DefaultHasher::new();
+            (state.list().revision(), &state.key, swipes).hash(&mut names);
             col()
                 .w_full()
                 .growth(GrowthSpec::default())
-                .virtual_rows_version(state.list().revision())
+                .virtual_rows_version(names.finish())
                 .virtual_rows(
                     count,
                     height,
@@ -89,6 +91,17 @@ impl<S: 'static> List<'_, S> {
             .padding(layout.space.hairline)
             .scroll(ScrollSpec::default())
             .child(content);
+        if single && !still {
+            let link = self.link.clone();
+            // The open message is gone, and with it what had the keys.
+            list = list.on_mount(move |s: &mut S, tx: &mut Tx| {
+                let state = (link.get_mut)(s);
+                if std::mem::take(&mut state.lost) {
+                    tx.focus(scroll_key(&state.key), false);
+                    state.scroll_to_cursor(tx);
+                }
+            });
+        }
         if !still {
             list =
                 list.on_key(move |s: &mut S, event, tx| key(&link, &actions, single, s, event, tx));
@@ -282,7 +295,7 @@ impl<S: 'static> Builder<S> {
 
 /// The height of the place that selects a row.
 fn select_height(kit: &Kit) -> f32 {
-    2.0 * kit.ty.ui.line_height
+    (2.0 * kit.ty.ui.line_height).max(measures(kit).target)
 }
 
 /// The box of a row. It is only drawn: a reader hears the row, and the keys select it.

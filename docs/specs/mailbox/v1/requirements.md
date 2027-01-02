@@ -16,7 +16,8 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
   flag, a sign for attachments, and labels. Its name for screen readers SHALL hold all of it, also what has no room.
 - **MBX-021** With the layout `Below` each message SHALL take one line.
 - **MBX-030** A press on the row of a thread SHALL open or close it.
-- **MBX-034** Where the name of someone holds another address than their own, the list and the fields SHALL show the address.
+- **MBX-034** Where the name of someone holds another address than their own, the list and the fields SHALL show the address. An
+  address that is too long for its place SHALL lose its middle, never its end.
 - **MBX-036** The view SHALL show who else reads or answers a message, at its row and above its text.
 
 ## Selection and actions
@@ -37,12 +38,14 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 - **MBX-062** Until the host gives the message, the view SHALL say that it loads; after a failure it SHALL show the reason and a button to try
   again. An answer for another message than the open one SHALL change nothing.
 - **MBX-064** A plain text SHALL be shown as it is written: none of its signs is markup, lines that begin with `>` are quotes, and web addresses
-  are links.
+  are links. Brackets SHALL start no formula, neither here nor in Markdown.
 - **MBX-070** The head SHALL show the subject, the sender with the address, the time, and the recipients of all three kinds. More than three of
   one kind SHALL wait behind a button that says how many they are.
-- **MBX-071** Where the name of the sender holds another address, a warning SHALL name the address that the message comes from.
+- **MBX-071** Where the name of the sender holds another address, a warning SHALL name the address that the message comes from, with
+  every letter of it up to `address_bytes`.
 - **MBX-072** The view SHALL NOT ask the host for a picture from outside before the user or the host allowed it. It SHALL say how many are
-  blocked and why. A picture that came with the message (`cid:`) SHALL show at once.
+  blocked and why. A picture that came with the message (`cid:`) or stands in its text (`data:`) SHALL show at once. A picture in a link
+  SHALL show above the link. The view SHALL say how many pictures stand in tables and headings, where none can show.
 - **MBX-073** `MBX-072` SHALL hold wherever the picture stands in the text, and however it is written.
 - **MBX-074** A press on a link or a file SHALL only be reported.
 - **MBX-075** A text above the limits SHALL show its beginning, and the view SHALL say so.
@@ -58,26 +61,26 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 - **MBX-104** The view SHALL report `Send` only if there is a recipient, each address can be right, and each file is ready; otherwise it SHALL say
   what is missing. Without a subject it SHALL ask once. While the message is sent, nothing in it SHALL change.
 - **MBX-106** The text SHALL have a form, as in `block-editor`. Each change SHALL be reported, and the view SHALL show how the draft stands as the
-  host says it.
+  host says it. Each change SHALL give the draft a new number. An answer of the host to an older number SHALL change nothing.
 - **MBX-108** The quoted text SHALL be folded at first. The user SHALL be able to read it and to leave it out. Its pictures SHALL never load.
 
 ## Access and texts
 
 - **MBX-110** Every text SHALL come from `MailMessages`, from the host or from the messages, in English and German.
 - **MBX-111** Everything SHALL fit into 360 points, in light and dark colors, and each control SHALL be at least as high as the target size of the
-  design layer.
+  design layer. Where a draft has no room, the whole form SHALL scroll, and its text SHALL keep a least height.
 - **MBX-112** Every action SHALL work by pointer and by keys.
 
 ## Quality
 
 | Characteristic (*ISO/IEC 25010*) | Value | Requirement |
 |---|---|---|
-| Performance efficiency: capacity | **MBX-080** With 100,000 messages in threads, all selected, each frame is built in under 120 ms, in a build without optimization | `MBX-080` |
+| Performance efficiency: capacity | **MBX-080** With 100,000 messages in threads, all selected, read and flagged, each frame is built in under 120 ms, in a build without optimization | `MBX-080` |
 | Performance efficiency: capacity | 40 messages, 80 recipients, 40 files and a draft with 40 recipients, all with hostile texts in every place at once, are drawn in under 15 seconds each, in a build without optimization | `MBX-075` |
 
 ## Security and data
 
-- **MBX-090** The debug output of messages, drafts and events SHALL hold no text, no address of a link and no recipient.
+- **MBX-090** The debug output of messages, drafts and events SHALL hold no text, no address of a link, no name and no address of a person.
 
 **External surfaces and trust boundaries (*STRIDE*):** everything in a message is untrusted input of strangers.
 

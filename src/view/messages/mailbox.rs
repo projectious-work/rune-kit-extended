@@ -82,6 +82,9 @@ message_set! {
         misleading: "The name holds another address. This message comes from {address}.",
         /// Shown above a message with blocked pictures; knows `{count}`.
         pictures_blocked: "Blocked pictures from outside: {count}",
+        /// Shown above a message with pictures in a place where the view has no room for them; knows
+        /// `{count}`.
+        pictures_hidden: "Pictures in tables and headings that do not show here: {count}",
         /// Why they are blocked.
         pictures_why: "Loading them can tell the sender that you read this message.",
         /// The button that loads them.

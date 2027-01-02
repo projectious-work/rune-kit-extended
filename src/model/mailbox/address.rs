@@ -8,7 +8,7 @@ use crate::model::base::unseen::is_unseen;
 pub const MAX_ADDRESS: usize = 320;
 
 /// Someone who writes or gets a message: an address, mostly with a name.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Default, PartialEq, Eq, Hash)]
 pub struct MailAddress {
     name: String,
     address: String,
@@ -59,6 +59,17 @@ impl MailAddress {
     /// a user trust the wrong person.
     pub fn is_misleading(&self) -> bool {
         self.name.contains(['@', '＠', '﹫']) && !same(self.name.trim(), &self.address)
+    }
+}
+
+impl fmt::Debug for MailAddress {
+    /// Without the person, who may be confidential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "MailAddress({} bytes)",
+            self.name.len() + self.address.len()
+        )
     }
 }
 

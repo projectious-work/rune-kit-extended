@@ -4,7 +4,7 @@ use rune::{El, TextStyle, col, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
 use super::parts::{
-    CLIP, FLAGGED, PEN, Times, doing, label, named, preview, quiet, sign, subject, who,
+    CLIP, FLAGGED, PEN, Times, doing, label, named, preview, quiet, sign, subject, who, with_end,
 };
 use super::state::MailboxState;
 use crate::model::base::effort::RowTexts;
@@ -141,14 +141,15 @@ impl Rows {
 
     fn words(&self, words: String, style: TextStyle, strong: bool) -> El {
         let kit = &self.kit;
+        let ink = if strong {
+            kit.c.text_base
+        } else {
+            kit.c.text_muted
+        };
         text(words)
             .readable(kit)
             .font(style)
-            .color(if strong {
-                kit.c.text_base
-            } else {
-                kit.c.text_muted
-            })
+            .color(ink)
             .single_line()
             .truncate()
             .min_w(0.0)
@@ -247,7 +248,7 @@ impl Rows {
             .items_center()
             .gap(layout.space.control)
             .children(arrow)
-            .child(self.words(name, style, true))
+            .child(with_end(&name, |words| self.words(words, style, true)))
             .children(count)
     }
 

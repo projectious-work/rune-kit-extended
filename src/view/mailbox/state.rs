@@ -1,5 +1,6 @@
 //! What a mailbox remembers.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 
 use rune_kit::SwipeState;
@@ -35,6 +36,11 @@ pub struct MailboxState {
     /// Where a selection of several rows began.
     pub(super) anchor: Option<MailPlace>,
     open: Option<(Id, Letter)>,
+    /// The open message was taken away while the user had it before them.
+    pub(super) lost: bool,
+    /// Whether the selected messages all have a flag, and whether one of them is unread, until
+    /// something changes.
+    told: Cell<Option<[bool; 2]>>,
     colleagues: BTreeMap<Id, Vec<MailColleague>>,
     pub(super) now: Option<Instant>,
     pub(super) swipe: SwipeState<MailPlace>,
@@ -54,6 +60,8 @@ impl MailboxState {
             cursor: None,
             anchor: None,
             open: None,
+            lost: false,
+            told: Cell::new(None),
             colleagues: BTreeMap::new(),
             now: None,
             swipe: SwipeState::new(),
@@ -109,6 +117,7 @@ impl MailboxState {
     pub fn select(&mut self, ids: impl IntoIterator<Item = Id>) {
         let known = ids.into_iter().filter(|id| self.list.get(id).is_some());
         self.selected = known.collect();
+        self.told.set(None);
     }
 
     /// The open message.
@@ -126,6 +135,7 @@ impl MailboxState {
             self.cursor = Some(place);
         }
         self.open = Some((mail.clone(), Letter::Loading));
+        self.lost = false;
         true
     }
 
@@ -196,11 +206,28 @@ impl MailboxState {
 
     /// Whether none of the messages is without a flag.
     pub(super) fn all_flagged(&self, meant: &Meant) -> bool {
-        self.mails_of(meant).all(|mail| mail.flagged)
+        self.told(meant)[0]
     }
 
     pub(super) fn any_unread(&self, meant: &Meant) -> bool {
-        self.mails_of(meant).any(|mail| mail.unread)
+        self.told(meant)[1]
+    }
+
+    /// Whether all of them have a flag, and whether one is unread. For a selection of a whole mailbox
+    /// the answer is kept.
+    fn told(&self, meant: &Meant) -> [bool; 2] {
+        let kept = self
+            .told
+            .get()
+            .filter(|_| matches!(meant, Meant::Selection));
+        kept.unwrap_or_else(|| {
+            let flagged = self.mails_of(meant).all(|mail| mail.flagged);
+            let told = [flagged, self.mails_of(meant).any(|mail| mail.unread)];
+            if matches!(meant, Meant::Selection) {
+                self.told.set(Some(told));
+            }
+            told
+        })
     }
 
     fn mails_of<'s>(&'s self, meant: &'s Meant) -> Box<dyn Iterator<Item = &'s MailSummary> + 's> {
@@ -253,10 +280,12 @@ impl MailboxState {
             }
         }
         self.selected = chosen;
+        self.told.set(None);
     }
 
     /// Selects the messages of a place, or not any more if all of them are.
     pub(super) fn toggle(&mut self, place: &MailPlace) {
+        self.told.set(None);
         let members = self.list.members(place);
         if members.iter().all(|id| self.selected.contains(id)) {
             for id in &members {
@@ -269,11 +298,13 @@ impl MailboxState {
 
     /// What is gone is not open, selected or under the keys any more.
     fn settle(&mut self, near: Option<usize>) {
+        self.told.set(None);
         let list = &self.list;
         self.selected.retain(|id| list.get(id).is_some());
         self.colleagues.retain(|id, _| list.get(id).is_some());
         if self.opened().is_some_and(|id| list.get(id).is_none()) {
             self.open = None;
+            self.lost = true;
         }
         if self
             .anchor

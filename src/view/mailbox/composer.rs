@@ -22,6 +22,9 @@ use crate::view::tokens::{Readable, measures};
 const FILES: f32 = 3.0;
 const QUOTE: f32 = 5.0;
 
+/// The least height of the text with its tools, in rows. With less room the whole form scrolls.
+const BODY: f32 = 7.0;
+
 /// The width of the word before a field, in rows.
 pub(super) const WORD: f32 = 2.0;
 
@@ -29,11 +32,11 @@ pub(super) const WORD: f32 = 2.0;
 #[derive(Clone, PartialEq)]
 #[non_exhaustive]
 pub enum MailDraftEvent {
-    /// Changed something. The host saves the draft when it likes, and says so with
-    /// [`MailDraftState::set_status`].
-    Changed,
-    /// Wants the draft saved now.
-    Save,
+    /// Changed something. This is the number of the draft as it is now. The host saves it when it
+    /// likes, and says so with [`MailDraftState::saved`].
+    Changed(RequestId),
+    /// Wants the draft with this number saved now.
+    Save(RequestId),
     /// Looks for a recipient. The host answers with [`MailDraftState::suggest`].
     SuggestionsWanted {
         /// What the answer names.
@@ -60,8 +63,8 @@ impl std::fmt::Debug for MailDraftEvent {
     /// Without what the user wrote, which may be confidential.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            MailDraftEvent::Changed => f.write_str("Changed"),
-            MailDraftEvent::Save => f.write_str("Save"),
+            MailDraftEvent::Changed(version) => write!(f, "Changed({version:?})"),
+            MailDraftEvent::Save(version) => write!(f, "Save({version:?})"),
             MailDraftEvent::SuggestionsWanted { request, .. } => {
                 write!(f, "SuggestionsWanted({request:?})")
             }
@@ -102,8 +105,10 @@ impl<S: 'static> Wire<S> {
     }
 
     pub(super) fn changed(&self, s: &mut S, tx: &mut Tx) {
-        (self.get_mut)(s).changed();
-        self.tell(s, MailDraftEvent::Changed, tx);
+        let state = (self.get_mut)(s);
+        state.changed();
+        let version = state.version();
+        self.tell(s, MailDraftEvent::Changed(version), tx);
     }
 
     fn send(&self, s: &mut S, tx: &mut Tx) {
@@ -239,7 +244,8 @@ impl<S: 'static> MailComposer<S> {
             .min_h(0.0)
             .self_stretch()
             .gap(layout.space.related)
-            .children(all);
+            .scroll(ScrollSpec::default())
+            .children(all.into_iter().map(|part| part.shrink_by(0.0)));
         // What is on its way does not change any more.
         let all = if state.sends() { all.inert() } else { all };
         col()
@@ -409,12 +415,16 @@ impl<S: 'static> MailComposer<S> {
         let editor = BlockEditor::new(text, text_mut)
             .save_button(false)
             .image_button(false)
+            // Lines of tools would leave a phone no room for the text.
+            .stacked(kit.touch_controls())
             .on_event(move |s: &mut S, event, tx| match event {
                 BlockEditorEvent::Changed => wire.changed(s, tx),
                 BlockEditorEvent::Save { request, .. } => {
                     // Saving is for the whole draft.
-                    let _ = (wire.get_mut)(s).body.saved(request);
-                    wire.tell(s, MailDraftEvent::Save, tx);
+                    let state = (wire.get_mut)(s);
+                    let _ = state.body.saved(request);
+                    let version = state.version();
+                    wire.tell(s, MailDraftEvent::Save(version), tx);
                 }
                 BlockEditorEvent::Link(target) => wire.tell(s, MailDraftEvent::Link(target), tx),
                 _ => {}
@@ -423,7 +433,8 @@ impl<S: 'static> MailComposer<S> {
         col()
             .key(format!("{}/body", state.key))
             .grow(1.0)
-            .min_h(layout.size.row * QUOTE)
+            .shrink_by(0.0)
+            .min_h(layout.size.row * BODY)
             .self_stretch()
             // The editor is filled and would cover the edge.
             .px(layout.shape.line)

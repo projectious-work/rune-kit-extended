@@ -302,9 +302,9 @@ impl Post {
 
     fn wrote(&mut self, event: MailDraftEvent) {
         match event {
-            MailDraftEvent::Changed | MailDraftEvent::Save => {
-                let saved = MailDraftStatus::Saved(Some(before(0)));
-                self.draft.set_status(saved);
+            MailDraftEvent::Changed(version) | MailDraftEvent::Save(version) => {
+                // An answer that comes at once is never late.
+                let _ = self.draft.saved(version, Some(before(0)));
             }
             MailDraftEvent::SuggestionsWanted { request, query } => {
                 let query = query.to_lowercase();

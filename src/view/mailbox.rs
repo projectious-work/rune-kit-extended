@@ -9,6 +9,7 @@ mod composer;
 mod draft;
 mod letter;
 mod list;
+mod markdown;
 mod parts;
 mod recipients;
 mod rows;

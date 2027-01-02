@@ -5,7 +5,9 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
 use crate::model::base::unseen::{is_unseen, revealed_name};
 use crate::model::base::{effort, effort::brief};
-use crate::model::mailbox::{MailAddress, MailColleague, MailLabel, MailLabelTone, MailList};
+use crate::model::mailbox::{
+    MAX_ADDRESS, MailAddress, MailColleague, MailLabel, MailLabelTone, MailList,
+};
 use crate::model::time::{Date, Instant};
 use crate::view::messages::{MailMessages, Written, fill};
 use crate::view::tokens::{Readable, caption, measures};
@@ -77,6 +79,49 @@ pub(super) fn named(words: &str) -> String {
     effort::name(shown.trim()).into_owned()
 }
 
+/// The most letters of an address on one line.
+const ADDRESS: usize = 100;
+
+/// An address of a stranger on one line. A long one loses its middle, never its end, where the name
+/// stands that only its owner can have.
+pub(super) fn address(words: &str) -> String {
+    let words = revealed_name(words.trim());
+    let letters = words.chars().count();
+    if letters <= ADDRESS {
+        return words.replace(['\n', '\r', '\t'], " ");
+    }
+    let half = ADDRESS / 2;
+    let front: String = words.chars().take(half).collect();
+    let back: String = words.chars().skip(letters - half).collect();
+    format!("{}…{}", effort::name(&front), effort::name(&back))
+}
+
+/// The same with every letter, for the place where the user learns who it is. Only one that is longer
+/// than an address can be, or takes long to draw, loses its middle.
+pub(super) fn address_whole(words: &str) -> String {
+    let words = words.trim();
+    // These letters take no time to draw.
+    if words.len() <= MAX_ADDRESS && words.bytes().all(|b| b.is_ascii_graphic()) {
+        return words.to_owned();
+    }
+    let whole = named(words);
+    if words.len() > MAX_ADDRESS || whole.ends_with('…') {
+        address(words)
+    } else {
+        whole
+    }
+}
+
+/// A line that ends early where it has no room. One with an address loses its middle instead.
+pub(super) fn with_end(words: &str, style: impl Fn(String) -> El) -> El {
+    let line = style(words.to_owned()).single_line().min_w(0.0).shrink();
+    if words.contains('@') {
+        line.truncate_middle()
+    } else {
+        line.truncate()
+    }
+}
+
 /// How a text begins. Senders fill up what a list shows with characters that nobody sees; they are
 /// left out.
 pub(super) fn preview(words: &str) -> String {
@@ -101,11 +146,11 @@ pub(super) fn said(words: &str) -> String {
 
 /// How a message names someone: by the address where the name pretends to be another one.
 pub(super) fn who(messages: &MailMessages, who: &MailAddress) -> String {
-    let name = named(if who.is_misleading() {
-        who.address()
+    let name = if who.is_misleading() || who.name().trim().is_empty() {
+        address(who.address())
     } else {
-        who.short()
-    });
+        named(who.name())
+    };
     if name.is_empty() {
         messages.no_sender.clone()
     } else {

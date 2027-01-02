@@ -1,5 +1,7 @@
 //! What a list knows of a message.
 
+use std::fmt;
+
 use super::address::MailAddress;
 use crate::model::base::Id;
 use crate::model::time::Instant;
@@ -22,13 +24,20 @@ pub enum MailLabelTone {
 }
 
 /// A label of a message, such as a project or a state.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MailLabel {
     /// Its name.
     pub name: String,
     /// How it looks.
     pub tone: MailLabelTone,
+}
+
+impl fmt::Debug for MailLabel {
+    /// Without the name, which may be confidential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "MailLabel({:?})", self.tone)
+    }
 }
 
 impl MailLabel {
@@ -49,13 +58,20 @@ impl MailLabel {
 }
 
 /// Someone else of the team who has the same message open.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MailColleague {
     /// The name.
     pub name: String,
     /// Whether they write an answer. Otherwise they read.
     pub answers: bool,
+}
+
+impl fmt::Debug for MailColleague {
+    /// Without the name, which may be confidential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "MailColleague(answers: {})", self.answers)
+    }
 }
 
 impl MailColleague {
@@ -77,7 +93,7 @@ impl MailColleague {
 }
 
 /// A message as it stands in a list. The host asks its server for no more until the user opens it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct MailSummary {
     /// Unique among the messages.
@@ -100,6 +116,19 @@ pub struct MailSummary {
     pub attachments: bool,
     /// Its labels.
     pub labels: Vec<MailLabel>,
+}
+
+impl fmt::Debug for MailSummary {
+    /// Without people and texts, which may be confidential.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MailSummary")
+            .field("id", &self.id)
+            .field("thread", &self.thread)
+            .field("at", &self.at)
+            .field("unread", &self.unread)
+            .field("flagged", &self.flagged)
+            .finish_non_exhaustive()
+    }
 }
 
 impl MailSummary {

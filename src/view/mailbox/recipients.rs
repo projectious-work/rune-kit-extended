@@ -7,12 +7,12 @@ use rune_kit::{
 
 use super::composer::{MailDraftEvent, Wire, labelled};
 use super::draft::{MailDraftState, MailField, RECIPIENTS, TYPED};
-use super::parts::{named, quiet, who};
+use super::parts::{address, quiet, who, with_end};
 use crate::model::mailbox::MailAddress;
 use crate::view::messages::{MailMessages, fill};
 use crate::view::tokens::{Readable, measures};
 
-/// The recipients that show. A list of hundreds scrolls, and none of them is built twice.
+/// The lines of recipients that show. A list of hundreds scrolls, and none of them is built twice.
 const HEIGHT: f32 = 3.0;
 
 /// The widest recipient, in points.
@@ -42,8 +42,9 @@ pub(super) fn field<S: 'static>(
         col()
             .key(format!("{key}/chips"))
             .self_stretch()
-            .max_h(layout.size.row * HEIGHT)
+            .max_h(layout.size.row.max(layout.target) * HEIGHT + 2.0 * layout.space.control)
             .scroll(ScrollSpec::default())
+            .scroll_edge_fade(layout.space.group)
             .child(
                 row()
                     .role("list")
@@ -55,7 +56,7 @@ pub(super) fn field<S: 'static>(
             )
     });
     let wrong = own.all.iter().find(|one| !one.is_valid());
-    let wrong = wrong.map(|one| fill(&words.invalid, &[("address", &named(one.address()))]));
+    let wrong = wrong.map(|one| fill(&words.invalid, &[("address", &address(one.address()))]));
     let full = own.full.then(|| {
         let max = RECIPIENTS.to_string();
         fill(&words.too_many, &[("max", &max)])
@@ -87,7 +88,7 @@ fn chip<S: 'static>(
     words: &MailMessages,
 ) -> El {
     let layout = measures(kit);
-    let (name, address) = (who(words, one), named(one.address()));
+    let (name, address) = (who(words, one), address(one.address()));
     let valid = one.is_valid();
     // A name could say anything; what the message goes to is the address.
     let whole = if name == address {
@@ -135,16 +136,12 @@ fn chip<S: 'static>(
         .radius(layout.shape.control)
         .border(layout.shape.line, edge)
         .children(warning)
-        .child(
-            text(shown.clone())
+        .child(with_end(shown, |words| {
+            text(words)
                 .readable(kit)
                 .font(kit.ty.small)
                 .color(kit.c.text_base)
-                .single_line()
-                .truncate()
-                .min_w(0.0)
-                .shrink(),
-        )
+        }))
         .child(remove)
 }
 
@@ -191,7 +188,7 @@ fn suggestions<S: 'static>(
     }
     let layout = measures(kit);
     let items = own.offered.iter().enumerate().map(|(at, one)| {
-        let (name, address) = (who(words, one), named(one.address()));
+        let (name, address) = (who(words, one), address(one.address()));
         let detail = if name == address {
             String::new()
         } else {

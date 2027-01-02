@@ -2,9 +2,14 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use super::mail::MailSummary;
 use crate::model::base::{Id, ModelError};
 use crate::model::time::{Instant, Zone};
+
+/// The last number that a change of any list got.
+static CHANGES: AtomicU64 = AtomicU64::new(0);
 
 const DAY: i64 = 24 * 60 * 60_000;
 
@@ -51,6 +56,20 @@ pub struct MailThread {
     pub attachments: usize,
 }
 
+impl MailThread {
+    fn join(&mut self, mail: &MailSummary) {
+        self.unread += usize::from(mail.unread);
+        self.flagged += usize::from(mail.flagged);
+        self.attachments += usize::from(mail.attachments);
+    }
+
+    fn leave(&mut self, mail: &MailSummary) {
+        self.unread -= usize::from(mail.unread);
+        self.flagged -= usize::from(mail.flagged);
+        self.attachments -= usize::from(mail.attachments);
+    }
+}
+
 /// The messages of a mailbox and the lines in which they stand.
 ///
 /// ```
@@ -75,6 +94,7 @@ pub struct MailList {
     threads: HashMap<Id, MailThread>,
     open: BTreeSet<Id>,
     rows: Vec<MailRow>,
+    unread: usize,
     revision: u64,
 }
 
@@ -88,6 +108,7 @@ impl MailList {
             threads: HashMap::new(),
             open: BTreeSet::new(),
             rows: Vec::new(),
+            unread: 0,
             revision: 0,
         }
     }
@@ -115,6 +136,16 @@ impl MailList {
                 Some(&number) => {
                     let old = &self.mails[number];
                     moved |= old.at != mail.at || old.thread != mail.thread;
+                    // All are counted again after one moved.
+                    if !moved {
+                        let all = mail.thread.as_ref().and_then(|t| self.threads.get_mut(t));
+                        if let Some(all) = all {
+                            all.leave(old);
+                            all.join(&mail);
+                        }
+                        self.unread -= usize::from(old.unread);
+                        self.unread += usize::from(mail.unread);
+                    }
                     self.mails[number] = mail;
                 }
                 None => {
@@ -127,8 +158,7 @@ impl MailList {
         if moved {
             self.arrange();
         } else {
-            self.count_threads();
-            self.revision += 1;
+            self.revise();
         }
     }
 
@@ -157,14 +187,15 @@ impl MailList {
         &self.rows
     }
 
-    /// Goes up with every change, so that a view knows when to draw again.
+    /// Goes up with every change, so that a view knows when to draw again. Two lists that were changed
+    /// never have the same one, unless one is an unchanged copy of the other.
     pub fn revision(&self) -> u64 {
         self.revision
     }
 
     /// How many messages the user has not read.
     pub fn unread(&self) -> usize {
-        self.mails.iter().filter(|mail| mail.unread).count()
+        self.unread
     }
 
     /// A thread of several messages. One with a single message is none.
@@ -256,14 +287,17 @@ impl MailList {
 
     fn count_threads(&mut self) {
         self.threads.clear();
+        self.unread = self.mails.iter().filter(|mail| mail.unread).count();
         for (number, mail) in self.mails.iter().enumerate() {
             let Some(thread) = &mail.thread else { continue };
             let all = self.threads.entry(thread.clone()).or_default();
             all.members.push(number);
-            all.unread += usize::from(mail.unread);
-            all.flagged += usize::from(mail.flagged);
-            all.attachments += usize::from(mail.attachments);
+            all.join(mail);
         }
+    }
+
+    fn revise(&mut self) {
+        self.revision = CHANGES.fetch_add(1, Ordering::Relaxed) + 1;
     }
 
     fn line_up(&mut self) {
@@ -297,6 +331,6 @@ impl MailList {
             }
         }
         self.rows = rows;
-        self.revision += 1;
+        self.revise();
     }
 }

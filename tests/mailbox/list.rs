@@ -234,6 +234,62 @@ fn mbx080_a_hundred_thousand_messages_take_no_time() {
     }
     let each = start.elapsed() / 30;
     assert!(each.as_millis() < 120, "{each:?} for each picture");
+    // To know that all are read and have a flag, each of them has to be looked at.
+    let all: Vec<_> = rt.state.mail.list().mails().to_vec();
+    let all = all.into_iter().map(|mail| mail.unread(false).flagged(true));
+    rt.state.mail.put(all);
+    settle(&mut rt);
+    let start = Clock::now();
+    for _ in 0..30 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+    let each = start.elapsed() / 30;
+    assert!(each.as_millis() < 120, "{each:?} for each picture");
+}
+
+#[test]
+fn mbx040_the_rows_have_the_names_of_their_mailbox_and_layout() {
+    let mut first = app();
+    first.kit = Design::look(Kit::neutral(false).with_touch_controls(true));
+    (first.layout, first.size) = (MailLayout::Single, (360.0, 640.0));
+    let mut rt = run(first);
+    let [_, _, wide, tall] = rect(&rt, "m/mail/4/select");
+    assert!(wide >= 44.0 && tall >= 44.0, "{wide} {tall}");
+    assert!(rt.find("m/mail/4/swipe").is_some());
+    tab_to(&mut rt, "m/list");
+    press(&mut rt, Key::Down);
+    // The same rows without what a finger does.
+    rt.state.kit = Design::look(Kit::neutral(false));
+    rt.state.layout = MailLayout::Beside;
+    settle(&mut rt);
+    assert!(rt.find("m/mail/4/swipe").is_none());
+    assert!(!active(&mut rt).is_empty());
+    // Another mailbox with as many rows, changed as often.
+    let mut other = app().mail;
+    let mails = crate::host::mails().into_iter().map(|mut mail| {
+        mail.id = Id::new(format!("b{}", mail.id.as_str()));
+        mail
+    });
+    other.set(mails.collect()).unwrap();
+    rt.state.mail = other;
+    settle(&mut rt);
+    assert!(rt.find("m/mail/b4").is_some());
+    assert!(rt.find("m/mail/4").is_none());
+}
+
+#[test]
+fn mbx046_the_keys_go_to_the_list_when_the_open_message_is_gone() {
+    let mut app = app();
+    (app.layout, app.size) = (MailLayout::Single, (360.0, 640.0));
+    let mut rt = run(app);
+    click(&mut rt, "m/mail/4");
+    assert_eq!(focused(&rt), "m/letter/back");
+    // The server took it away.
+    rt.state.mail.remove(&ids(&["4"]));
+    settle(&mut rt);
+    assert_eq!(focused(&rt), "m/list");
+    assert!(active(&mut rt).contains("Trade Fair"));
 }
 
 #[test]

@@ -6,9 +6,10 @@ use rune::{El, GrowthSpec, Image, ScrollSpec, Tx, col, icon, row, text};
 use rune_kit::{ButtonVariant, IconButton, IconButtonVariant, Kit, glyphs};
 
 use super::action::{MailAction, MailEvent};
+use super::markdown::ready;
 use super::parts::{
-    FLAG, FLAGGED, PEN, READ, Times, UNREAD, doing, label, named, quiet, said, subject, who,
-    word_button,
+    FLAG, FLAGGED, PEN, READ, Times, UNREAD, address_whole, doing, label, named, quiet, said,
+    subject, who, with_end, word_button,
 };
 use super::state::{Letter, MailboxState, Meant, scroll_key};
 use super::view::Link;
@@ -53,26 +54,32 @@ pub(super) struct Shown {
     cut: bool,
     /// How many pictures would be loaded from outside.
     outside: usize,
+    /// How many stand where none can show.
+    hidden: usize,
     /// Whether they may be.
     pictures: bool,
     /// Whether every recipient shows.
     everyone: bool,
 }
 
-/// Whether a picture came with the message, so that nobody learns when it is shown.
+/// Whether a picture came with the message or stands in its text, so that nobody learns when it is
+/// shown.
 fn inside(place: &str) -> bool {
     let scheme = place.split(':').next().unwrap_or_default();
-    scheme.eq_ignore_ascii_case("cid")
+    ["cid", "data"]
+        .iter()
+        .any(|own| scheme.eq_ignore_ascii_case(own))
 }
 
 impl Shown {
     pub(super) fn new(key: String, letter: MailLetter) -> Shown {
-        let (text, cut) = read(format!("{key}/body"), &letter.body);
+        let (text, hidden, cut) = read(format!("{key}/body"), &letter.body);
         let outside = text.pictures().iter().filter(|p| !inside(p)).count();
         Shown {
             text,
             cut,
             outside,
+            hidden,
             pictures: letter.pictures,
             everyone: false,
             letter,
@@ -84,8 +91,9 @@ impl Shown {
     }
 }
 
-/// The text of a message within what a view can show, and whether something of it is missing.
-fn read(key: String, body: &MailBody) -> (DocumentState, bool) {
+/// The text of a message within what a view can show, how many of its pictures cannot show, and whether
+/// something of it is missing.
+fn read(key: String, body: &MailBody) -> (DocumentState, usize, bool) {
     let mut state = DocumentState::new(key);
     // A stranger's `$` is money more often than a formula.
     #[cfg(feature = "math")]
@@ -96,12 +104,15 @@ fn read(key: String, body: &MailBody) -> (DocumentState, bool) {
     let mut part = beginning(whole, TEXT);
     let mut cut = part.len() < whole.len();
     loop {
-        let source = match body {
-            MailBody::Plain(_) => plain_as_markdown(part),
-            MailBody::Markdown(_) => part.to_owned(),
+        let (source, hidden) = match body {
+            MailBody::Plain(_) => (plain_as_markdown(part), 0),
+            MailBody::Markdown(_) => {
+                let ready = ready(part);
+                (ready.source.into_owned(), ready.hidden)
+            }
         };
         if state.set_source(source, &DocumentLimits::default()).is_ok() {
-            return (state, cut);
+            return (state, hidden, cut);
         }
         cut = true;
         part = beginning(part, part.len() / 4);
@@ -260,6 +271,11 @@ impl<S: 'static> Pane<'_, S> {
         if !letter.attachments.is_empty() {
             parts.push(self.files(state, letter, &room));
         }
+        if shown.hidden > 0 {
+            let count = shown.hidden.to_string();
+            let said = fill(&words.pictures_hidden, &[("count", &count)]);
+            parts.push(quiet(kit, said).key(key("hidden")).wrap_anywhere());
+        }
         if shown.cut {
             parts.push(note(kit, &words.cut, kit.c.warning.icon).key(key("cut")));
         }
@@ -293,16 +309,18 @@ impl<S: 'static> Pane<'_, S> {
             who(words, &letter.from)
         };
         let person = crate::model::base::Person::new(Id::new(letter.from.address()), name.clone());
-        let address = named(letter.from.address());
+        let address = address_whole(letter.from.address());
         let named_too = (name != address).then(|| {
             quiet(kit, address.clone())
                 .wrap_anywhere()
+                .max_w_full()
                 .min_w(0.0)
                 .shrink()
         });
         let when = self.times.whole(words, state.list(), letter.at);
         let sender = row()
             .flex_wrap()
+            .max_w_full()
             .items_center()
             .min_w(0.0)
             .gap(layout.space.control)
@@ -500,7 +518,7 @@ impl<S: 'static> Pane<'_, S> {
         let layout = measures(kit);
         let count = shown.outside.to_string();
         let said = fill(&words.pictures_blocked, &[("count", &count)]);
-        let address = named(shown.letter.from.address());
+        let address = address_whole(shown.letter.from.address());
         let always = fill(&words.pictures_always, &[("address", &address)]);
         let allow = |always: bool| {
             let link = self.link.clone();
@@ -629,16 +647,14 @@ fn recipient(kit: &Kit, words: &MailMessages, letter: &MailLetter, at: usize) ->
         (&words.bcc, letter.bcc.get(at - to - cc))
     };
     let Some(who) = who else { return col() };
-    let (name, address) = (named(who.name()), named(who.address()));
+    let (name, address) = (named(who.name()), address_whole(who.address()));
     let line = if name.is_empty() {
         format!("{kind}: {address}")
     } else {
         format!("{kind}: {name} <{address}>")
     };
-    quiet(kit, line)
+    with_end(&line, |words| quiet(kit, words))
         .role("listitem")
-        .single_line()
-        .truncate()
         .w_full()
 }
 
@@ -696,7 +712,10 @@ impl<S: 'static> Link<S> {
     /// Opens a message. In one place with the list, the keys go with it.
     pub(super) fn open(&self, s: &mut S, mail: &Id, single: bool, tx: &mut Tx) {
         let state = (self.get_mut)(s);
-        if !state.open(mail) {
+        // One that shows already stays as it is, with its pictures and where the user reads.
+        let shows =
+            state.opened() == Some(mail) && !matches!(state.shown(), Some(Letter::Failed(_)));
+        if shows || !state.open(mail) {
             return;
         }
         if single {

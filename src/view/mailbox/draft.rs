@@ -2,6 +2,7 @@
 
 use rune::TextEdit;
 
+use super::markdown::ready;
 use crate::model::base::{Applied, Id, ModelError, RequestId, effort};
 use crate::model::editor::BlockDocument;
 use crate::model::form::{Attachment, AttachmentState};
@@ -44,7 +45,7 @@ impl MailField {
 }
 
 /// How the draft stands. The host says it; what the user changes makes it unsaved.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MailDraftStatus {
     /// Nothing was written yet.
@@ -62,6 +63,21 @@ pub enum MailDraftStatus {
     Sending,
     /// The host could not send it, for this reason.
     SendFailed(String),
+}
+
+impl std::fmt::Debug for MailDraftStatus {
+    /// Without the reasons, which may name people.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            MailDraftStatus::New => "New",
+            MailDraftStatus::Unsaved => "Unsaved",
+            MailDraftStatus::Saving => "Saving",
+            MailDraftStatus::Saved(_) => "Saved",
+            MailDraftStatus::SaveFailed(_) => "SaveFailed",
+            MailDraftStatus::Sending => "Sending",
+            MailDraftStatus::SendFailed(_) => "SendFailed",
+        })
+    }
 }
 
 /// A message as the user wrote it.
@@ -207,6 +223,7 @@ pub struct MailDraftState {
     pub(super) missing: Option<Missing>,
     pub(super) zone: Zone,
     requests: u64,
+    changes: u64,
 }
 
 impl MailDraftState {
@@ -224,6 +241,7 @@ impl MailDraftState {
             missing: None,
             zone,
             requests: 0,
+            changes: 0,
             key,
         }
     }
@@ -279,7 +297,7 @@ impl MailDraftState {
         text.set_formulas(false);
         let source = match &body {
             MailBody::Plain(text) => plain_as_markdown(text),
-            MailBody::Markdown(text) => text.clone(),
+            MailBody::Markdown(text) => ready(text).source.into_owned(),
         };
         text.set_source(source, &DocumentLimits::default())?;
         let shown = false;
@@ -292,19 +310,51 @@ impl MailDraftState {
         &self.files
     }
 
-    /// Adds a file, or says how one with the same identity stands now.
+    /// Adds a file, or says how one with the same identity stands now. A new one is a change that is not
+    /// saved yet.
     pub fn attach(&mut self, file: Attachment) {
         match self.files.iter_mut().find(|old| old.id == file.id) {
             Some(old) => *old = file,
-            None => self.files.push(file),
+            None => {
+                self.files.push(file);
+                self.changed();
+            }
         }
         self.recheck();
     }
 
-    /// Takes a file away.
+    /// Takes a file away, which is a change that is not saved yet.
     pub fn detach(&mut self, file: &Id) {
+        let before = self.files.len();
         self.files.retain(|old| old.id != *file);
-        self.recheck();
+        if self.files.len() != before {
+            self.changed();
+        }
+    }
+
+    /// The number of the draft as it is now. Each change gives it a new one, so that [`Self::saved`]
+    /// knows what the host has saved.
+    pub fn version(&self) -> RequestId {
+        RequestId(self.changes)
+    }
+
+    /// The host has saved the draft with this number, at this time. If the user went on writing since
+    /// then, the draft still counts as not saved.
+    pub fn saved(&mut self, version: RequestId, at: Option<Instant>) -> Applied {
+        self.answered(version, MailDraftStatus::Saved(at))
+    }
+
+    /// The host could not save the draft with this number; the reason is for the user.
+    pub fn save_failed(&mut self, version: RequestId, reason: impl Into<String>) -> Applied {
+        self.answered(version, MailDraftStatus::SaveFailed(reason.into()))
+    }
+
+    fn answered(&mut self, version: RequestId, status: MailDraftStatus) -> Applied {
+        if version != self.version() || self.sends() {
+            return Applied::Stale;
+        }
+        self.status = status;
+        Applied::Accepted
     }
 
     /// How the draft stands.
@@ -312,7 +362,8 @@ impl MailDraftState {
         &self.status
     }
 
-    /// Says how the draft stands.
+    /// Says how the draft stands. What came of saving is for [`Self::saved`] and
+    /// [`Self::save_failed`], which pass over an answer to an older draft.
     pub fn set_status(&mut self, status: MailDraftStatus) {
         self.status = status;
     }
@@ -362,8 +413,9 @@ impl MailDraftState {
         Some((request, query))
     }
 
-    /// The user changed something.
+    /// The draft is another one now.
     pub(super) fn changed(&mut self) {
+        self.changes += 1;
         self.status = MailDraftStatus::Unsaved;
         self.recheck();
     }

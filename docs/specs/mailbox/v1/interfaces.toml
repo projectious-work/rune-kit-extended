@@ -16,7 +16,7 @@ messages = "set(Vec<MailSummary>) -> Result<(), ModelError>; put(messages), adds
 reading = "set_now(Instant); open(&Id) -> bool; close(); opened(); show(MailLetter) -> bool; failed(&Id, reason) -> bool; letter()"
 choosing = "selected() -> Vec<Id>; select(identities); set_open(thread, bool)"
 people = "set_colleagues(&Id, Vec<MailColleague>); colleagues(&Id)"
-draft = "MailDraftState::new(key, Zone): recipients(MailField), set_recipients, subject(), set_subject, text(), text_mut(), set_quote(Option<MailBody>) -> Result<(), ModelError>, attachments(), attach(Attachment), detach(&Id), status(), set_status(MailDraftStatus), suggest(RequestId, Vec<MailAddress>) -> Applied, draft() -> MailDraft"
+draft = "MailDraftState::new(key, Zone): recipients(MailField), set_recipients, subject(), set_subject, text(), text_mut(), set_quote(Option<MailBody>) -> Result<(), ModelError>, attachments(), attach(Attachment), detach(&Id), status(), set_status(MailDraftStatus), version() -> RequestId, saved(RequestId, Option<Instant>) -> Applied, save_failed(RequestId, reason) -> Applied, suggest(RequestId, Vec<MailAddress>) -> Applied, draft() -> MailDraft"
 
 [message]
 summary = "MailSummary { id, thread, who, subject, preview, at, unread, flagged, attachments, labels }"
@@ -46,8 +46,8 @@ FileSaved = "{ mail: Id, file: Id }"
 
 [draft_event]
 type = "MailDraftEvent, non-exhaustive"
-Changed = "the host saves when it likes and calls set_status"
-Save = "save now"
+Changed = "(RequestId), the number of the draft; the host saves when it likes and calls saved or save_failed with it"
+Save = "(RequestId), save now"
 SuggestionsWanted = "{ request: RequestId, query: String }"
 Attach = "let the user choose a file; the host calls attach"
 FileRemoved = "(Id)"
@@ -72,7 +72,7 @@ recipients = "Enter, Tab and comma take what is written; Down and Up choose a su
 
 [element_keys]
 mailbox = ["{key}", "{key}/list", "{key}/every", "{key}/count", "{key}/{action}", "{key}/day/{n}", "{key}/thread/{id}", "{key}/mail/{id}", "{key}/mail/{id}/select"]
-letter = ["{key}/letter", "{key}/letter/back", "{key}/letter/recipients", "{key}/letter/pictures/once", "{key}/letter/pictures/always", "{key}/letter/cut", "{key}/letter/files", "{key}/letter/{action}"]
+letter = ["{key}/letter", "{key}/letter/back", "{key}/letter/recipients", "{key}/letter/pictures/once", "{key}/letter/pictures/always", "{key}/letter/hidden", "{key}/letter/cut", "{key}/letter/files", "{key}/letter/{action}"]
 draft = ["{key}/{field}/input", "{key}/{field}/chip/{n}", "{key}/{field}/remove/{n}", "{key}/{field}/add", "{key}/subject", "{key}/send", "{key}/attach", "{key}/discard", "{key}/status", "{key}/quoted/fold", "{key}/quoted/leave"]
 field = ["to", "cc", "bcc"]
 

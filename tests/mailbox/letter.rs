@@ -53,6 +53,88 @@ fn mbx070_a_message_shows_its_head_its_files_and_its_text() {
     save(&mut rt, (1100.0, 720.0), "mailbox", "recipients-light");
 }
 
+/// The message "5" with this text, from this address.
+fn shown(from: &str, body: MailBody) -> Runtime<App> {
+    let mut app = app();
+    app.answers = false;
+    let mut rt = opened(app, "5");
+    let time = at("2027-01-02T09:30:00Z");
+    let letter = MailLetter::new("5", MailAddress::new(from), "x", time, body);
+    assert!(rt.state.mail.show(letter));
+    settle(&mut rt);
+    rt
+}
+
+#[test]
+fn mbx064_brackets_stand_as_they_were_written() {
+    let plain = MailBody::Plain("see (a) and [1]\n\n[x]\n\n(y)\\[z\\]".into());
+    let mut rt = shown("a@b.example", plain);
+    let all = text(&mut rt);
+    for line in ["see (a) and [1]", "[x]", "(y)\\[z\\]"] {
+        assert!(all.lines().any(|l| l == line), "{line} in {all}");
+    }
+    let marked = MailBody::Markdown("see \\(a\\) and \\[1\\]\n\n\\[x\\]\n\n`\\[z\\]`".into());
+    let mut rt = shown("a@b.example", marked);
+    let all = text(&mut rt);
+    for line in ["see (a) and [1]", "[x]"] {
+        assert!(all.lines().any(|l| l == line), "{line} in {all}");
+    }
+    assert!(all.contains("\\[z\\]"), "code stays: {all}");
+}
+
+#[test]
+fn mbx072_pictures_of_links_show_and_others_are_counted() {
+    let body = "[![Sale](https://x.example/1)](https://y.example)\n\n\
+        ![b](data:image/png;base64,AA)\n\n# ![c](https://x.example/2)\n\n\
+        | ![d](https://x.example/3) |\n|---|\n| e |";
+    let mut rt = shown("a@b.example", MailBody::Markdown(body.into()));
+    save(&mut rt, (1100.0, 720.0), "mailbox", "pictures-light");
+    let own = ["data:image/png;base64,AA"];
+    assert!(rt.state.asked.borrow().iter().all(|p| own.contains(&&**p)));
+    assert!(!rt.state.asked.borrow().is_empty());
+    assert!(has(&mut rt, "Blocked pictures from outside: 1"));
+    assert!(has(
+        &mut rt,
+        "Pictures in tables and headings that do not show here: 2"
+    ));
+    assert_eq!(names(&mut rt, "link"), ["Sale"]);
+    click(&mut rt, "m/letter/pictures/once");
+    let asked = |rt: &Runtime<App>| {
+        rt.state
+            .asked
+            .borrow()
+            .contains(&"https://x.example/1".into())
+    };
+    assert!(asked(&rt));
+    // The same row again changes nothing.
+    click(&mut rt, "m/mail/5");
+    assert!(rt.find("m/letter/loading").is_none());
+    assert!(rt.find("m/letter/pictures").is_none());
+    assert_eq!(rt.state.events.len(), 2);
+}
+
+#[test]
+fn mbx034_a_long_address_keeps_its_end() {
+    let from = format!("support@bank.example.{}evil.example", "secure.".repeat(36));
+    let mut rt = shown(&from, MailBody::Plain("Pay".into()));
+    let who = MailAddress::new(from.clone()).named("help@bank.example");
+    let time = at("2027-01-02T09:30:00Z");
+    rt.state
+        .mail
+        .put([MailSummary::new("5", who.clone(), "Invoice", time)]);
+    let body = MailBody::Plain("Pay".into());
+    let letter = MailLetter::new("5", who, "x", time, body).to([MailAddress::new(from.clone())]);
+    assert!(rt.state.mail.show(letter));
+    settle(&mut rt);
+    save(&mut rt, (1100.0, 720.0), "mailbox", "long-address-light");
+    assert!(has(
+        &mut rt,
+        &format!("The name holds another address. This message comes from {from}.")
+    ));
+    let rows = names(&mut rt, "list-box-option");
+    assert!(rows.iter().any(|r| r.contains("evil.example")), "{rows:?}");
+}
+
 #[test]
 fn mbx072_pictures_from_outside_wait_for_the_user() {
     let mut rt = opened(app(), "5");

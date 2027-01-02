@@ -10,7 +10,7 @@ use super::letter::{Pane, Pictures, own_tools, tool};
 use super::list::List;
 use super::parts::{Times, quiet};
 use super::rows::Rows;
-use super::state::{MailboxState, Meant};
+use super::state::{MailboxState, Meant, scroll_key};
 use crate::model::base::Id;
 use crate::view::messages::{MailMessages, Written, fill};
 use crate::view::patterns::{FoldedLine, StatePanel, ToolItem};
@@ -44,7 +44,14 @@ impl<S: 'static> Link<S> {
 
     pub(super) fn act(&self, s: &mut S, action: &Id, mails: Vec<Id>, tx: &mut Tx) {
         let action = action.clone();
+        let reads = (self.get)(s).opened().is_some();
         self.tell(s, MailEvent::Action { action, mails }, tx);
+        let state = (self.get_mut)(s);
+        // The button of a message that is gone had the keys.
+        if reads && std::mem::take(&mut state.lost) {
+            tx.focus(scroll_key(&state.key), false);
+            state.scroll_to_cursor(tx);
+        }
     }
 }
 

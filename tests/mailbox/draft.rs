@@ -12,7 +12,7 @@ use rune_kit_extended::view::mailbox::{
 use rune_kit_extended::view::tokens::Design;
 
 use crate::host::{at, mira, tom};
-use crate::window::{click, focused, has, names, press, save, settle, type_text};
+use crate::window::{click, focused, has, names, press, rect, save, settle, type_text};
 
 struct App {
     kit: Kit,
@@ -168,7 +168,22 @@ fn mbx106_the_text_has_a_form_and_changes_the_draft() {
     press(&mut rt, Key::End);
     type_text(&mut rt, "!");
     assert_eq!(rt.state.draft.status(), &MailDraftStatus::Unsaved);
-    assert_eq!(rt.state.events.last(), Some(&MailDraftEvent::Changed));
+    let version = rt.state.draft.version();
+    assert_eq!(
+        rt.state.events.last(),
+        Some(&MailDraftEvent::Changed(version))
+    );
+    // The answer to what the user has changed since then says nothing about the draft of now.
+    type_text(&mut rt, "!");
+    assert_eq!(rt.state.draft.saved(version, None), Applied::Stale);
+    assert_eq!(rt.state.draft.save_failed(version, "Full"), Applied::Stale);
+    assert_eq!(rt.state.draft.status(), &MailDraftStatus::Unsaved);
+    let version = rt.state.draft.version();
+    assert_eq!(rt.state.draft.saved(version, None), Applied::Accepted);
+    rt.state.draft.attach(Attachment::new("a", "order.pdf"));
+    assert_eq!(rt.state.draft.status(), &MailDraftStatus::Unsaved);
+    let failed = MailDraftStatus::SaveFailed("mira".into());
+    assert!(!format!("{failed:?}").contains("mira"));
     let draft = rt.state.draft.draft();
     assert_eq!(draft.body.to_markdown().trim(), "The **oven** is hot.");
     assert!(!format!("{draft:?}").contains("mira"));
@@ -201,4 +216,43 @@ fn mbx102_a_pasted_book_of_recipients_stops_nothing() {
     assert!(has(&mut rt, "No more than 500 recipients fit here"));
     assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
     rt.state.draft.detach(&Id::new("none"));
+}
+
+#[test]
+fn mbx111_a_phone_leaves_room_for_the_text() {
+    for (height, copies) in [(640.0, 3), (360.0, 0)] {
+        let size = (360.0, height);
+        let mut draft = MailDraftState::new("d", Zone::utc());
+        let some = |count: usize| {
+            let all = (0..count).map(|n| MailAddress::new(format!("guest{n}@b.example")));
+            all.collect::<Vec<_>>()
+        };
+        draft.set_recipients(MailField::To, some(copies.max(1)));
+        draft.set_recipients(MailField::Cc, some(copies));
+        let app = App {
+            kit: Design::look(Kit::neutral(false).with_touch_controls(true)),
+            draft,
+            size,
+            events: Vec::new(),
+        };
+        let mut rt = Runtime::new(app, view, size, Env::new(false, 2.0));
+        settle(&mut rt);
+        save(&mut rt, size, "mailbox", &format!("draft-touch-{height}"));
+        let [_, _, _, room] = rect(&rt, "d/text/scroll");
+        assert!(room >= 88.0, "{room} at {height}");
+        // Also over the text itself, which has nothing to scroll.
+        rt.wheel(20.0, height - 20.0, -2_000.0);
+        settle(&mut rt);
+        save(
+            &mut rt,
+            size,
+            "mailbox",
+            &format!("draft-touch-end-{height}"),
+        );
+        let [_, top, _, room] = rect(&rt, "d/text/scroll");
+        assert!(top >= 0.0 && top + room <= height, "{top} {room} {height}");
+        click(&mut rt, "d/text/below");
+        type_text(&mut rt, "Hello");
+        assert_eq!(rt.state.draft.draft().body.to_markdown().trim(), "Hello");
+    }
 }
