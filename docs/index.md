@@ -13,6 +13,7 @@ The current version is 0.2.1. Interfaces can still change.
 - [Color themes](https://projectious-work.github.io/rune-kit-extended/docs/color-themes/index.md) — 75 color themes such as Tokyo Night, Catppuccin and Nord, and how an application offers them.
 - [Troubleshooting](https://projectious-work.github.io/rune-kit-extended/docs/troubleshooting/index.md) — Errors you can meet when you build with rune-kit-extended, and how to solve them.
 - [Scope](https://projectious-work.github.io/rune-kit-extended/docs/scope/index.md) — What the library provides, on which platforms, and what it will not do.
+- [Check a release](https://projectious-work.github.io/rune-kit-extended/docs/check-a-release/index.md) — How to check the files of a release, what it contains, how it was made and where it was tested.
 - [Themes](https://projectious-work.github.io/rune-kit-extended/docs/themes/index.md) — How an application turns on the projectious.work theme, loads its fonts and lets people choose.
 - [Architecture](https://projectious-work.github.io/rune-kit-extended/docs/architecture/index.md) — Dependencies, layers, Cargo features, design tokens, state ownership and build settings.
 - [Roadmap](https://projectious-work.github.io/rune-kit-extended/docs/roadmap/index.md) — What is available, what comes next and what is planned, by version and by group.
