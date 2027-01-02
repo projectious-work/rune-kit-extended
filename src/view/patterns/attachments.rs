@@ -165,7 +165,7 @@ impl<'a, S: 'static> AttachmentStrip<'a, S> {
         let layout = measures(kit);
         let key = format!("{}/file/{}", self.key, file.id.key_part());
         let part = |part: &str| format!("{key}/{part}");
-        let name = room.text(short(&revealed_name(&file.name)).into_owned());
+        let name = file_name(&file.name, room);
         let called = |words: &str| fill(words, &[("name", &name)]);
         let id = || file.id.clone();
         let ready = file.is_ready();
@@ -216,6 +216,36 @@ impl<'a, S: 'static> AttachmentStrip<'a, S> {
     }
 }
 
+/// The name of a file. A long one is shortened before its ending, which says what the file is.
+fn file_name(name: &str, room: &Room) -> String {
+    /// The most letters of an ending.
+    const ENDING: usize = 12;
+    /// How many last letters of a name without an ending stay.
+    const LAST: usize = 8;
+    let name = revealed_name(name.trim());
+    // Some systems pass over dots and spaces at the end.
+    let core = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    let dot = core.rfind('.');
+    let dot = dot.filter(|&at| core[at..].chars().count() <= ENDING + 1);
+    let last = || core.char_indices().rev().nth(LAST - 1);
+    let at = dot.unwrap_or_else(|| last().map_or(0, |(at, _)| at));
+    let (start, ending) = core.split_at(at);
+    let rest = &name[core.len()..];
+    let rest = if rest.chars().count() > 3 {
+        "…"
+    } else {
+        rest
+    };
+    let start = room.text(short(start).into_owned());
+    if room.takes(ending) {
+        format!("{start}{ending}{rest}")
+    } else {
+        // What a system acts on is written in these letters.
+        let ending: String = ending.chars().filter(char::is_ascii).collect();
+        format!("{start}…{ending}{rest}")
+    }
+}
+
 /// The sign, the name and what stands below it.
 fn words(
     file: &Attachment,
@@ -230,6 +260,7 @@ fn words(
         words.color(color).min_w(0.0)
     };
     let small = |words: String, color| free(words, color).single_line().truncate();
+    let title = free(name.to_owned(), kit.c.text_base).truncate_middle();
     let detail = room.text(short(&revealed_name(&file.detail)).into_owned());
     let (sign, tint) = match file.state {
         AttachmentState::Failed(_) => (&glyphs::WARNING, kit.c.danger.icon),
@@ -273,7 +304,7 @@ fn words(
                 .grow(1.0)
                 .shrink()
                 .min_w(0.0)
-                .child(small(name.to_owned(), kit.c.text_base))
+                .child(title)
                 .children(below),
         )
 }
@@ -287,4 +318,36 @@ pub(in crate::view) fn story_attachments(kit: &Kit) -> El {
         Attachment::new("3", "photo.jpg").state(AttachmentState::Failed("No connection".into())),
     ];
     AttachmentStrip::<()>::new("story-files", &files).build(kit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tlk063_the_ending_of_a_file_stays() {
+        let long = "invoice 2027 ".repeat(60);
+        let marks = "క్ష్మ్యై".repeat(500);
+        for (name, ending) in [
+            (format!("{long}.pdf.exe"), ".exe"),
+            (format!("{long}.exe ."), ".exe ."),
+            (format!("{long}.exe{}", ".".repeat(300)), ".exe…"),
+            (format!("{marks}.exe"), ".exe"),
+            (format!("{long}.{marks}.exe"), ".exe"),
+            (format!("{long}final version"), " version"),
+        ] {
+            let shown = file_name(&name, &Room::new());
+            assert!(shown.ends_with(ending.trim_end()), "{shown}");
+            assert!(shown.chars().count() < 230 && shown.contains('…'));
+        }
+        for name in ["offer.pdf", "notes", "a", "", ".gitignore", "Größe.txt"] {
+            assert_eq!(file_name(name, &Room::new()), name);
+        }
+        // Many files with many marks do not take the ending away either.
+        let room = Room::new();
+        for _ in 0..200 {
+            let shown = file_name(&format!("{marks}.క్ష్మ్exe"), &room);
+            assert!(shown.ends_with("exe"), "{shown}");
+        }
+    }
 }
