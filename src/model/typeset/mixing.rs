@@ -1,17 +1,13 @@
-//! How a colour looks that mixes with what lies below it. The colours below are known, so that the
-//! area is cut where they change and each part gets the colour that comes out.
+//! How a colour looks that mixes with what lies below it.
 
-use rune_kit_extended_tex::drawing::{Mixing, Transform, transformed};
-
-use super::cut::Region;
-use super::mask::light;
-use super::outline::{area, covered};
-use super::sheet::Mark;
-
-/// The most things below that an area is compared with.
-const MOST_BELOW: usize = 600;
+use rune_kit_extended_tex::drawing::Mixing;
 
 type Color = [f32; 3];
+
+/// How light a colour looks, from 0 to 1.
+pub(super) fn light([r, g, b]: [f32; 3]) -> f32 {
+    0.3 * r + 0.59 * g + 0.11 * b
+}
 
 /// The colour of `above` on `below`, as the PDF reference calculates it.
 pub(super) fn mix(mixing: Mixing, below: Color, above: Color) -> Color {
@@ -111,81 +107,6 @@ fn with_light(c: Color, wanted: f32) -> Color {
             n
         }
     })
-}
-
-/// The area of a mark and its colour on white.
-fn below(mark: &Mark) -> Option<(Region, Color)> {
-    let on_white = |[r, g, b, a]: [f32; 4]| [r, g, b].map(|n| 1.0 - a + a * n);
-    Some(match mark {
-        Mark::Letter {
-            outline,
-            shape: [a, b, c, d],
-            at: [x, y],
-            color,
-            ..
-        } => {
-            let path = transformed(outline, &Transform([*a, *b, *c, *d, *x, *y]));
-            (area(&path, &Transform::SAME, false), on_white(*color))
-        }
-        Mark::Area {
-            path,
-            even_odd,
-            color,
-        } => (area(path, &Transform::SAME, *even_odd), on_white(*color)),
-        Mark::Blend {
-            path,
-            even_odd,
-            stops,
-            ..
-        } => {
-            let middle = stops.get(stops.len() / 2)?;
-            (area(path, &Transform::SAME, *even_odd), on_white(middle.1))
-        }
-        Mark::Line { path, pen, color } => {
-            let mut pen = pen.clone();
-            pen.width = pen.width.max(0.2);
-            (covered(path, &pen), on_white(*color))
-        }
-        Mark::Picture { .. } => return None,
-    })
-}
-
-/// The parts of an area with the colours that `color` gets there, on white paper with these marks.
-pub(super) fn mixed(
-    region: &Region,
-    color: Color,
-    mixing: Mixing,
-    marks: &[Mark],
-) -> Vec<(Region, Color)> {
-    let mut out = Vec::new();
-    let mut rest = region.clone();
-    for mark in marks.iter().rev().take(MOST_BELOW) {
-        let Some([l, t, r, b]) = rest.bounds() else {
-            return out;
-        };
-        let Some((own, under)) = below(mark) else {
-            continue;
-        };
-        let is_near = own
-            .bounds()
-            .is_some_and(|o| o[0] < r && l < o[2] && o[1] < b && t < o[3]);
-        if !is_near {
-            continue;
-        }
-        let part = rest.within(&own);
-        if part.parts.is_empty() {
-            continue;
-        }
-        let Some(left) = rest.without(&own) else {
-            break;
-        };
-        out.push((part, mix(mixing, under, color)));
-        rest = left;
-    }
-    if !rest.parts.is_empty() {
-        out.push((rest, mix(mixing, [1.0; 3], color)));
-    }
-    out
 }
 
 #[cfg(test)]

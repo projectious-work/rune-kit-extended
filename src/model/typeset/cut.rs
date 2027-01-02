@@ -148,15 +148,11 @@ impl Region {
 
     /// What lies in both areas.
     pub fn within(&self, cut: &Region) -> Region {
-        self.combined(cut, false).unwrap_or_else(|| self.clone())
+        self.combined(cut).unwrap_or_else(|| self.clone())
     }
 
-    /// The part of this area that lies outside the other one; nothing if both have too many edges.
-    pub fn without(&self, cut: &Region) -> Option<Region> {
-        self.combined(cut, true)
-    }
-
-    fn combined(&self, cut: &Region, outside: bool) -> Option<Region> {
+    /// The same; nothing if both have too many edges.
+    fn combined(&self, cut: &Region) -> Option<Region> {
         let mut edges = Vec::new();
         self.edges(false, &mut edges);
         cut.edges(true, &mut edges);
@@ -169,7 +165,6 @@ impl Region {
         heights.dedup();
         let mut run = Run {
             odd: [self.even_odd, cut.even_odd],
-            outside,
             open: Vec::new(),
             done: Vec::new(),
         };
@@ -234,8 +229,6 @@ fn strips(row: &mut [&Edge], from: f64, to: f64) -> Vec<[f64; 2]> {
 
 struct Run {
     odd: [bool; 2],
-    /// What lies outside the second area counts.
-    outside: bool,
     open: Vec<Open>,
     done: Vec<Vec<Point>>,
 }
@@ -256,7 +249,7 @@ impl Run {
                     turns[i] != 0
                 }
             });
-            let inside = inner && cut != self.outside;
+            let inside = inner && cut;
             match (left, inside) {
                 (None, true) => left = Some(edge),
                 (Some(start), false) => {

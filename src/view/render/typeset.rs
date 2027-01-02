@@ -10,9 +10,9 @@ use rune::{
     Color, DiagramPathSpec, El, LineCap, Path, Pixels, Shape, StrokeStyle, TextStyle, canvas, el,
 };
 use rune_kit::Kit;
-use rune_kit_extended_tex::drawing::{Pen, Segment, Transform};
+use rune_kit_extended_tex::drawing::{Pen, Picture, Segment, Transform};
 
-use crate::model::typeset::{Mark, Sheet};
+use crate::model::typeset::{Mark, Raster, Sheet};
 
 /// The thinnest line, in points of the screen.
 const THINNEST: f32 = 0.5;
@@ -29,6 +29,16 @@ const KEPT: usize = 12;
 enum Layer {
     Drawn(Shape),
     Picture(usize),
+    Exact(usize, Rc<RefCell<Option<Exact>>>),
+}
+
+/// A part of a page as pixels.
+struct Exact {
+    /// The pictures that were there when it was made, by their signatures.
+    made_of: Vec<Option<(u64, u64)>>,
+    /// Left, top, right and bottom edge in points.
+    area: [f64; 4],
+    pixels: Pixels,
 }
 
 struct Kept {
@@ -163,6 +173,11 @@ fn layers(sheet: &Sheet, scale: f64) -> Rc<[Layer]> {
                 out.push(Layer::Picture(i));
                 Shape::new()
             }
+            Mark::Exact(_) => {
+                out.push(Layer::Drawn(shape));
+                out.push(Layer::Exact(i, Rc::default()));
+                Shape::new()
+            }
         };
     }
     out.push(Layer::Drawn(shape));
@@ -208,14 +223,18 @@ fn picture(
     let (shown, left, top) = if b.abs() < 1e-6 && c.abs() < 1e-6 && a > 0.0 && d < 0.0 {
         let size = [a * scale, -d * scale].map(|v| v as f32);
         let shown = shown.size(size[0], size[1]);
-        (shown.pixels_fit(pixels, rune::SurfaceFit::Fill), x, y + d)
+        (
+            shown.pixels_fit(pixels, rune::SurfaceFit::Stretch),
+            x,
+            y + d,
+        )
     } else {
         // The element is the square with `y` downwards and as large as the picture is on average.
         let side = at.scale() * scale;
         let to = [a, b, -c, -d].map(|v| (v * scale / side.max(1e-9)) as f32);
         let shown = shown
             .size(side as f32, side as f32)
-            .pixels_fit(pixels, rune::SurfaceFit::Fill)
+            .pixels_fit(pixels, rune::SurfaceFit::Stretch)
             .origin(0.0, 0.0)
             .transform_matrix([to[0], to[1], to[2], to[3], 0.0, 0.0]);
         (shown, x + c, y + d)
@@ -232,6 +251,45 @@ fn picture(
         .size(size[0], size[1])
         .clip_soft(0.0)
         .child(shown.absolute(left, top))
+}
+
+/// A part of a page as pixels, twice as fine as the screen counts, which is enough for most.
+fn exact(
+    part: &crate::model::typeset::Exact,
+    kept: &mut Option<Exact>,
+    scale: f32,
+    pixels: &dyn Fn(&Arc<[u8]>) -> Option<Pixels>,
+) -> El {
+    const FINE: f64 = 2.0;
+    let signature = |p: &Pixels| p.signature();
+    let pictures = part.pictures();
+    let made_of: Vec<_> = pictures
+        .map(|p| pixels(&p.content).as_ref().map(signature))
+        .collect();
+    if kept.as_ref().is_none_or(|k| k.made_of != made_of) {
+        let read = |picture: &Picture| {
+            let (width, height, pixels) = pixels(&picture.content)?.to_rgba()?;
+            Some(Raster {
+                width,
+                height,
+                pixels,
+            })
+        };
+        let (area, [w, h], bytes) = part.render(f64::from(scale) * FINE, &read);
+        *kept = Some(Exact {
+            made_of,
+            area,
+            pixels: Pixels::from_rgba(w, h, bytes),
+        });
+    }
+    let Some(kept) = kept else { return el() };
+    let [l, t, r, b] = kept.area;
+    let [left, top] = place([l, t], f64::from(scale));
+    let [wide, high] = place([r - l, b - t], f64::from(scale));
+    el().absolute(left, top)
+        .size(wide, high)
+        .pixels_fit(&kept.pixels, rune::SurfaceFit::Stretch)
+        .a11y_hidden()
 }
 
 /// What a page shows, without its text. `pixels` reads a picture file.
@@ -261,6 +319,10 @@ pub(crate) fn sheet_drawing(
                 let pixels = pixels(content)?;
                 Some(picture(&pixels, name, at, *alpha, *cut, f64::from(scale)))
             }
+            _ => None,
+        },
+        Layer::Exact(i, kept) => match sheet.marks.get(*i)? {
+            Mark::Exact(part) => Some(exact(part, &mut kept.borrow_mut(), scale, pixels)),
             _ => None,
         },
     };

@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use rune_kit_extended_tex::drawing::{
-    Clip, Drawing, Face, Figure, Glyph, Group, Item, Mask, Mixing, Page, Paint, Path, Pen, Segment,
-    Shading, Transform,
+    Clip, Drawing, Face, Figure, Glyph, Group, Item, Mask, Mixing, Page, Paint, Path, Pen, Picture,
+    Segment, Shading, Transform,
 };
 
-use super::{Mark, Sheet};
+use super::{Mark, Raster, Sheet};
 
 fn rect(l: f64, t: f64, r: f64, b: f64) -> Path {
     vec![
@@ -76,45 +76,28 @@ fn filled(path: Path, color: [f32; 3]) -> Item {
     }
 }
 
-/// The color that a page shows at a place, on white.
+/// The color that a page shows at a place, of the parts that are calculated place by place.
 fn seen(sheet: &Sheet, at: [f64; 2]) -> [f32; 3] {
-    let mut out = [1.0; 3];
-    for mark in sheet.marks.iter() {
-        let Mark::Area {
-            path,
-            even_odd,
-            color: [r, g, b, a],
-        } = mark
-        else {
-            continue;
-        };
-        if holds(path, *even_odd, at) {
-            out = [0, 1, 2].map(|i| out[i] * (1.0 - a) + [r, g, b][i] * a);
-        }
-    }
-    out
+    seen_with(sheet, at, &|_| None)
 }
 
-fn holds(path: &[Segment], even_odd: bool, [x, y]: [f64; 2]) -> bool {
-    let (mut turns, mut start, mut now) = (0, [0.0; 2], [0.0; 2]);
-    for segment in path {
-        let to = match segment {
-            Segment::Move(p) => {
-                (start, now) = (*p, *p);
-                continue;
-            }
-            Segment::Line(p) | Segment::Curve(_, _, p) => *p,
-            Segment::Close => start,
-        };
-        if (now[1] <= y) != (to[1] <= y) {
-            let cross = now[0] + (y - now[1]) / (to[1] - now[1]) * (to[0] - now[0]);
-            if cross > x {
-                turns += if to[1] > now[1] { 1 } else { -1 };
-            }
-        }
-        now = to;
-    }
-    if even_odd { turns % 2 != 0 } else { turns != 0 }
+fn seen_with(
+    sheet: &Sheet,
+    [x, y]: [f64; 2],
+    read: &dyn Fn(&Picture) -> Option<Raster>,
+) -> [f32; 3] {
+    let parts = sheet.marks.iter().filter_map(|mark| match mark {
+        Mark::Exact(part) => Some(part.render(2.0, read)),
+        _ => None,
+    });
+    let inside = |[l, t, r, b]: [f64; 4]| x >= l && x < r && y >= t && y < b;
+    let Some(([l, t, r, _], [wide, _], pixels)) = { parts }.find(|p| inside(p.0)) else {
+        return [1.0; 3];
+    };
+    let fine = f64::from(wide) / (r - l);
+    let (across, down) = (((x - l) * fine) as usize, ((y - t) * fine) as usize);
+    let first = 4 * (down * wide as usize + across);
+    [0, 1, 2].map(|i| f32::from(pixels[first + i]) / 255.0)
 }
 
 fn near(a: [f32; 3], b: [f32; 3]) -> bool {
@@ -178,9 +161,74 @@ fn colors_mix_with_those_below() {
         items: vec![filled(rect(0.0, 0.0, 40.0, 20.0), CYAN), upper],
         ..Page::default()
     });
-    assert!(near(seen(&sheet, [10.0, 10.0]), CYAN));
+    // What lies beside the upper area stays a drawing.
+    assert!(matches!(sheet.marks[0], Mark::Area { .. }));
     assert!(near(seen(&sheet, [30.0, 10.0]), [0.0, 1.0, 0.0]));
     assert!(near(seen(&sheet, [50.0, 10.0]), YELLOW));
+}
+
+#[test]
+fn a_picture_is_mixed_masked_and_cut_as_it_is() {
+    // Two pixels beside each other, cyan and white.
+    let read = |_: &Picture| {
+        Some(Raster {
+            width: 2,
+            height: 1,
+            pixels: [[0, 255, 255, 255], [255; 4]].concat(),
+        })
+    };
+    let picture = item(Figure::Picture {
+        picture: 0,
+        at: Transform([80.0, 0.0, 0.0, -40.0, 0.0, 40.0]),
+    });
+    let mut upper = filled(rect(0.0, 0.0, 80.0, 20.0), YELLOW);
+    upper.mixing = Mixing::Multiply;
+    let mut masked = picture.clone();
+    masked.mask = Some(0);
+    let mut cut = picture.clone();
+    cut.clip = Some(0);
+    let show = |items: Vec<Item>| {
+        let drawing = Drawing {
+            pages: vec![Page {
+                width: 100.0,
+                height: 100.0,
+                items,
+                clips: vec![Clip {
+                    path: vec![
+                        Segment::Move([0.0, 0.0]),
+                        Segment::Line([80.0, 0.0]),
+                        Segment::Line([0.0, 40.0]),
+                        Segment::Close,
+                    ],
+                    even_odd: false,
+                    within: None,
+                }],
+                masks: vec![Mask {
+                    items: vec![filled(rect(0.0, 0.0, 80.0, 20.0), [0.5; 3])],
+                    by_light: true,
+                }],
+                ..Page::default()
+            }],
+            pictures: vec![Picture {
+                name: "two".to_owned(),
+                content: Arc::new([]),
+            }],
+            ..Drawing::default()
+        };
+        Sheet::all(&drawing).remove(0)
+    };
+    let mixed = show(vec![picture, upper]);
+    assert!(near(seen_with(&mixed, [5.0, 10.0], &read), [0.0, 1.0, 0.0]));
+    assert!(near(seen_with(&mixed, [75.0, 10.0], &read), YELLOW));
+    let masked = show(vec![masked]);
+    assert!(near(
+        seen_with(&masked, [5.0, 10.0], &read),
+        [0.5, 1.0, 1.0]
+    ));
+    assert!(near(seen_with(&masked, [5.0, 30.0], &read), [1.0; 3]));
+    let cut = show(vec![cut]);
+    assert!(near(seen_with(&cut, [5.0, 10.0], &read), CYAN));
+    assert!(near(seen_with(&cut, [15.0, 38.0], &read), [1.0; 3]));
 }
 
 #[test]
@@ -356,5 +404,7 @@ fn greedy_masks_come_to_an_end() {
         masks,
         ..Page::default()
     });
+    // It is calculated, as far as the limits allow.
+    let _ = seen(&sheet, [50.0, 50.0]);
     assert!(!sheet.marks.is_empty());
 }

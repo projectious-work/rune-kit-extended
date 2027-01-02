@@ -4,21 +4,17 @@
 use std::sync::Arc;
 
 use rune_kit_extended_tex::drawing::{
-    Drawing, Figure, Item, Link, Mixing, Page, Paint, Path, Pen, Segment, Shading, Transform,
-    transformed,
+    Drawing, Figure, Item, Link, Page, Paint, Path, Pen, Segment, Shading, Transform, transformed,
 };
 
 use super::cut::{Point, Region, bounds};
-use super::mask::{Masks, Piece, light};
-use super::mixing::mixed;
+use super::exact::{Exact, Shared, is_hard, parts};
 use super::outline::{area, covered, disc, path_of};
 
 /// How many circles stand for colours that go over into each other between two circles.
 const RINGS: u32 = 64;
 /// How many steps stand for the way from one colour to the next.
 const COLOR_STEPS: u32 = 8;
-/// How many steps stand for a mask over an area that goes from colour to colour.
-const BANDS: u32 = 32;
 /// Places that lie beside an edge by less are within it, in points.
 const AIR: f64 = 0.05;
 
@@ -62,6 +58,8 @@ pub(crate) enum Mark {
         /// Left, top, right and bottom of what shows of it.
         cut: Option<[f64; 4]>,
     },
+    /// A part of the page as pixels, with all that lies there so far.
+    Exact(Arc<Exact>),
 }
 
 /// Text in one line, to select and to read out.
@@ -91,6 +89,7 @@ impl Sheet {
         let mut maker = Maker {
             drawing,
             letters: std::collections::HashMap::new(),
+            shared: None,
         };
         drawing.pages.iter().map(|page| maker.sheet(page)).collect()
     }
@@ -142,6 +141,8 @@ struct Cut {
 struct Maker<'a> {
     drawing: &'a Drawing,
     letters: std::collections::HashMap<(usize, u16), Option<Letter>>,
+    /// Made for the first page that needs it.
+    shared: Option<Arc<Shared>>,
 }
 
 fn contains(outer: [f64; 4], inner: [f64; 4]) -> bool {
@@ -156,7 +157,7 @@ fn apart(a: [f64; 4], b: [f64; 4]) -> bool {
 }
 
 /// The bounds of an outline with the points that pull its curves.
-fn reach(path: &[Segment]) -> Option<[f64; 4]> {
+pub(super) fn reach(path: &[Segment]) -> Option<[f64; 4]> {
     bounds(path.iter().flat_map(|s| match s {
         Segment::Move(p) | Segment::Line(p) => [*p; 3],
         Segment::Curve(a, b, c) => [*a, *b, *c],
@@ -174,20 +175,23 @@ impl Maker<'_> {
         let cuts = self.cuts(page, paper);
         let mut marks = Vec::with_capacity(page.items.len());
         let mut text = Text::default();
-        let masks = Masks::new(page);
-        // How many marks lay below each group when it began.
-        let mut begins = vec![None; page.groups.len()];
+        let exact = self.exact(page, &cuts);
+        let clip = |n: usize| cuts.get(n).map(|c: &Cut| (c.bounds, c.is_rect));
         for (i, item) in page.items.iter().enumerate() {
-            if masks.is_plain(item) {
-                let cut = item.clip.and_then(|i| cuts.get(i));
-                self.item(item, cut, &mut marks, &mut text);
-            } else {
-                for (n, _) in masks.groups(item) {
-                    begins[n].get_or_insert(marks.len());
-                }
-                let begin = |n: usize| begins[n].unwrap_or(0);
-                self.partly(i, page, (&masks, &cuts, &begin), &mut marks, &mut text);
+            if exact.first().is_some_and(|e| e.count == i) {
+                marks.extend(exact.iter().cloned().map(Mark::Exact));
             }
+            // An item that only looks right in such a part is never drawn beside it.
+            let hard = !exact.is_empty() && is_hard(page, item, &clip);
+            if hard || exact.iter().any(|e| e.hides(i, item)) {
+                self.words(item, &mut text);
+                continue;
+            }
+            let cut = item.clip.and_then(|i| cuts.get(i));
+            self.item(item, cut, &mut marks, &mut text);
+        }
+        if exact.first().is_some_and(|e| e.count >= page.items.len()) {
+            marks.extend(exact.iter().cloned().map(Mark::Exact));
         }
         text.end();
         marks.extend(page.links.iter().filter_map(frame));
@@ -197,6 +201,41 @@ impl Maker<'_> {
             marks: marks.into(),
             lines: text.lines.into(),
             links: page.links.clone().into(),
+        }
+    }
+
+    /// The parts of a page that are calculated place by place.
+    fn exact(&mut self, page: &Page, cuts: &[Cut]) -> Vec<Arc<Exact>> {
+        let clip = |n: usize| cuts.get(n).map(|c| (c.bounds, c.is_rect));
+        if !(page.items.iter()).any(|item| is_hard(page, item, &clip)) {
+            return Vec::new();
+        }
+        let drawing = self.drawing;
+        let shared = self.shared.get_or_insert_with(|| {
+            Arc::new(Shared {
+                fonts: drawing.fonts.clone(),
+                pictures: drawing.pictures.clone(),
+            })
+        });
+        let (parts, count) = parts(page, shared, &clip);
+        let page = Arc::new(page.clone());
+        let part = |bounds| {
+            Arc::new(Exact {
+                shared: Arc::clone(shared),
+                page: Arc::clone(&page),
+                count,
+                bounds,
+            })
+        };
+        parts.into_iter().map(part).collect()
+    }
+
+    /// The text of an item that is drawn elsewhere.
+    fn words(&self, item: &Item, text: &mut Text) {
+        if let Figure::Letter { font, code, at } = &item.shape
+            && let Some(glyph) = (self.drawing.fonts.get(*font)).and_then(|f| f.glyphs.get(code))
+        {
+            text.add(&glyph.text, glyph.width, at);
         }
     }
 
@@ -233,72 +272,6 @@ impl Maker<'_> {
             Some(transformed(&glyph.outline, &down).into())
         });
         letter.clone()
-    }
-
-    /// The area of an item, cut by its clip. A picture has none.
-    fn area(&self, item: &Item, cuts: &[Cut]) -> Option<Region> {
-        let region = match &item.shape {
-            Figure::Letter { font, code, at } => {
-                let glyph = self.drawing.fonts.get(*font)?.glyphs.get(code)?;
-                area(&glyph.outline, at, false)
-            }
-            Figure::Fill { path, even_odd } => area(path, &Transform::SAME, *even_odd),
-            Figure::Stroke { path, pen } => {
-                let mut pen = pen.clone();
-                pen.width = pen.width.max(0.2);
-                covered(path, &pen)
-            }
-            Figure::Picture { .. } => return None,
-        };
-        let cut = item.clip.and_then(|i| cuts.get(i));
-        Some(cut.map_or(region.clone(), |cut| region.within(&cut.region)))
-    }
-
-    /// An item that has a mask, belongs to a group or mixes with what lies below it.
-    fn partly(
-        &mut self,
-        number: usize,
-        page: &Page,
-        (masks, cuts, begin): (&Masks, &[Cut], &dyn Fn(usize) -> usize),
-        marks: &mut Vec<Mark>,
-        text: &mut Text,
-    ) {
-        let item = &page.items[number];
-        let cut = item.clip.and_then(|i| cuts.get(i));
-        if let Figure::Picture { at, .. } = &item.shape {
-            // A picture shows alike everywhere, as much as its middle.
-            let share = masks.share_at(item, at.apply([0.5, 0.5]), &|i| self.area(i, cuts));
-            let item = Item {
-                alpha: masks.alpha(item) * share,
-                ..item.clone()
-            };
-            self.item(&item, cut, marks, text);
-            return;
-        }
-        if let Figure::Letter { font, code, at } = &item.shape
-            && let Some(glyph) = (self.drawing.fonts.get(*font)).and_then(|f| f.glyphs.get(code))
-        {
-            text.add(&glyph.text, glyph.width, at);
-        }
-        let (mixing, group) = masks.mixing(item);
-        for piece in masks.pieces(number, &|i| self.area(i, cuts)) {
-            let Paint::Color(color) = &item.paint else {
-                paint(&piece, &item.paint, marks);
-                continue;
-            };
-            if mixing == Mixing::Normal {
-                paint(&piece, &item.paint, marks);
-                continue;
-            }
-            let count = group.map_or(marks.len(), begin);
-            for (region, color) in mixed(&piece.region, *color, mixing, &marks[..count]) {
-                let piece = Piece {
-                    region,
-                    ..piece.clone()
-                };
-                paint(&piece, &Paint::Color(color), marks);
-            }
-        }
     }
 
     fn item(&mut self, item: &Item, cut: Option<&Cut>, marks: &mut Vec<Mark>, text: &mut Text) {
@@ -408,12 +381,14 @@ impl Maker<'_> {
         if region.parts.is_empty() {
             return;
         }
-        let piece = Piece {
-            region,
-            share: item.alpha,
-            shade: None,
-        };
-        paint(&piece, &item.paint, marks);
+        match &item.paint {
+            Paint::Color(c) => marks.push(Mark::Area {
+                path: path_of(&region).into(),
+                even_odd: region.even_odd,
+                color: with_alpha(*c, item.alpha),
+            }),
+            Paint::Shading(s) => shade(&region, s, &with_share(s, item.alpha), marks),
+        }
     }
 }
 
@@ -445,104 +420,9 @@ fn frame(link: &Link) -> Option<Mark> {
 /// Colours with how much shows of them, at their places from 0 to 1.
 type Stops = Vec<(f64, [f32; 4])>;
 
-/// Paints a piece of an area.
-fn paint(piece: &Piece, paint: &Paint, marks: &mut Vec<Mark>) {
-    let Piece {
-        region,
-        share,
-        shade: mask,
-    } = piece;
-    match (paint, mask) {
-        (Paint::Color(c), None) => marks.push(Mark::Area {
-            path: path_of(region).into(),
-            even_odd: region.even_odd,
-            color: with_alpha(*c, *share),
-        }),
-        (Paint::Color(c), Some(mask)) => {
-            let stops = mask.stops.iter();
-            let stops = stops.map(|(t, m)| (*t, with_alpha(*c, share * light(*m))));
-            shade(region, mask, &stops.collect(), marks);
-        }
-        (Paint::Shading(s), None) => shade(region, s, &with_share(s, *share), marks),
-        (Paint::Shading(s), Some(mask)) => {
-            // One of both goes in steps.
-            for (part, light) in bands(region, mask) {
-                shade(&part, s, &with_share(s, share * light), marks);
-            }
-        }
-    }
-}
-
 fn with_share(shading: &Shading, share: f32) -> Stops {
     let stops = shading.stops.iter();
     stops.map(|(t, c)| (*t, with_alpha(*c, share))).collect()
-}
-
-/// An area in parts, each with how light a shading is there.
-fn bands(region: &Region, shading: &Shading) -> Vec<(Region, f32)> {
-    let stops = with_share(shading, 1.0);
-    let light_of = |[r, g, b, _]: [f32; 4]| light([r, g, b]);
-    let mut marks = Vec::new();
-    if let Some(sizes) = shading.circles {
-        // Rings that do not cover each other.
-        let clear = stops
-            .iter()
-            .map(|(t, [r, g, b, _])| (*t, [*r, *g, *b, 0.5]));
-        rings(region, shading, sizes, &clear.collect(), &mut marks);
-        let parts = marks.into_iter().filter_map(|m| match m {
-            Mark::Area {
-                path,
-                even_odd,
-                color,
-            } => Some((area(&path, &Transform::SAME, even_odd), light_of(color))),
-            _ => None,
-        });
-        return parts.collect();
-    }
-    let (from, to) = (shading.at.apply(shading.from), shading.at.apply(shading.to));
-    let along = [to[0] - from[0], to[1] - from[1]];
-    let long = along[0].hypot(along[1]);
-    if long < 1e-9 {
-        return Vec::new();
-    }
-    let (first, last) = (stops[0].0, stops[stops.len() - 1].0);
-    let far = region.bounds().map_or(0.0, |[l, t, r, b]| {
-        (r - l) + (b - t) + (from[0] - l).abs() + (from[1] - t).abs() + long
-    });
-    let corner = |t: f64, side: f64| {
-        [
-            from[0] + t * along[0] - side * along[1] / long,
-            from[1] + t * along[1] + side * along[0] / long,
-        ]
-    };
-    let band = |a: f64, b: f64| Region {
-        parts: vec![vec![
-            corner(a, -far),
-            corner(b, -far),
-            corner(b, far),
-            corner(a, far),
-        ]],
-        even_odd: false,
-    };
-    let steps = f64::from(BANDS);
-    let mut out = Vec::new();
-    let mut put = |a: f64, b: f64, t: f64| {
-        let part = region.within(&band(a, b));
-        if !part.parts.is_empty() {
-            out.push((part, light_of(color_at(&stops, first + t * (last - first)))));
-        }
-    };
-    if shading.extend[0] {
-        put(-far / long, 0.0, 0.0);
-    }
-    for i in 0..BANDS {
-        let t = f64::from(i) / steps;
-        put(t, t + 1.0 / steps, t + 0.5 / steps);
-    }
-    if shading.extend[1] {
-        put(1.0, 1.0 + far / long, 1.0);
-    }
-    out
 }
 
 fn mix(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {

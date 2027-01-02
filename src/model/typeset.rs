@@ -7,12 +7,13 @@
 pub use rune_kit_extended_tex as engine;
 
 mod cut;
-mod mask;
+mod exact;
 mod mixing;
 mod outline;
 mod sheet;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use exact::{Exact, Raster};
 pub(crate) use sheet::Mark;
 pub use sheet::{Sheet, SheetLine};
