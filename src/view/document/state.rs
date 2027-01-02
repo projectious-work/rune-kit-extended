@@ -1,6 +1,7 @@
 //! What a document viewer remembers.
 
 use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -113,6 +114,8 @@ pub struct DocumentState {
     matches: Vec<Vec<Range<usize>>>,
     /// The top-level block of each match; empty where that is not certain.
     places: Vec<usize>,
+    /// For the description of each image, how many matches stand before it; empty like `places`.
+    pub(super) described: Vec<usize>,
     current: usize,
 }
 
@@ -301,16 +304,19 @@ fn count(
     hidden: &impl Fn(&str) -> bool,
     hits: &impl Fn(&str) -> usize,
     in_words: &impl Fn(&Inline) -> usize,
+    in_image: &impl Fn(&str) -> usize,
 ) -> usize {
     let all = |blocks: &[Block]| {
-        let all = blocks.iter().map(|b| count(b, hidden, hits, in_words));
+        let all = blocks
+            .iter()
+            .map(|b| count(b, hidden, hits, in_words, in_image));
         all.sum::<usize>()
     };
     match block {
         Block::Code(text) if hidden(text) => 0,
         Block::Para(inline) | Block::Heading(_, inline) => in_words(inline),
         Block::Code(text) | Block::Diff(text) | Block::Mermaid(text) => hits(text),
-        Block::Image { alt, .. } => hits(alt),
+        Block::Image { alt, .. } => in_image(alt),
         Block::List { items, .. } => items.iter().map(|item| all(item)).sum(),
         Block::Quote(inner) => all(inner),
         Block::Table(table) => {
@@ -376,6 +382,7 @@ impl DocumentState {
             tools: patterns::Fold::default(),
             matches: Vec::new(),
             places: Vec::new(),
+            described: Vec::new(),
             current: 0,
         }
     }
@@ -540,18 +547,30 @@ impl DocumentState {
             slots.iter().any(|s| *s.source == *code)
         };
         self.places.clear();
+        self.described.clear();
         if !self.matches.is_empty() {
             let blocks = parse_cached_with(&self.drawn, dialect());
+            let (before, described) = (Cell::new(0), RefCell::new(Vec::new()));
+            let add = |hits: usize| {
+                before.set(before.get() + hits);
+                hits
+            };
             for (at, block) in blocks.iter().enumerate() {
-                let hits = |text: &str| fold.find(text, query).len();
-                let in_words = |inline: &Inline| self.hits(inline, fold);
-                let count = count(block, &hidden, &hits, &in_words);
+                let hits = |text: &str| add(fold.find(text, query).len());
+                let in_words = |inline: &Inline| add(self.hits(inline, fold));
+                let in_image = |alt: &str| {
+                    described.borrow_mut().push(before.get());
+                    hits(alt)
+                };
+                let count = count(block, &hidden, &hits, &in_words, &in_image);
                 self.places.extend(std::iter::repeat_n(at, count));
             }
+            self.described = described.into_inner();
         }
         // Rune does not say in which block a match is. If the count differs, no place is certain.
         if self.places.len() != self.matches.len() {
             self.places.clear();
+            self.described.clear();
         }
         self.current = self.current.min(self.matches.len().saturating_sub(1));
     }

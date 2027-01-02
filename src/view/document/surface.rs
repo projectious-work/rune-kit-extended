@@ -6,6 +6,7 @@ use rune::{El, Image, ScrollSpec, Tx, col};
 use rune_kit::{Highlight, Kit, Markdown, MarkdownRenderers, MarkdownStyle, MissingImage};
 
 use super::block_view::{BlockViews, Report, renderers};
+use super::pictures::Described;
 use super::state::{DocumentLimits, DocumentState, dialect};
 use super::{LINK_SCHEMES, LinkTarget};
 use crate::model::base::Loadable;
@@ -147,9 +148,12 @@ impl<S: 'static> DocumentView<S> {
         let schemes = Rc::new(self.schemes);
         let allowed = Rc::clone(&schemes);
         let (images, limits) = (self.images, self.limits);
+        let style = style(kit);
+        let described = Described::new(state).map(Rc::new);
+        let stand_in = described.clone();
         let mut text = Markdown::from_shared(state.shared_source())
             .key(format!("{}/text", state.key))
-            .style(style(kit))
+            .style(style.clone())
             .dialect(dialect())
             .highlights(marks)
             .windowed(true)
@@ -160,8 +164,13 @@ impl<S: 'static> DocumentView<S> {
             .link_menu(false)
             .images(move |source| {
                 let image = images.as_ref().and_then(|resolve| resolve(source));
-                image.filter(|image| fits(image, limits))
+                let image = image.filter(|image| fits(image, limits));
+                image.or_else(|| stand_in.as_ref()?.stand_in(source))
             });
+        if let Some(described) = described {
+            let kit = kit.clone();
+            text = text.image_frame(move |image, frame| described.draw(image, frame, &style, &kit));
+        }
         let labels = Rc::clone(&state.labels);
         if self.emit.is_some() || !labels.is_empty() {
             let (emit, key) = (self.emit, state.key.clone());
