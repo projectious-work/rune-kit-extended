@@ -26,6 +26,7 @@ use crate::model::chart::{
 use crate::model::plot::{
     DragMode, Layer, PlotInput, PlotState, Sample, Scale, Upright, Viewport, Window,
 };
+use crate::view::patterns::columns::Widths;
 
 /// What the user did with a chart. Everything but [`ChartEvent::Activated`] is in the
 /// [`ChartState`] already when it is reported.
@@ -114,6 +115,8 @@ pub struct ChartState {
     /// How often the summary and table were computed.
     computed: u64,
     table_shown: bool,
+    /// How wide the columns of the table are.
+    pub(super) widths: Widths,
     pub(super) current: Option<Current>,
     /// The x range of the item where a selection by keyboard began.
     anchor: Option<(f64, f64)>,
@@ -192,6 +195,7 @@ impl ChartState {
             following: Following::default(),
             computed: 0,
             table_shown: false,
+            widths: Widths::default(),
             current: None,
             anchor: None,
             selecting: false,

@@ -201,6 +201,9 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
             .font(self.kit.ty.ui)
             .color(self.kit.c.text_base)
             .single_line()
+            .truncate()
+            .min_w(0.0)
+            .shrink()
     }
 
     /// The place of a row that a provider has not given; it asks for the row when it comes into view.

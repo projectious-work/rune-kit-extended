@@ -113,11 +113,11 @@ pub fn told(k: &Kit, controls: Option<El>, said: El, main: El, side: Option<El>)
     work(k, Some(line.child(said)), main, side)
 }
 
-/// A drawing with the table that it is drawn from at its right, on a phone below it.
+/// A drawing with the table that it is drawn from at its right, or below it where both have no
+/// room beside each other.
 pub fn with_values(k: &Kit, drawing: El, values: El) -> El {
-    let phone = phone::compact(k).on;
     let gap = space::of(k).group;
-    if phone {
+    if phone::compact(k).narrow {
         return col().self_stretch().gap(gap).child(drawing).child(values);
     }
     let drawing = col().w(0.0).grow(1.0).min_w(0.0).child(drawing);

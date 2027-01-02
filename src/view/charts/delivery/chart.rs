@@ -8,12 +8,13 @@ use rune_kit::Kit;
 use super::draw::{BANDS, drawn};
 use super::state::{FlowEvent, FlowState, Step};
 use crate::model::base::Loadable;
+use crate::model::chart::FlowDay;
 use crate::model::plot::{PaintRole, PlotInput, Primitive};
 use crate::model::time::Date;
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card, start_of_plot, titled};
-use crate::view::charts::table::{data_row, frame, header_row};
+use crate::view::charts::table::{Sheet, scroll_table};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
@@ -140,17 +141,7 @@ impl<S: 'static> Link<S> {
     }
 
     fn table_key(&self, s: &mut S, key: &Key, tx: &mut Tx) -> bool {
-        let rows = format!("{}/table/rows", (self.get)(s).key);
-        match key {
-            Key::Up => tx.scroll_by_f64(rows, None, Some(-f64::from(self.row))),
-            Key::Down => tx.scroll_by_f64(rows, None, Some(f64::from(self.row))),
-            Key::PageUp => tx.scroll_page(rows, -1),
-            Key::PageDown => tx.scroll_page(rows, 1),
-            Key::Home => tx.scroll_to(rows, 0.0, 0.0),
-            Key::End => tx.scroll_to(rows, 0.0, f32::MAX),
-            _ => return false,
-        }
-        true
+        scroll_table(&(self.get)(s).key, self.row, key, tx)
     }
 
     /// The keys of the chart. `true` keeps the key from what is around the chart.
@@ -387,25 +378,29 @@ impl<S: 'static> FlowChart<S> {
             &messages.delivery_done,
             &messages.delivery_total,
         ];
-        let header = header_row(kit, &state.key, columns.map(String::clone).to_vec());
-        let (get, row, of) = (self.link.get, self.link.row, kit.clone());
-        frame(
-            &state.key,
-            title,
-            header,
-            state.days().len(),
-            row,
-            move |s: &S, at| {
-                let state = get(s);
-                let cells = state.days().get(at).map_or_else(Vec::new, |d| {
-                    let numbers = [d.waiting, d.progress, d.done, d.total()]
-                        .map(|v| messages.numbers.computed(v));
-                    let cells = std::iter::once(messages.numbers.day(d.date)).chain(numbers);
-                    cells.map(|t| (t.clone(), t)).collect()
-                });
-                data_row(&of, &state.key, at, row, cells)
+        Sheet {
+            key: &state.key,
+            label: title,
+            titles: columns.map(String::clone).to_vec(),
+            count: state.days().len(),
+            row: self.link.row,
+            get: Rc::new(self.link.get),
+            get_mut: Rc::new(self.link.get_mut),
+            widths: |state| &state.widths,
+            widths_mut: |state| &mut state.widths,
+            cells: {
+                let messages = Texts::<Messages>::of(kit);
+                move |state: &FlowState, at| {
+                    state.days().get(at).map_or_else(Vec::new, |d: &FlowDay| {
+                        let numbers = [d.waiting, d.progress, d.done, d.total()]
+                            .map(|v| messages.numbers.computed(v));
+                        let cells = std::iter::once(messages.numbers.day(d.date)).chain(numbers);
+                        cells.map(|t| (t.clone(), t)).collect()
+                    })
+                }
             },
-        )
+        }
+        .build(state, kit)
     }
 }
 
