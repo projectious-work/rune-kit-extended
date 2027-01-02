@@ -1,5 +1,6 @@
 //! `Carousel`: images one after the other (`media-views`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Drag, El, Key, KeyEvent, Phase, SurfaceFit, Tx, TxHandler, col, el, icon, row, text};
@@ -260,6 +261,7 @@ fn below(
         .gap(layout.space.hairline)
         .children(words.map(|words| {
             text(words)
+                .readable(kit)
                 .key(format!("{key}/caption"))
                 .font(kit.ty.body)
                 .color(kit.c.text_base)
@@ -268,6 +270,7 @@ fn below(
         }))
         .child(
             text(place)
+                .readable(kit)
                 .key(format!("{key}/place"))
                 .role("status")
                 .font(caption(kit))

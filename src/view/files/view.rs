@@ -1,5 +1,6 @@
 //! `FileManager`: the path, the buttons and the entries of a folder.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -501,6 +502,7 @@ fn notice(
             .child(icon(sign, layout.icon.regular).color(color))
             .child(
                 text(words)
+                    .readable(kit)
                     .font(kit.ty.body)
                     .color(kit.c.text_base)
                     .wrap()
@@ -572,6 +574,7 @@ fn orders<S: 'static>(
         let pad = if columns { 0.0 } else { layout.space.control };
         let mut line = row().items_center().gap(layout.space.control).child(
             text(name.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line(),
@@ -588,6 +591,7 @@ fn orders<S: 'static>(
         }
         line.key(format!("{}/order/{part}", link.key))
             .role("button")
+            .selection_enabled(false)
             .label(said)
             .h(layout.size.row)
             .min_w(layout.target)
@@ -812,6 +816,7 @@ fn drawn(
             .chain([size.clone(), changed.clone(), locked]);
     let said: Vec<String> = said.flatten().collect();
     let name = text(shown_name(entry))
+        .readable(kit)
         .font(kit.ty.body)
         .color(kit.c.text_base)
         .truncate()
@@ -832,6 +837,7 @@ fn drawn(
         let facts = [size, changed];
         let quiet = |words: String| {
             text(words)
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .truncate()
@@ -1028,6 +1034,7 @@ fn status<S>(
         fill(&messages.count, &[("count", &count.to_string())])
     };
     text(words)
+        .readable(kit)
         .key(format!("{}/status", link.key))
         .role("status")
         .live_region(LiveRegion::Polite)

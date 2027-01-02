@@ -1,5 +1,6 @@
 //! `Ribbon`: draws the tabs and the groups of the one that shows.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, Tx, col, el, icon, row, text};
@@ -296,6 +297,7 @@ impl<S: 'static> Ribbon<S> {
         };
         let title = (stage != Stage::Button).then(|| {
             text(group.title.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line()

@@ -1,5 +1,6 @@
 //! `BulkBar`: actions on the selected rows, each with a look at what it will change (`bulk-actions`).
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -164,6 +165,7 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let count = state.selected_count();
         let way = Words::of(kit);
         let selected = text(fill(&texts.bulk_selected, &[("count", &way.count(count))]))
+            .readable(kit)
             .key(format!("{}/bulk/count", state.key))
             .role("status")
             .font(kit.ty.ui_medium)
@@ -264,7 +266,12 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
         let title = fill(&texts.bulk_preview, &[("label", label)]);
         let link = self.link.clone();
         let way = Words::of(kit);
-        let quiet = |words: String| text(words).font(caption(kit)).color(kit.c.text_muted);
+        let quiet = |words: String| {
+            text(words)
+                .readable(kit)
+                .font(caption(kit))
+                .color(kit.c.text_muted)
+        };
         let all = plan.changes.len() + plan.removed.len();
         let more = all - preview.lines.len();
         let more =
@@ -282,7 +289,10 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
                 ),
                 Change::Removed(row) => fill(&texts.bulk_remove, &[("row", row)]),
             };
-            text(words).font(kit.ty.ui).color(kit.c.text_base)
+            text(words)
+                .readable(kit)
+                .font(kit.ty.ui)
+                .color(kit.c.text_base)
         });
         let reasons = plan.reasons();
         let left = reasons.iter().take(REASONS).map(|(reason, count)| {
@@ -291,11 +301,15 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
             let words = [("count", count.as_str()), ("reason", reason.as_str())];
             quiet(fill(&texts.bulk_left_out, &words))
         });
-        let summary = summary(plan, texts, &way)
-            .into_iter()
-            .map(|words| text(words).font(kit.ty.ui_medium).color(kit.c.text_base));
+        let summary = summary(plan, texts, &way).into_iter().map(|words| {
+            text(words)
+                .readable(kit)
+                .font(kit.ty.ui_medium)
+                .color(kit.c.text_base)
+        });
         let outdated = preview.outdated.then(|| {
             text(texts.bulk_outdated.clone())
+                .readable(kit)
                 .key(format!("{}/bulk/outdated", state.key))
                 .role("alert")
                 .font(kit.ty.ui)
@@ -310,7 +324,12 @@ impl<S: 'static, R: RowSource + 'static> BulkBar<S, R> {
             .gap(m.space.group)
             .radius(m.shape.panel)
             .border(m.shape.line, kit.c.border_muted)
-            .child(text(title).font(kit.ty.ui_medium).color(kit.c.text_base))
+            .child(
+                text(title)
+                    .readable(kit)
+                    .font(kit.ty.ui_medium)
+                    .color(kit.c.text_base),
+            )
             .child(
                 col()
                     .gap(m.space.control)

@@ -55,7 +55,7 @@ pub(super) fn text_caret_browsing(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .w_full()
                 .gap(12.0)
                 .child(
-                    text(format!("{:>2}", idx + 1))
+                    text(format!("{:>2}", idx + 1)).selectable(true).selection_color(k.selection())
                         .w(20.0)
                         .font(k.ty.mono)
                         .color(k.c.text_muted),
@@ -122,7 +122,7 @@ pub(super) fn text_caret_browsing(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     col()
         .w(560.0)
         .gap(12.0)
-        .child(text("Opt-in caret browsing (El::caret_browsing)").font(k.ty.ui_medium).color(k.c.text_strong))
+        .child(text("Opt-in caret browsing (El::caret_browsing)").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
         .child(
             col()
                 .key("cb-scroll")
@@ -135,7 +135,7 @@ pub(super) fn text_caret_browsing(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .scroll(ScrollSpec { stick_bottom: false })
                 .child(code),
         )
-        .child(text("2,000-row virtual_rows preview (try Shift+PageDown, Shift+Ctrl/Cmd+End, Cmd/Ctrl+C)").font(k.ty.small_medium).color(k.c.text_strong))
+        .child(text("2,000-row virtual_rows preview (try Shift+PageDown, Shift+Ctrl/Cmd+End, Cmd/Ctrl+C)").selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_strong))
         .child(
             col()
                 .key("cb-vscroll")
@@ -148,5 +148,5 @@ pub(super) fn text_caret_browsing(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .scroll(ScrollSpec { stick_bottom: false })
                 .child(virtual_code),
         )
-        .child(text(status).key("cb-status").font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(status).selectable(true).selection_color(k.selection()).key("cb-status").font(k.ty.small).color(k.c.text_muted).wrap())
 }

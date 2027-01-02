@@ -1,5 +1,6 @@
 //! `FilterBuilder`: conditions joined by and and or, and what each of them leaves (`filter-groups`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Tx, col, row, text};
@@ -251,6 +252,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
         if test.kept.is_some() {
             line = line.child(
                 text(name.clone())
+                    .readable(kit)
                     .font(kit.ty.ui)
                     .color(kit.c.text_base)
                     .grow(1.0)
@@ -276,6 +278,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
         };
         let says = (!says.is_empty()).then(|| {
             text(says)
+                .readable(kit)
                 .key(Self::key(state, test.id, "says"))
                 .font(caption(kit))
                 .color(color)
@@ -434,6 +437,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
         // A provider alone knows how many rows there would be without conditions.
         let shown = (!state.provided).then(|| {
             text(shown)
+                .readable(kit)
                 .key(format!("{}/conditions/result", state.key))
                 .role("status")
                 .font(kit.ty.ui_medium)
@@ -442,6 +446,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
         let words = state.condition_words(texts, &Words::of(kit));
         let words = words.unwrap_or_else(|| texts.condition_none.clone());
         let words = text(words)
+            .readable(kit)
             .key(format!("{}/conditions/words", state.key))
             .w_full()
             .font(caption(kit))

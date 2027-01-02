@@ -1,5 +1,6 @@
 //! `Barcode`: a QR code or a code of bars to scan (`barcodes`).
 
+use crate::view::tokens::Readable;
 use rune::{El, col, text};
 use rune_kit::Kit;
 
@@ -84,6 +85,7 @@ impl<'a> Barcode<'a> {
         if self.text {
             out = out.child(
                 text(self.code.text().to_owned())
+                    .readable(kit)
                     .font(kit.ty.mono)
                     .color(tokens.ink)
                     .w_full()

@@ -1,5 +1,6 @@
 //! `NotationView`: the frame around a notation with tools, search, selection and keyboard.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -10,10 +11,9 @@ use rune_kit::{Kit, TextInput};
 
 use super::parts::{Base, Extent, Hold, Look, Parts, SIGN, Sheet, Spot, Step, Words};
 use crate::model::base::{Id, Loadable, effort};
-use crate::model::plot::PlotInput;
 use crate::view::messages::fill;
 use crate::view::patterns::{FoldedLine, loadable};
-use crate::view::render::{figures, pointed};
+use crate::view::render::figures;
 use crate::view::tokens::{caption, measures};
 
 /// The most letters of a search.
@@ -463,6 +463,7 @@ impl<S: 'static, N: Parts> NotationView<S, N> {
             None => state.summary(look),
         };
         let foot = text(effort::brief(said))
+            .readable(&look.kit)
             .key(format!("{}/said", state.base().key))
             .wrap()
             .font(caption(&look.kit))
@@ -477,7 +478,10 @@ impl<S: 'static, N: Parts> NotationView<S, N> {
 }
 
 fn quiet(words: String, kit: &Kit) -> El {
-    text(words).font(caption(kit)).color(kit.c.text_muted)
+    text(words)
+        .readable(kit)
+        .font(caption(kit))
+        .color(kit.c.text_muted)
 }
 
 /// Keeps the first letters of what was typed: a pasted book could stop the window.
@@ -535,14 +539,33 @@ impl<S, N: Parts> Clone for Drawer<S, N> {
 impl<S: 'static, N: Parts> Drawer<S, N> {
     fn sheet(&self, key: &str, sheet: Sheet<N::Item>, line: usize) -> El {
         let drawn = figures(format!("{key}/figures/{line}"), sheet.figures);
-        let words = sheet.words.into_iter().map(words);
-        let spots = sheet.spots.into_iter().map(|spot| self.spot(key, spot));
+        // A text stands in the topmost thing that covers it, so that a press on it chooses that thing
+        // and a drag selects the text.
+        let mut inside: Vec<Vec<Words>> = sheet.spots.iter().map(|_| Vec::new()).collect();
+        let mut free = Vec::new();
+        for mut words in sheet.words {
+            let [x, y, width, height] = words.at;
+            let middle = [x + width / 2.0, y + height / 2.0];
+            let over = sheet.spots.iter().rposition(|spot| {
+                let [x, y, width, height] = spot.at;
+                (x..x + width).contains(&middle[0]) && (y..y + height).contains(&middle[1])
+            });
+            match over.and_then(|at| Some((sheet.spots.get(at)?, inside.get_mut(at)?))) {
+                Some((spot, of)) => {
+                    words.at = [x - spot.at[0], y - spot.at[1], width, height];
+                    of.push(words);
+                }
+                None => free.push(self::words(words)),
+            }
+        }
+        let spots = sheet.spots.into_iter().zip(inside);
+        let spots = spots.map(|(spot, words)| self.spot(key, spot, words));
         el().child(drawn)
-            .children(words.collect::<Vec<_>>())
+            .children(free)
             .children(spots.collect::<Vec<_>>())
     }
 
-    fn spot(&self, key: &str, spot: Spot<N::Item>) -> El {
+    fn spot(&self, key: &str, spot: Spot<N::Item>, inside: Vec<Words>) -> El {
         let [x, y, width, height] = spot.at;
         let element = el()
             .key(format!("{key}/item/{}", spot.part))
@@ -550,7 +573,15 @@ impl<S: 'static, N: Parts> Drawer<S, N> {
             .size(width, height)
             .role("option")
             .label(effort::brief(spot.name))
-            .checked(spot.selected);
+            .checked(spot.selected)
+            .selection_group(true)
+            .children(inside.into_iter().map(words).collect::<Vec<_>>());
+        // The letters of a sequence are copied as it is written, without anything between them.
+        let element = if spot.cell > 0.0 {
+            element.selection_copy(|chosen| Some(chosen.texts().iter().map(|t| t.text()).collect()))
+        } else {
+            element
+        };
         if self.still {
             return element;
         }
@@ -563,30 +594,15 @@ impl<S: 'static, N: Parts> Drawer<S, N> {
             let again = state.chosen().as_ref() == Some(&item);
             hands.select(s, (!again).then_some(item), &look.kit, tx);
         };
-        if spot.cell > 0.0 {
-            let cell = spot.cell;
-            let of = Rc::clone(&self.hands.get_mut);
-            return pointed(element, move |s: &mut S, input: PlotInput, tx: &mut Tx| {
-                let held = &mut of(s).base_mut().held;
-                match input {
-                    PlotInput::Press { at } => *held = Some(at),
-                    PlotInput::Release { at } => {
-                        // A finger that scrolled selects nothing.
-                        let near = |f: [f32; 2]| (f[0] - at[0]).hypot(f[1] - at[1]) < cell;
-                        if held.take().is_some_and(near) {
-                            press(s, (at[0] / cell).max(0.0) as usize, tx);
-                        }
-                    }
-                    PlotInput::Cancel => *held = None,
-                    _ => {}
-                }
-            });
-        }
+        let cell = spot.cell;
         element
             .focusable(false)
             .preserve_focus_on_press(true)
             .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                press(s, 0, tx)
+                // In a sequence the place says which letter it is.
+                let along = tx.press_point().filter(|_| cell > 0.0);
+                let at = along.map_or(0, |point| (point.x / cell).max(0.0) as usize);
+                press(s, at, tx);
             }))
     }
 }
@@ -606,6 +622,7 @@ fn words(words: Words) -> El {
     // Room for what rounding adds, so that no text is cut.
     holder.child(
         text(words.text)
+            .readable_by(words.color)
             .font(words.font)
             .color(words.color)
             .single_line(),

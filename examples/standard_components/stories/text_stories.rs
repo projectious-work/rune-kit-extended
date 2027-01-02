@@ -38,8 +38,8 @@ const LONG_PATH: &str = "~/Projects/rune/crates/rune-kit/src/components/settings
 pub(crate) fn text_truncate_middle(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let c = &k.c;
     let path = |w: f32, cut: fn(El) -> El, how: &str| col().w(w)
-        .child(cut(text(LONG_PATH).font(k.ty.ui).color(c.text_base)).selectable(true).selection_color(k.selection()))
-        .child(text(format!("{how}, {w} pt")).font(k.ty.caption()).color(c.text_weak));
+        .child(cut(text(LONG_PATH).selectable(true).selection_color(k.selection()).font(k.ty.ui).color(c.text_base)).selectable(true).selection_color(k.selection()))
+        .child(text(format!("{how}, {w} pt")).selectable(true).selection_color(k.selection()).font(k.ty.caption()).color(c.text_weak));
     col().gap(12.0)
         .child(path(360.0, El::truncate_middle, "Middle"))
         .child(path(240.0, El::truncate_middle, "Middle"))
@@ -62,9 +62,9 @@ pub(crate) fn text_max_lines_elide(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .radius(k.radius.md)
             .fill(c.surface_base)
             .border(1.0, c.border_weak)
-            .child(text(title).font(k.ty.caption()).color(c.text_weak))
+            .child(text(title).selectable(true).selection_color(k.selection()).font(k.ty.caption()).color(c.text_weak))
             .child(
-                build(text(label).font(k.ty.ui).color(c.text_base))
+                build(text(label).selectable(true).selection_color(k.selection()).font(k.ty.ui).color(c.text_base))
                     .selectable(true)
                     .selection_color(k.selection()),
             )

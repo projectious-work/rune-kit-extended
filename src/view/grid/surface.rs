@@ -1,5 +1,6 @@
 //! `DataGrid`: draws a [`DataGridState`] with Rune's table and turns input into events.
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -228,6 +229,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
         if let Some(notice) = notice {
             root = root.child(
                 text(notice.clone())
+                    .readable(kit)
                     .key(format!("{key}/notice"))
                     .role("alert")
                     .font(caption(kit))
@@ -275,6 +277,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
             move |s: &S, line| Cow::Owned((ids.get)(s).line_key(line).into_owned()),
         )
         .name(self.name)
+        .selectable_cells(true)
         .style(style)
         .scroll_wide(true)
         .virtual_columns(true)

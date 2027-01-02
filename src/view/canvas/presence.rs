@@ -1,5 +1,6 @@
 //! The others on a canvas: their pointers, what they have chosen, and going where one of them is.
 
+use crate::view::tokens::Readable;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
@@ -365,6 +366,7 @@ fn missed<S: 'static>(link: &Link<S>, kit: &Kit) -> El {
     )
     .child(
         text(words.missed.clone())
+            .readable(kit)
             .font(kit.ty.body)
             .color(kit.c.text_base)
             .wrap()
@@ -418,6 +420,7 @@ fn following<S: 'static>(link: &Link<S>, state: &CanvasState, person: &Person, k
     )
     .child(
         text(words)
+            .readable(kit)
             .font(kit.ty.body)
             .color(kit.c.text_base)
             .single_line()

@@ -1,6 +1,7 @@
 //! What the resource, calendar and roadmap views share: how handlers reach the state, texts of
 //! amounts and dates, the toolbar and the list of tasks.
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -584,6 +585,7 @@ pub(super) fn task_list<S: 'static>(
                 .gap(space.related)
                 .child(
                     text(title)
+                        .readable(kit)
                         .font(kit.ty.ui_medium)
                         .color(kit.c.text_base)
                         .a11y_hidden(),

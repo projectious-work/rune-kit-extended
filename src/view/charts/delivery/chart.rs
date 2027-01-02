@@ -1,5 +1,6 @@
 //! `FlowChart`: the builder, the layout and the input (`DLV-041` to `DLV-043`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, LiveRegion, Tx, col, el, row, text};
@@ -444,6 +445,7 @@ fn legend(state: &FlowState, kit: &Kit, messages: &Texts<Messages>) -> El {
                 .child(swatch(kit, SIGN, &sign))
                 .child(
                     text(name.clone())
+                        .readable(kit)
                         .font(caption(kit))
                         .color(kit.c.text_base)
                         .single_line()

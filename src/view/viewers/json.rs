@@ -1,5 +1,6 @@
 //! `JsonTreeView`: structured data as a tree to open, search and copy from (`json-tree`).
 
+use crate::view::tokens::Readable;
 use std::fmt;
 use std::rc::Rc;
 
@@ -387,6 +388,7 @@ fn line(
         .child(fold(kit, &layout, row_of.open))
         .child(
             text(name)
+                .readable(kit)
                 .font(kit.ty.mono)
                 .color(named)
                 .truncate()
@@ -394,6 +396,7 @@ fn line(
         )
         .child(
             text(value.clone())
+                .readable(kit)
                 .font(kit.ty.mono)
                 .color(ink)
                 .truncate()

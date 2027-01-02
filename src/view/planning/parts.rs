@@ -1,5 +1,6 @@
 //! The parts of the view: toolbar, column and calendar headers, tree rows and the thumb.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, KeyEvent, Tx, TxHandler, col, el, icon, row, text};
@@ -148,6 +149,7 @@ pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> O
     let failed = state.critical_shown() && matches!(state.critical_path(), Some(Err(_)));
     failed.then(|| {
         text(link.details.no_critical.clone())
+            .readable(kit)
             .key(format!("{}/critical", state.key))
             .role("status")
             .font(caption(kit))
@@ -159,6 +161,7 @@ pub(super) fn no_critical<S>(link: &Link<S>, state: &GanttState, kit: &Kit) -> O
 /// A line of text in the small style.
 pub(super) fn words(kit: &Kit, value: impl Into<String>) -> El {
     text(effort::name(&value.into()))
+        .readable(kit)
         .font(caption(kit))
         .color(kit.ext::<PlanningTokens>().label)
         .single_line()
@@ -598,6 +601,7 @@ pub(super) fn legend(state: &GanttState, kit: &Kit) -> Option<El> {
     let sign = format!("{}/legend/sign", state.key);
     let sign = el().w(wide).h(high).child(plan_picture(sign, kit, &[bar]));
     let name = text(effort::name(baseline.name()))
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .truncate();

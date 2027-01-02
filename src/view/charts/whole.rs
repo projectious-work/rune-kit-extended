@@ -335,6 +335,8 @@ impl<S: 'static, T: Whole> WholeView<S, T> {
         if live {
             let link = self.clone();
             let target = layout.target;
+            // A finger that rests here tells the values (`TCH-010`), also on a text.
+            area = area.selection_enabled(!kit.touch_controls());
             area = listening(area, move |s: &mut S, input, tx| {
                 (link.get_mut)(s).frame_mut().target = target;
                 link.input(s, input, tx);

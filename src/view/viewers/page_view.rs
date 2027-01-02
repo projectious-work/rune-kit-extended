@@ -1,5 +1,6 @@
 //! `PageView`: the pages of a document one below the other (`page-view`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -281,6 +282,7 @@ impl<S: 'static> PageView<S> {
         let mut parts = vec![tools(link, state, (kit, layer), &messages, self.searches)];
         parts.extend(self.notice.map(|notice| {
             text(notice)
+                .readable(kit)
                 .key(format!("{}/notice", link.key))
                 .font(caption(kit))
                 .color(kit.c.text_muted)
@@ -550,6 +552,7 @@ fn words<S: 'static>(
     let at = state.page();
     let quiet = |words: &str| {
         text(words.to_owned())
+            .readable(kit)
             .font(kit.ty.body)
             .color(kit.c.text_muted)
     };
@@ -676,6 +679,7 @@ fn tools<S: 'static>(
     };
     let quiet = |part: &str, words: String| {
         text(words)
+            .readable(kit)
             .key(format!("{}/{part}", link.key))
             .font(caption(kit))
             .color(kit.c.text_muted)

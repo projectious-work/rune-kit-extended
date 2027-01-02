@@ -1,5 +1,6 @@
 //! The bar with the title and the navigation at the bottom or at the side.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Current, Cx, El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
@@ -66,6 +67,7 @@ impl<S: 'static> MobileShell<S> {
             button("refresh", &REFRESH, &messages.refresh, event, busy)
         });
         let title = text(self.title.clone())
+            .readable(kit)
             .font(roles.style(roles.h4))
             .color(kit.c.text_base)
             .truncate();
@@ -243,6 +245,7 @@ fn control(kit: &Kit, entry: &Entry<'_>, body: El) -> El {
     let body = body
         .key(entry.key.clone())
         .role("button")
+        .selection_enabled(false)
         .label(name(kit, entry))
         .focusable(true)
         .press_on_return()
@@ -279,6 +282,7 @@ fn tile(kit: &Kit, entry: &Entry<'_>) -> El {
         mark
     };
     let words = text(entry.label.to_owned())
+        .readable(kit)
         .font(font)
         .color(ink(kit, entry));
     let body = col()
@@ -307,6 +311,7 @@ fn line(kit: &Kit, entry: &Entry<'_>) -> El {
         .child(sign(kit, entry))
         .child(
             text(entry.label.to_owned())
+                .readable(kit)
                 .font(kit.ty.ui)
                 .color(kit.c.text_base)
                 .truncate(),
@@ -354,6 +359,11 @@ fn badge(kit: &Kit, count: u32) -> Option<El> {
             .justify_center()
             .radius(layout.shape.full)
             .fill(kit.c.bg_inverse)
-            .child(text(words).font(caption(kit)).color(kit.c.text_inverse)),
+            .child(
+                text(words)
+                    .readable(kit)
+                    .font(caption(kit))
+                    .color(kit.c.text_inverse),
+            ),
     )
 }

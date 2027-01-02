@@ -268,7 +268,6 @@ impl<S: 'static> StatisticalChart<S> {
             return place.child(table(&self.link, state, kit));
         }
         let mut children = vec![self.surface(state, kit, live, words)];
-        children.extend(notes(state, kit, words));
         children.extend(self.readout(state, kit, words));
         clipped(place, 0.0).children(children)
     }
@@ -306,6 +305,7 @@ impl<S: 'static> StatisticalChart<S> {
         .wheel_within(state.key.clone())
         .fills(marks.fills)
         .marks(marks.marks)
+        .words(notes(state, kit, words))
         .x_tick_format(move |value, step, axis, _| across(value, step, axis))
         .tick_format(self.ticks(state, words, false));
         if live {

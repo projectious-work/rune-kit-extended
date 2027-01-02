@@ -1,5 +1,6 @@
 //! One resource of the catalog.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, row, text};
 use rune_kit::{Kit, Progress};
 
@@ -123,6 +124,7 @@ pub(super) fn card(
     let of = [resource.kind.as_str(), resource.place.as_str()];
     let of: Vec<_> = of.into_iter().filter(|part| !part.is_empty()).collect();
     let title = text(title)
+        .readable(kit)
         .font(kit.ty.ui_medium)
         .color(kit.c.text_base)
         .single_line()

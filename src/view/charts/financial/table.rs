@@ -1,6 +1,7 @@
 //! The table in the place of the panes: every period, of which only the rows in view are built
 //! (`FIN-032`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
@@ -20,6 +21,7 @@ fn cell(kit: &Kit, role: &'static str, shown: String, first: bool) -> El {
         kit.c.text_base
     };
     let content = text(name(&shown).into_owned())
+        .readable(kit)
         .font(caption(kit))
         .color(ink)
         .single_line()

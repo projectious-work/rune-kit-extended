@@ -1,6 +1,7 @@
 //! The donut: the parts of a whole as a ring with its sum in the middle, and beside it a list with
 //! the value and the share of each (`PTC-010` to `PTC-018`).
 
+use crate::view::tokens::Readable;
 use std::f32::consts::{FRAC_PI_2, TAU};
 use std::rc::Rc;
 
@@ -472,9 +473,16 @@ impl DonutState {
             .h(plan.inner * 2.0)
             .items_center()
             .justify_center()
-            .child(text(number).font(font).color(kit.c.text_base).single_line())
+            .child(
+                text(number)
+                    .readable(kit)
+                    .font(font)
+                    .color(kit.c.text_base)
+                    .single_line(),
+            )
             .child(
                 text(shortened(kit, &name, room))
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .single_line(),
@@ -505,7 +513,13 @@ impl DonutState {
             + column
             + 3.0 * layout.space.related
             + 2.0 * layout.space.control;
-        let words = |t: String, color| text(t).font(caption(kit)).color(color).single_line();
+        let words = |t: String, color| {
+            text(t)
+                .readable(kit)
+                .font(caption(kit))
+                .color(color)
+                .single_line()
+        };
         let told = self.frame.told() == Some(at);
         let line = row()
             .h(high)

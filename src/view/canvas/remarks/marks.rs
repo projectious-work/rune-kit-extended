@@ -201,6 +201,7 @@ impl<S: 'static> Marks<'_, S> {
             .frame_motion(Anim::INSTANT)
             .size(self.room, self.room)
             .role("button")
+            .selection_enabled(false)
             .focusable(true)
             .focus_ring(line, layout.space.hairline, self.kit.c.border_focus)
             .radius(layout.shape.control)

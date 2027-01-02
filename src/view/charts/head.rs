@@ -2,6 +2,7 @@
 //! sign and say their name to a pointer that rests on them and to a screen reader. On a phone the
 //! ones used less often wait behind a button with three points.
 
+use crate::view::tokens::Readable;
 use rune::{El, Icon, Tx, TxHandler, col, row, text};
 use rune_kit::{ControlSize, IconButton, IconButtonMetrics, IconButtonVariant, Kit, glyphs};
 
@@ -272,6 +273,7 @@ pub(in crate::view) fn head(
     let room = title.as_ref().map_or(0.0, |t| text_width(t, font).ceil());
     let title = title.map(|title| {
         text(title)
+            .readable(kit)
             .key(format!("{chart}/title"))
             .font(font)
             .color(kit.c.text_base)

@@ -1,5 +1,6 @@
 //! What an agent did on the way to its answer.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, Icon, Tx, TxHandler, col, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -49,6 +50,7 @@ fn line(
         .gap(layout.space.related)
         .child(
             text(title.clone())
+                .readable(kit)
                 .font(kit.ty.ui)
                 .color(kit.c.text_base)
                 .wrap()

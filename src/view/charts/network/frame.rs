@@ -1,6 +1,7 @@
 //! What both charts stand in: the one tab stop with the drawing or the table, and
 //! the note below.
 
+use crate::view::tokens::Readable;
 use rune::{El, Key, Tx, col, text};
 use rune_kit::Kit;
 
@@ -39,6 +40,7 @@ pub(super) fn plot_box(key: &str, kit: &Kit, table: bool, name: &str, summary: S
 /// What the chart does not show as given, in words that may take two lines.
 pub(super) fn note(key: &str, said: String, kit: &Kit) -> El {
     text(said)
+        .readable(kit)
         .key(format!("{key}/note"))
         .font(caption(kit))
         .color(kit.c.text_muted)

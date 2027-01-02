@@ -1,6 +1,7 @@
 //! The table in the place of the plot, of which only the rows in view are built (`CHT-013`,
 //! `CHT-043`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
@@ -23,6 +24,7 @@ fn cell(kit: &Kit, role: &'static str, name: String, shown: String, first: bool)
         kit.c.text_base
     };
     let content = text(shown)
+        .readable(kit)
         .font(caption(kit))
         .color(ink)
         .single_line()

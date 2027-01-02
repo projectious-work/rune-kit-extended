@@ -4,6 +4,7 @@
 mod draft;
 pub(in crate::view) mod tools;
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -505,6 +506,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         options.truncate(MOST_NEXT);
         let quiet = |line: &str| {
             words(line.to_owned())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line()
@@ -564,12 +566,14 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                 .radius(layout.shape.control)
                 .child(
                     words(hint.write.clone())
+                        .readable(kit)
                         .font(code)
                         .color(kit.c.text_strong)
                         .wrap(),
                 )
                 .child(
                     words(hint.means.clone())
+                        .readable(kit)
                         .font(caption(kit))
                         .color(kit.c.text_muted)
                         .wrap(),
@@ -600,6 +604,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .children(lines)
             .child(
                 words(texts.keys.clone())
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .wrap()

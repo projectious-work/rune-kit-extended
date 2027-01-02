@@ -1,6 +1,7 @@
 //! `Form`: the fields of a [`FormState`] with their errors, and a button to submit
 //! (`forms-and-validation`).
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::rc::Rc;
@@ -407,6 +408,7 @@ impl<'a> Form<'a> {
             .child(wrapped.build(kit));
         if field.is_checking() {
             let note = text(messages.form_checking.clone())
+                .readable(kit)
                 .key("checking")
                 .role("status")
                 .font(caption(kit))

@@ -17,11 +17,11 @@ fn card(k: &Kit) -> El {
 }
 
 fn title(k: &Kit, name: &str) -> El {
-    text(name.to_owned()).font(heading(k, 17.0, 600.0)).color(k.c.text_strong).wrap()
+    text(name.to_owned()).selectable(true).selection_color(k.selection()).font(heading(k, 17.0, 600.0)).color(k.c.text_strong).wrap()
 }
 
 fn about(k: &Kit, words: &str) -> El {
-    text(words.to_owned()).font(k.ty.text_small).color(k.c.text_muted).wrap()
+    text(words.to_owned()).selectable(true).selection_color(k.selection()).font(k.ty.text_small).color(k.c.text_muted).wrap()
 }
 
 /// A message card: its icon stands on the colour of its meaning.
@@ -75,7 +75,7 @@ pub(super) fn card_info(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
 
 fn initials(k: &Kit, letters: &str, size: f32) -> El {
     row().size(size, size).center().radius(size / 2.0).fill(k.c.layer_02).border(1.0, k.c.border_base).child(
-        text(letters.to_owned())
+        text(letters.to_owned()).selectable(true).selection_color(k.selection())
             .font(TextStyle { size: size * 0.38, line_height: size * 0.5, weight: 600.0, ..k.ty.body })
             .color(k.c.text_base),
     )
@@ -106,7 +106,7 @@ fn project(k: &Kit) -> El {
                         .gap(6.0)
                         .center_y()
                         .child(icon(&t::CALENDAR, 16.0).color(k.c.icon_muted))
-                        .child(text("14 May").font(k.ty.text_small).color(k.c.text_muted)),
+                        .child(text("14 May").selectable(true).selection_color(k.selection()).font(k.ty.text_small).color(k.c.text_muted)),
                 ),
             ),
     )
@@ -118,7 +118,7 @@ fn plan(k: &Kit) -> El {
             .gap(10.0)
             .center_y()
             .child(icon(&t::CHECK, 18.0).color(k.c.success.icon))
-            .child(text(words.to_owned()).font(k.ty.body).color(k.c.text_base))
+            .child(text(words.to_owned()).selectable(true).selection_color(k.selection()).font(k.ty.body).color(k.c.text_base))
     };
     card(k)
         .w_full()
@@ -129,7 +129,7 @@ fn plan(k: &Kit) -> El {
             row()
                 .gap(8.0)
                 .items_end()
-                .child(text("24 €").font(heading(k, 34.0, 700.0)).color(k.c.text_strong))
+                .child(text("24 €").selectable(true).selection_color(k.selection()).font(heading(k, 34.0, 700.0)).color(k.c.text_strong))
                 .child(about(k, "a month for each person").mb(6.0)),
         )
         .child(col().gap(8.0).children(["Unlimited projects", "100 GB for files", "Help within one day"].map(line)))
@@ -146,14 +146,14 @@ fn figure(k: &Kit) -> El {
         .child(
             row().w_full().center_y().justify_between().child(about(k, "Open invoices")).child(icon(&t::CREDIT_CARD, 20.0).color(k.c.icon_muted)),
         )
-        .child(text("12 480 €").font(heading(k, 30.0, 700.0)).color(k.c.text_strong))
+        .child(text("12 480 €").selectable(true).selection_color(k.selection()).font(heading(k, 30.0, 700.0)).color(k.c.text_strong))
         .child(
             row()
                 .gap(8.0)
                 .center_y()
                 .child(
                     row().px(8.0).h(24.0).center().radius(12.0).fill(k.c.success.bg).child(
-                        text("−8 %").font(TextStyle { weight: 600.0, ..k.ty.text_small }).color(k.c.success.fg),
+                        text("−8 %").selectable(true).selection_color(k.selection()).font(TextStyle { weight: 600.0, ..k.ty.text_small }).color(k.c.success.fg),
                     ),
                 )
                 .child(about(k, "less than last month")),

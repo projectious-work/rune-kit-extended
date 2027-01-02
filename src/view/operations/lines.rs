@@ -1,5 +1,6 @@
 //! The lines of a log, of which only those in view are built.
 
+use crate::view::tokens::Readable;
 use rune::{
     El, GrowthSpec, Key, KeyEvent, ScrollPos, ScrollSpec, TextHighlight, Tx, TxHandler, col, icon,
     row, text,
@@ -116,6 +117,7 @@ impl Rows {
             .into_iter()
             .map(|range| TextHighlight::new(range, kit.c.warning.bg));
         let words = text(shown)
+            .readable(kit)
             .font(roles.style(roles.code))
             .color(kit.c.text_base)
             .text_highlights(marks)

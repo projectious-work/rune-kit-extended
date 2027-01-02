@@ -173,6 +173,8 @@ fn setting(k: &Kit, name: &str, control: El) -> El {
         .gap(space::of(k).related)
         .child(
             text(name.to_owned())
+                .selectable(true)
+                .selection_color(k.selection())
                 .role("heading")
                 .font(k.ty.body_medium)
                 .color(k.c.text_base),

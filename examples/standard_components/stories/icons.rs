@@ -20,7 +20,7 @@ fn grid(min: f32, gap: f32, cells: Vec<El>) -> El {
 
 /// The stories' `font-size: 12px; color: var(--text-weak)` names.
 fn name(k: &Kit, label: &str) -> El {
-    text(label).font(TextStyle::new(12.0, 440.0).lh(18.0)).color(k.c.text_weak).truncate()
+    text(label).selectable(true).selection_color(k.selection()).font(TextStyle::new(12.0, 440.0).lh(18.0)).color(k.c.text_weak).truncate()
 }
 
 pub(super) fn file_icon_samples(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
@@ -64,7 +64,7 @@ pub(super) fn icon_gallery(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .iter()
         .map(|n| {
             col().gap(6.0).items_center().child(icon(find(n), 16.0).color(k.c.icon_base)).child(
-                text(*n).font(TextStyle::new(10.0, 440.0).lh(15.0)).color(k.c.text_weak).truncate(),
+                text(*n).selectable(true).selection_color(k.selection()).font(TextStyle::new(10.0, 440.0).lh(15.0)).color(k.c.text_weak).truncate(),
             )
         })
         .collect();

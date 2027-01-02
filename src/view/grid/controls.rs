@@ -1,5 +1,6 @@
 //! `ColumnManager` and `FilterBar`: the arrangement of a grid by pointer and keyboard.
 
+use crate::view::tokens::Readable;
 use std::cmp::Ordering;
 
 use rune::{El, Icon, TextEdit, Tx, col, row, text};
@@ -248,6 +249,7 @@ impl<S: 'static, R: RowSource + 'static> ColumnManager<S, R> {
             .map(|id| self.regroup(state, kit, &id, &title(&id), true))
             .collect();
         let heading = text(messages.grid_group_by.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted);
         col()
@@ -505,6 +507,7 @@ impl<S: 'static, R: RowSource + 'static> FilterBar<S, R> {
                 .key(key)
         });
         let title = text(spec.title.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted);
         let group = col()

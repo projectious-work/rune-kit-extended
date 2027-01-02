@@ -1,5 +1,6 @@
 //! `FaultList`: what could not be read in a file.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, text};
 use rune_kit::Kit;
 
@@ -77,6 +78,7 @@ impl<'a> FaultList<'a> {
                 .gap(layout.space.control)
                 .child(
                     text(title)
+                        .readable(kit)
                         .font(kit.ty.ui_medium)
                         .color(kit.c.text_base)
                         .wrap(),
