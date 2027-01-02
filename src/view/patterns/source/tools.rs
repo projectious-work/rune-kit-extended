@@ -33,7 +33,7 @@ pub(in crate::view) fn head(
         .font(kit.ty.ui_medium)
         .color(kit.c.text_strong)
         .grow(1.0)
-        .min_w(0.0)
+        .max_w_full()
         .wrap();
     let buttons = tools.into_iter().map(|tool| {
         let button = IconButton::new(tool.sign)
@@ -59,8 +59,10 @@ pub(in crate::view) fn head(
         .focus_group()
         .gap(layout.space.related)
         .children(buttons.collect::<Vec<_>>());
+    // The buttons go below a name that has no room beside them.
     row()
         .self_stretch()
+        .flex_wrap()
         .items_center()
         .gap(layout.space.related)
         .child(name)

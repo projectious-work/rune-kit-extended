@@ -19,8 +19,8 @@ use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card, start_of_plot, titled};
 use crate::view::messages::{Messages, fill};
 use crate::view::patterns::loadable;
-use crate::view::render::{Numbers, PlotSurface, clipped};
-use crate::view::tokens::{Density, measures};
+use crate::view::render::{Numbers, PlotSurface, clipped, text_width};
+use crate::view::tokens::{Density, caption, measures};
 
 /// A histogram, box plot, heatmap, waterfall or Pareto chart of the host's
 /// [`StatisticalState`], with legend, toolbar, readout, table and keyboard. It takes the size its
@@ -296,7 +296,7 @@ impl<S: 'static> StatisticalChart<S> {
 
     fn surface(&self, state: &StatisticalState, kit: &Kit, live: bool, words: &Words<'_>) -> El {
         let marks = drawn(state, kit);
-        let across = self.ticks(state, words, true);
+        let across = self.ticks(state, kit, words, true);
         let mut surface = PlotSurface::new(
             format!("{}/surface", state.key),
             state.spec().title().to_string(),
@@ -307,7 +307,7 @@ impl<S: 'static> StatisticalChart<S> {
         .marks(marks.marks)
         .words(notes(state, kit, words))
         .x_tick_format(move |value, step, axis, _| across(value, step, axis))
-        .tick_format(self.ticks(state, words, false));
+        .tick_format(self.ticks(state, kit, words, false));
         if live {
             let link = self.link.clone();
             surface = surface.on_input(move |s: &mut S, input, tx| link.input(s, input, tx));
@@ -320,6 +320,7 @@ impl<S: 'static> StatisticalChart<S> {
     fn ticks(
         &self,
         state: &StatisticalState,
+        kit: &Kit,
         words: &Words<'_>,
         along_x: bool,
     ) -> impl Fn(f64, f64, Axis) -> String + 'static {
@@ -337,6 +338,17 @@ impl<S: 'static> StatisticalChart<S> {
             Figures::Pareto(p) if !along_x => Some(p.total).filter(|&t| t > 0.0),
             _ => None,
         };
+        // The labels get at most a third of the width. Where value and share have no room there, the
+        // value stands alone; the readout and the table say the share.
+        let total = total.filter(|&total| {
+            let value = formats.value.as_ref();
+            let value = value.map_or_else(|| formats.numbers.tick(total), |f| f(total));
+            let part = fill(&percent, &[("value", "100")]);
+            let widest = fill(&share, &[("value", &value), ("share", &part)]);
+            let [width, _] = state.size;
+            let widest = text_width(&widest, caption(kit)) + measures(kit).space.group;
+            width <= 0.0 || widest <= width / 3.0
+        });
         move |value, _, _| {
             if axis == Axis::Band {
                 // The engine counts the bands of the y axis from the top, as the rows are.

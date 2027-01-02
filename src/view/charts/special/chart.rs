@@ -4,7 +4,7 @@ use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cursor, El, Tx, col, el, row, text};
-use rune_kit::{Kit, SegmentedControl};
+use rune_kit::{Kit, SegmentedControl, SegmentedMetrics};
 
 use super::input::{Link, inside_text, name, values};
 use super::kind::Probe;
@@ -19,12 +19,12 @@ use crate::model::plot::{MarkerShape, PlotInput, Primitive, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::grip::{RING, arrows, grip};
 use crate::view::charts::head::{Bar, Tool, head, tool};
-use crate::view::charts::parts::{button, button_width, card, titled};
+use crate::view::charts::parts::{button, card, titled};
 use crate::view::charts::table::Sheet;
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{MoveMessages, SpecialMessages};
 use crate::view::patterns::loadable;
-use crate::view::render::{Figure, clipped, figures, kept_figures, plane, pointed_by};
+use crate::view::render::{Figure, clipped, figures, kept_figures, plane, pointed_by, text_width};
 use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolling, segments};
 
 /// A gauge, bullet, funnel, radar, distribution, Marimekko, horizon, record, field, hexagon, polar,
@@ -237,9 +237,7 @@ impl<S: 'static> SpecialChart<S> {
             if live {
                 choice = choice.on_pick(move |s: &mut S, at, tx| link.show_shape(s, at, tx));
             }
-            // The segments are as wide as the widest of them.
-            let one = shapes.iter().map(|s| button_width(kit, s));
-            let wide = one.fold(0.0, f32::max) * shapes.len() as f32;
+            let wide = segments_width(kit, &shapes);
             let choice = scrolling(kit, choice).build(&segments(kit));
             bar = bar.choice(row().max_w_full().child(choice), wide);
         }
@@ -673,4 +671,15 @@ fn readout(
 #[cfg(feature = "stories")]
 pub(super) fn picture(state: &SpecialState, kit: &Kit) -> El {
     SpecialChart::<SpecialState>::new(|s| s, |s| s).element(state, kit, false)
+}
+
+/// How wide a control of [`segments`] is that shows `names` and is as wide as they need.
+fn segments_width(kit: &Kit, names: &[impl AsRef<str>]) -> f32 {
+    let own = segments(kit).metrics.segmented;
+    let own = own.unwrap_or_else(|| SegmentedMetrics::kit(kit));
+    // The segments are as wide as the widest of them.
+    let one = names.iter().map(|n| text_width(n.as_ref(), kit.ty.ui));
+    let one = one.fold(0.0, f32::max).ceil() + 2.0 * own.padding_x;
+    let count = names.len() as f32;
+    one * count + own.gap * (count - 1.0).max(0.0) + 2.0 * own.inset
 }

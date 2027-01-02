@@ -126,11 +126,7 @@ fn choice(
     let control = SegmentedControl::new(names, Some(chosen))
         .label(label)
         .key(key.to_owned());
-    let mut control = if phone::compact(k).on {
-        control.fit()
-    } else {
-        control.width(Some(each * names.len() as f32))
-    };
+    let mut control = layout::choice(k, control, each * names.len() as f32);
     for at in 0..names.len() {
         control = control.segment_key(at, format!("{key}/{at}"));
     }

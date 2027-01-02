@@ -90,8 +90,8 @@ const PRIMATES: &str = "\
 
 /// A made-up family, a line for each person and each couple.
 const FAMILY: &str = "\
-Alma female carrier deceased note \"1912 to 1990\"
-Bruno male deceased note \"1908 to 1981\"
+Alma female carrier deceased note \"1912–1990\"
+Bruno male deceased note \"1908–1981\"
 Clara female carrier note \"born 1936\"
 David male note \"born 1931\"
 Emil male carrier note \"born 1939\"
@@ -102,7 +102,7 @@ Ines female note \"born 1965\"
 Jana female carrier note \"born 1967\"
 Kurt male note \"born 1970\"
 Lina female affected proband note \"born 1994\"
-Mats male affected deceased note \"1996 to 2011\"
+Mats male affected deceased note \"1996–2011\"
 Nele female note \"born 1999\"
 Nora female note \"born 1999\"
 Child unknown unclear

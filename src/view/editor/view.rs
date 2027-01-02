@@ -406,7 +406,8 @@ impl<S: 'static> MarkdownEditor<S> {
             return padded(col()).child(end).children(tools);
         }
         let tools = tools.unwrap_or_else(el).grow(1.0).min_w(0.0);
-        padded(row()).items_center().child(tools).child(end)
+        // Beside the first line of a toolbar that wraps.
+        padded(row()).items_start().child(tools).child(end)
     }
 
     fn preview(&self, state: &MarkdownEditorState, kit: &Kit) -> El {

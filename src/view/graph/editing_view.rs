@@ -94,7 +94,9 @@ pub(super) fn line<S: 'static, H: Hand<S>>(
 /// below it, near the thumb, so that the drawing begins higher.
 pub(super) fn framed(frame: El, line: Option<El>, pane: El, key: &str, kit: &Kit) -> El {
     if pane::narrow(&format!("{key}/pane"), kit) {
-        frame.child(pane).children(line)
+        // What stands below it on a phone must not press the drawing flat; the page scrolls.
+        let least = pane::least_height(kit) * 2.0 / 3.0;
+        frame.child(pane.min_h(least)).children(line)
     } else {
         frame.children(line).child(pane)
     }

@@ -426,3 +426,24 @@ fn cnv306_two_others_work_along_and_leave() {
     assert!(rt.find("whiteboard/people").is_none());
     assert!(rt.find("whiteboard/pointer/ben").is_none());
 }
+
+/// Seen from far away, the name of a frame gets smaller before it lies on the frame above.
+#[test]
+fn the_name_of_a_frame_stays_below_the_frame_above() {
+    for size in [(360.0, 780.0), (1200.0, 800.0)] {
+        let rt = open("whiteboard", false, size, 2.0);
+        let all = rt.elements();
+        let rect = |key: &str| {
+            all.iter()
+                .find(|e| e.key.as_deref() == Some(key))
+                .unwrap()
+                .rect
+        };
+        let above = rect("whiteboard/frame/back/edge");
+        let name = rect("whiteboard/frame/ahead/name");
+        let own = rect("whiteboard/frame/ahead/edge");
+        assert!(name[3] > 8.0, "{name:?}");
+        assert!(above[1] + above[3] <= name[1] + 0.5, "{above:?} {name:?}");
+        assert!(name[1] + name[3] <= own[1] + 0.5, "{name:?} {own:?}");
+    }
+}
