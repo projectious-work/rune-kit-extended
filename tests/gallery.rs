@@ -293,7 +293,9 @@ fn gal064_separate_controls_stand_apart_on_every_page() {
             let found = spacing::too_close(rt, space, cluster);
             let list = |f: &String| {
                 let lines = f.matches(" nav/").count() + f.matches(" nav-group/").count();
-                lines == 2 || f.matches(" phones/app/").count() == 2
+                // Behind the rows of a list; a finger uncovers those of one row only.
+                let covered = f.matches("/swipe-action-").count();
+                lines == 2 || covered == 2 || f.matches(" phones/app/").count() == 2
             };
             let found = found.into_iter().filter(|f| !list(f));
             close.extend(found.map(|f| format!("{} at {size:?}: {f}", page.id())));

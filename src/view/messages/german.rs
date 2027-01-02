@@ -9,6 +9,8 @@ use rune_kit::Kit;
 use super::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "patterns")]
+use super::AttachmentMessages;
 #[cfg(feature = "bibliography")]
 use super::BibliographyMessages;
 #[cfg(feature = "biology")]
@@ -61,6 +63,8 @@ use super::GraphMessages;
 use super::GridTexts;
 #[cfg(any(feature = "patterns", feature = "planning"))]
 use super::Locale;
+#[cfg(feature = "mailbox")]
+use super::MailMessages;
 #[cfg(feature = "maps")]
 use super::MapMessages;
 use super::Messages;
@@ -114,6 +118,8 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "patterns")]
+mod attachments;
 #[cfg(feature = "bibliography")]
 mod bibliography;
 #[cfg(feature = "biology")]
@@ -164,6 +170,8 @@ mod export;
 mod grid;
 mod labels;
 mod library;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "maps")]
 mod map;
 #[cfg(feature = "math")]
@@ -212,6 +220,25 @@ impl Locale {
     }
 }
 
+/// The texts of the free canvas.
+#[cfg(feature = "canvas")]
+fn with_canvas(kit: Kit) -> Kit {
+    kit.with_ext(CanvasMessages::german())
+        .with_ext(CanvasTableMessages::german())
+        .with_ext(CanvasPokerMessages::german())
+        .with_ext(CanvasVoteMessages::german())
+        .with_ext(CanvasRecordsMessages::german())
+        .with_ext(CanvasSlidesMessages::german())
+        .with_ext(CanvasMindMessages::german())
+        .with_ext(CanvasRemarkMessages::german())
+        .with_ext(CommentMessages::german())
+        .with_ext(CanvasNoteMessages::german())
+        .with_ext(CanvasCreateMessages::german())
+        .with_ext(CanvasLibraryMessages::german())
+        .with_ext(CanvasPresenceMessages::german())
+        .with_ext(crate::model::canvas::TemplateWords::german())
+}
+
 /// The kit with German texts, numbers and dates in every component of the library. What the host
 /// set in the kit before for these types is replaced; what it sets afterwards counts.
 ///
@@ -240,8 +267,11 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
+    #[cfg(feature = "mailbox")]
+    let kit = kit.with_ext(MailMessages::german());
     #[cfg(feature = "patterns")]
     let kit = kit
+        .with_ext(AttachmentMessages::german())
         .with_ext(PeopleMessages::german())
         .with_ext(SourceMessages::german())
         .with_ext(NotationMessages::german())
@@ -250,21 +280,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
-    let kit = kit
-        .with_ext(CanvasMessages::german())
-        .with_ext(CanvasTableMessages::german())
-        .with_ext(CanvasPokerMessages::german())
-        .with_ext(CanvasVoteMessages::german())
-        .with_ext(CanvasRecordsMessages::german())
-        .with_ext(CanvasSlidesMessages::german())
-        .with_ext(CanvasMindMessages::german())
-        .with_ext(CanvasRemarkMessages::german())
-        .with_ext(CommentMessages::german())
-        .with_ext(CanvasNoteMessages::german())
-        .with_ext(CanvasCreateMessages::german())
-        .with_ext(CanvasLibraryMessages::german())
-        .with_ext(CanvasPresenceMessages::german())
-        .with_ext(crate::model::canvas::TemplateWords::german());
+    let kit = with_canvas(kit);
     #[cfg(feature = "charts-core")]
     let kit = kit
         .with_ext(ChartMessages::german())

@@ -51,6 +51,7 @@ mod live_demo;
 pub mod loading;
 mod log;
 mod logs;
+mod mailbox;
 mod maps;
 mod motion;
 pub mod near;
@@ -217,6 +218,7 @@ pub struct Gallery {
     delivery: Option<Box<delivery::DeliveryCharts>>,
     board: Later<board::Sprint>,
     talk: Later<conversation::Talk>,
+    post: Later<mailbox::Post>,
     logs: Later<logs::Logs>,
     works: Later<works::Works>,
     services: Later<services::Services>,
@@ -331,6 +333,7 @@ impl Gallery {
             delivery: None,
             board: Later::default(),
             talk: Later::default(),
+            post: Later::default(),
             logs: Later::default(),
             services: Later::default(),
             diary: Later::default(),

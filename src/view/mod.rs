@@ -35,6 +35,8 @@ pub mod files;
 pub mod graph;
 #[cfg(feature = "data-grid")]
 pub mod grid;
+#[cfg(feature = "mailbox")]
+pub mod mailbox;
 #[cfg(feature = "maps")]
 pub mod map;
 #[cfg(feature = "math")]

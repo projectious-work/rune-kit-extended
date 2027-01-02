@@ -27,6 +27,8 @@ mod drawings;
 mod graphs;
 #[cfg(feature = "patterns")]
 mod inputs;
+#[cfg(feature = "mailbox")]
+mod mailbox;
 #[cfg(feature = "notices")]
 mod notices;
 #[cfg(feature = "operations")]
@@ -127,6 +129,7 @@ const ORDER: &[&str] = &[
     "viewers",
     "notices",
     "assistant",
+    "mailbox",
     "operations",
     "math",
     "drawings",
@@ -158,6 +161,8 @@ pub fn stories() -> Vec<Story> {
         all.extend(diagrams::stories());
         #[cfg(feature = "assistant")]
         all.extend(assistant::stories());
+        #[cfg(feature = "mailbox")]
+        all.extend(mailbox::stories());
         #[cfg(feature = "biology")]
         all.extend(biology::stories());
         #[cfg(feature = "operations")]

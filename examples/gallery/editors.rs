@@ -96,7 +96,7 @@ pub struct Editors {
 const PICTURE: &str = "plan.png";
 
 /// A plan of two rooms, drawn here so that nothing has to be loaded.
-fn plan() -> Image {
+pub(super) fn plan() -> Image {
     let (wide, high) = (320_u32, 160_u32);
     let mut pixels = Vec::new();
     for y in 0..high {
