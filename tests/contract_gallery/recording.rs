@@ -548,27 +548,59 @@ fn gal040_the_gallery_records_what_happens() {
     );
 }
 
-/// `GAL-034`: what the pointer is on is recorded, `null` for nothing.
+/// `GAL-034`: what the pointer is on is recorded with its scene, `null` for nothing.
 #[test]
 fn gal034_hovering_is_recorded() {
     let mut rt = at("#plot");
-    rt.state.start_recording(false, None);
-    let plot = crate::common::get(&rt, "plot/gantt").rect;
-    rt.pointer_move(plot[0] + plot[2] / 2.0, plot[1] + plot[3] / 2.0);
+    let plot = crate::common::get(&rt, "plot/mixed").visible;
+    let nothing = "Nothing under the pointer";
+    // One place on a line, a bar or a point and one on nothing, as `hover_text` tells them.
+    let (mut on, mut off) = (None, None);
+    for step in 1..400_u16 {
+        let (column, row) = (step % 20, step / 20);
+        let x = plot[0] + plot[2] * (f32::from(column) + 0.5) / 20.0;
+        let y = plot[1] + plot[3] * (f32::from(row) + 0.5) / 20.0;
+        rt.pointer_move(x, y);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let words = crate::common::words_in(&rt, "hover-text");
+        if words.contains(nothing) {
+            off.get_or_insert((x, y));
+        } else if !words.trim().is_empty() {
+            on.get_or_insert((x, y));
+        }
+        if on.is_some() && off.is_some() {
+            break;
+        }
+    }
+    let (on, off) = (
+        on.expect("no item in the plot"),
+        off.expect("no free place"),
+    );
+    rt.pointer_move(off.0, off.1);
     settle(&mut rt);
+    rt.state.start_recording(false, None);
+    for at in [on, off] {
+        // More than a tenth of a second between two of them: at most 10 per second are recorded.
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        rt.frame(0.15);
+        rt.pointer_move(at.0, at.1);
+        settle(&mut rt);
+    }
     stop(&mut rt);
-    for hover in events(&rt, "hover") {
+    let all = events(&rt, "hover");
+    for hover in &all {
+        assert_eq!(hover["scene"], "mixed", "{hover}");
         assert!(
             hover.as_object().is_some_and(|o| o.contains_key("layer")),
             "{hover}"
         );
-        assert!(
-            ["mixed", "large", "candles", "gantt"]
-                .iter()
-                .any(|s| hover["scene"] == *s),
-            "{hover}"
-        );
     }
+    assert!(
+        all.iter().any(|h| h["layer"].is_string()),
+        "no item: {all:?}"
+    );
+    assert!(all.iter().any(|h| h["layer"].is_null()), "no null: {all:?}");
 }
 
 fn says_recording(rt: &Window) -> bool {
@@ -620,6 +652,123 @@ fn gal035_the_standard_test_begins_with_idle() {
     assert_eq!(end["summary"]["steps"][0]["step"], "idle");
 }
 
+/// Plays the whole standard test in frames of a tenth of a second and gives its lines. 23 or 28 seconds pass
+/// in the window; should the gallery count real time, this waits for it.
+fn standard_test() -> Vec<Value> {
+    let mut rt = window(Gallery::new(), WINDOW);
+    rt.state.start_recording(true, None);
+    for frame in 0..1200_u32 {
+        rt.frame(0.1);
+        if frame > 320 {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+        let text = rt.state.recording_text().unwrap();
+        if text.lines().last().is_some_and(|l| l.contains("\"end\"")) {
+            return lines(&text);
+        }
+    }
+    panic!("the standard test does not end");
+}
+
+/// `GAL-035`, `standard_test.steps`: five steps of 3, 5, 5, 5 and 5 seconds in this order, `video` only where the
+/// clip plays; then the recording ends by itself.
+#[test]
+fn gal035_the_standard_test_plays_its_steps() {
+    let mut wanted = vec![
+        ("idle", 3.0),
+        ("mixed", 5.0),
+        ("large", 5.0),
+        ("candles", 5.0),
+        ("gantt", 5.0),
+    ];
+    if cfg!(target_os = "macos") {
+        wanted.push(("video", 5.0));
+    }
+    let all = standard_test();
+    let steps: Vec<(f64, &str)> = all
+        .iter()
+        .filter(|l| l["type"] == "event" && l["name"] == "step")
+        .map(|l| {
+            (
+                l["t"].as_f64().unwrap(),
+                l["data"]["step"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let names: Vec<&str> = steps.iter().map(|s| s.1).collect();
+    assert_eq!(names, wanted.iter().map(|w| w.0).collect::<Vec<_>>());
+    let end = all.last().unwrap();
+    assert_eq!(end["reason"], "test-complete");
+    let mut times: Vec<f64> = steps.iter().map(|s| s.0).collect();
+    times.push(end["t"].as_f64().unwrap());
+    for (i, (step, seconds)) in wanted.iter().enumerate() {
+        let took = times[i + 1] - times[i];
+        assert!((took - seconds).abs() < 0.35, "{step} took {took} s");
+        assert_eq!(end["summary"]["steps"][i]["step"], *step);
+    }
+    let pages: Vec<&Value> = all
+        .iter()
+        .filter(|l| l["type"] == "event" && l["name"] == "page")
+        .map(|l| &l["data"]["page"])
+        .collect();
+    let place = |id: &str| pages.iter().position(|p| **p == id);
+    assert!(
+        place("overview").unwrap() < place("plot").unwrap(),
+        "{pages:?}"
+    );
+}
+
+/// `GAL-035`, `standard_test.moves`: on each scene the window of x narrows about its centre to a quarter, goes
+/// right by half its width and back, and widens again; in the last second the pointer goes over the plot.
+#[test]
+fn gal035_each_scene_is_moved_the_same_way() {
+    let all = standard_test();
+    let event = |l: &&Value, name: &str| l["type"] == "event" && l["name"] == name;
+    let time = |l: &Value| l["t"].as_f64().unwrap();
+    for scene in ["mixed", "large", "candles", "gantt"] {
+        let begin = all
+            .iter()
+            .find(|l| event(l, "step") && l["data"]["step"] == scene)
+            .map(time)
+            .expect(scene);
+        let views: Vec<(f64, f64, f64)> = all
+            .iter()
+            .filter(|l| event(l, "viewport") && l["data"]["scene"] == scene)
+            .filter(|l| time(l) >= begin - 0.01 && time(l) <= begin + 5.3)
+            .map(|l| {
+                let side = |i: usize| l["data"]["x"][i].as_f64().unwrap();
+                (time(l) - begin, side(0), side(1))
+            })
+            .collect();
+        let width = |v: &(f64, f64, f64)| v.2 - v.1;
+        let whole = *views
+            .iter()
+            .max_by(|a, b| width(a).total_cmp(&width(b)))
+            .unwrap_or_else(|| panic!("{scene} is not moved"));
+        let least = views.iter().map(width).fold(f64::MAX, f64::min);
+        let part = least / width(&whole);
+        assert!(
+            (0.24..0.30).contains(&part),
+            "{scene}: narrowest part {part}"
+        );
+        // How far the narrow window stands right of the centre, in its own widths.
+        let centre = f64::midpoint(whole.1, whole.2);
+        let narrow = views.iter().filter(|v| width(v) < width(&whole) * 0.3);
+        let moved = narrow
+            .map(|v| (f64::midpoint(v.1, v.2) - centre) / width(v))
+            .fold((f64::MAX, f64::MIN), |m, x| (m.0.min(x), m.1.max(x)));
+        assert!(moved.0 > -0.06, "{scene} goes left: {moved:?}");
+        assert!((0.38..0.56).contains(&moved.1), "{scene}: {moved:?}");
+        let last = views.last().unwrap();
+        assert!(width(last) > width(&whole) * 0.8, "{scene} stays narrow");
+    }
+    assert!(
+        all.iter()
+            .any(|l| event(&l, "hover") && l["data"]["layer"].is_string()),
+        "the pointer goes over no item"
+    );
+}
+
 /// `GAL-053`, J5.11, J4.7: what a person types is not in a recording, and neither are names of this computer.
 #[test]
 fn gal053_typed_text_is_not_recorded() {
@@ -627,10 +776,8 @@ fn gal053_typed_text_is_not_recorded() {
     rt.state.start_recording(false, None);
     push(&mut rt, "order/customer");
     type_text(&mut rt, "Zebulon Quux");
-    assert!(
-        all_words(&rt).contains("Zebulon")
-            || crate::common::field(&rt, "order/customer").text.is_some()
-    );
+    let typed = crate::common::value_of(&rt, "order/customer");
+    assert!(typed.contains("Zebulon Quux"), "nothing was typed: {typed}");
     stop(&mut rt);
     let text = rt.state.recording_text().unwrap();
     assert!(
@@ -644,7 +791,8 @@ fn gal053_typed_text_is_not_recorded() {
     );
 }
 
-/// `GAL-036`: what is written to the file is the same as the recording in memory, line by line.
+/// `GAL-036`: each line is in the file within a second, without a call that empties a buffer, and the last one
+/// after the end.
 #[test]
 fn gal036_every_line_goes_to_the_file() {
     use std::io::Write;
@@ -665,7 +813,10 @@ fn gal036_every_line_goes_to_the_file() {
     rt.state.log().write_to(Box::new(file.clone()));
     rt.state.start_recording(false, None);
     go(&mut rt, "#plot");
-    rt.state.log().try_flush().unwrap();
+    for _ in 0..11 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        rt.frame(0.1);
+    }
     let so_far = String::from_utf8(file.0.lock().unwrap().clone()).unwrap();
     assert!(
         lines(&so_far).iter().any(|l| l["data"]["page"] == "plot"),

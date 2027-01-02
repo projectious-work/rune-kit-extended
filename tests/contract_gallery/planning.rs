@@ -277,7 +277,7 @@ fn gal061_the_board_decides_about_moves() {
     );
 }
 
-/// `GAL-061`, `GAL-009`: a card moves by keyboard too: Space picks it up, Right, Space drops it.
+/// `GAL-061`, `GAL-009`: a card moves by keyboard too: M, Right, Enter.
 #[test]
 fn gal061_a_card_moves_by_keyboard() {
     let mut rt = at("#board");
@@ -295,12 +295,24 @@ fn gal061_a_card_moves_by_keyboard() {
     );
 }
 
+/// What the cells of the open page tell, without what only the choice of a cell changes.
+fn work(rt: &Window) -> Vec<String> {
+    let all = inside(rt, &format!("page/{}", rt.state.page().id())).into_iter();
+    let cells = all.filter(|e| e.role == "gridcell" && !e.exiting);
+    let words = cells.map(|e| e.accessible_name.or(e.text).unwrap_or_default());
+    words
+        .filter(|w| w.contains(|c: char| c.is_ascii_digit()))
+        .collect()
+}
+
 /// `GAL-195`, `GAL-194`, J8.4: on "Resources" the page says what changed, keeps the change to its own data,
 /// and can bring back what stood there.
 #[test]
 fn gal195_resources_change_only_their_page() {
     let mut rt = at("#resources");
     let before = page_words(&rt);
+    let first = work(&rt);
+    assert!(!first.is_empty(), "no cell with work");
     assert!(
         element(&rt, "resources/reset").is_none_or(|e| e.disabled),
         "reset without a change"
@@ -330,12 +342,102 @@ fn gal195_resources_change_only_their_page() {
     press(&mut rt, Key::Down);
     press(&mut rt, Key::Enter);
     assert_ne!(page_words(&rt), before, "the work is not given away");
+    assert_ne!(work(&rt), first, "the cells stay as they were");
     push(&mut rt, "resources/reset");
-    let words = page_words(&rt);
+    assert_eq!(work(&rt), first, "the button does not bring back the start");
     go(&mut rt, "#planning");
     let (fresh, now) = (at("#planning"), page_words(&rt));
     assert_eq!(page_words(&fresh), now, "the change reaches another page");
-    assert!(!words.is_empty());
+}
+
+/// Presses the button of a change in the view, or its key where the button has no room.
+fn begin(rt: &mut Window, button: &str, key: &str) {
+    let tail = format!("/edit/{button}");
+    let all = rt.elements().into_iter();
+    let found = all
+        .filter(|e| !e.exiting && !e.disabled)
+        .find(|e| e.path.ends_with(&tail));
+    match found {
+        Some(found) => push(rt, &found.path),
+        None => type_text(rt, key),
+    }
+}
+
+/// The largest part of the page that takes the keyboard: the component itself.
+fn component(rt: &Window, page: &str) -> String {
+    let all = inside(rt, &format!("page/{page}")).into_iter();
+    let size = |e: &ElementInfo| e.rect[2] * e.rect[3];
+    let largest = all
+        .filter(|e| e.focusable)
+        .max_by(|a, b| size(a).total_cmp(&size(b)));
+    largest.expect("nothing takes the keyboard").path
+}
+
+/// The change stays on its page, the button that brings back the start is there only after it, and the plan
+/// of the other pages stays.
+fn stays_on_its_page(page: &str, change: fn(&mut Window)) {
+    let mut rt = at(&format!("#{page}"));
+    let reset = format!("{page}/reset");
+    let rests = |rt: &Window| element(rt, &reset).is_none_or(|e| e.disabled);
+    assert!(rests(&rt), "{page}: reset without a change");
+    let before = page_words(&rt);
+    change(&mut rt);
+    assert_ne!(page_words(&rt), before, "{page}: nothing changes");
+    assert!(!rests(&rt), "{page}: no button brings back the start");
+    push(&mut rt, &reset);
+    assert!(rests(&rt), "{page}: the button stays after the reset");
+    change(&mut rt);
+    go(&mut rt, "#project");
+    let fresh = at("#project");
+    assert_eq!(
+        format!("{:?}", plan(&rt)),
+        format!("{:?}", plan(&fresh)),
+        "{page}: the change reaches the page Project"
+    );
+}
+
+/// `GAL-195`, `GAL-194`: on "Network" the host takes a change, here a deleted task, for that page only.
+#[test]
+fn gal195_the_network_changes_only_its_page() {
+    stays_on_its_page("network", |rt| {
+        let view = component(rt, "network");
+        push(rt, &view);
+        // N chooses the next critical task (`task-network@v2`, keys).
+        type_text(rt, "n");
+        press(rt, Key::Delete);
+    });
+}
+
+/// `GAL-195`, `GAL-194`: on "Capacity" the host takes moved work for that page only.
+#[test]
+fn gal195_the_capacity_changes_only_its_page() {
+    stays_on_its_page("capacity", |rt| {
+        let view = component(rt, "capacity");
+        push(rt, &view);
+        // N goes to the next work above the limit, Enter to its tasks (`capacity-analysis@v2`, keys).
+        type_text(rt, "n");
+        press(rt, Key::Enter);
+        begin(rt, "move", "v");
+        press(rt, Key::Right);
+        press(rt, Key::Enter);
+    });
+}
+
+/// `GAL-195`, `GAL-194`: on "Portfolio" the host takes a moved project for that page only.
+#[test]
+fn gal195_the_portfolio_changes_only_its_page() {
+    stays_on_its_page("portfolio", |rt| {
+        let all = inside(rt, "page/portfolio").into_iter();
+        let project = all
+            .filter(|e| !e.exiting)
+            .find(|e| e.key.as_deref().is_some_and(|k| k.contains("/project/")))
+            .expect("no project")
+            .path;
+        push(rt, &project);
+        begin(rt, "move", "m");
+        press(rt, Key::Right);
+        press(rt, Key::Enter);
+    });
 }
 
 /// `GAL-050`: the views do not answer to Shift with an arrow by moving a task; they page through time.

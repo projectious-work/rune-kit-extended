@@ -69,18 +69,63 @@ fn gos006_each_link_into_the_app_leads_somewhere() {
     );
 }
 
-/// `GOS-006`: the page Scope links into the app.
+/// The areas of `rune-kit-extended@v5` that pages of the gallery show. Simulation has no page of its own
+/// name, and the host adapters are programs, not views.
+const SHOWN: [&str; 16] = [
+    "Forms and patterns",
+    "Data grid",
+    "Charts",
+    "Planning",
+    "Documents",
+    "Diagrams and graphs",
+    "Workbench layouts",
+    "Scenes",
+    "Editors",
+    "Files and media",
+    "Canvas",
+    "Drawings",
+    "Notation",
+    "Maps",
+    "Assistant",
+    "Operations",
+];
+
+/// `GOS-006`, J1.3: in the table of the page Scope the row of each area that the gallery shows links into the
+/// app, that of Charts to the price chart too.
 #[test]
 fn gos006_the_page_scope_links_to_the_areas() {
     let mut all = Vec::new();
     pages(&root().join("docs-site/content"), &mut all);
     let scope = all
         .iter()
-        .filter(|p| p.to_string_lossy().to_lowercase().contains("scope"));
-    let links: usize = scope
-        .map(|p| addresses(&std::fs::read_to_string(p).unwrap()).len())
-        .sum();
-    assert!(links > 0, "the page Scope has no link into the gallery");
+        .find(|p| {
+            p.file_stem()
+                .is_some_and(|n| n.eq_ignore_ascii_case("scope"))
+        })
+        .expect("no page Scope");
+    let text = std::fs::read_to_string(scope).unwrap();
+    let rows: Vec<&str> = text
+        .lines()
+        .filter(|l| l.trim_start().starts_with('|'))
+        .collect();
+    let mut without = Vec::new();
+    for area in SHOWN {
+        let own = rows.iter().find(|row| {
+            let first = row.trim_start().split('|').nth(1).unwrap_or_default();
+            first.trim_matches([' ', '*']).eq_ignore_ascii_case(area)
+        });
+        let links = own.map(|row| addresses(row)).unwrap_or_default();
+        if links.is_empty() {
+            without.push(area);
+        }
+        if area == "Charts" {
+            assert!(
+                links.iter().any(|l| l.starts_with("price")),
+                "the row Charts has no link to the price chart: {links:?}"
+            );
+        }
+    }
+    assert!(without.is_empty(), "areas without a link: {without:?}");
 }
 
 fn git(at: &Path, arguments: &[&str]) -> String {

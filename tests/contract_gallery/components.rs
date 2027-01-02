@@ -241,19 +241,28 @@ fn gal076_an_approval_shows_what_a_host_would_run() {
 /// `GAL-076`, J7.10: a refused proposal shows no list, but the reason that the agent gets.
 #[test]
 fn gal076_a_refused_proposal_shows_its_reason() {
-    let mut rt = at("#approvals/proposal");
+    let mut reasons = Vec::new();
     for proposal in ["unknown", "large"] {
+        let mut rt = at("#approvals/proposal");
+        let before = page_words(&rt);
         push(&mut rt, &format!("approval/proposal/{proposal}"));
         assert!(
             !is_there(&rt, "approval/approve"),
             "{proposal}: a list appears"
         );
-        let words = page_words(&rt).to_lowercase();
+        let words = page_words(&rt);
+        let news: Vec<&str> = words
+            .lines()
+            .filter(|l| !before.lines().any(|b| b == *l))
+            .collect();
+        let news = news.join("\n");
         assert!(
-            words.contains("agent"),
-            "{proposal}: nothing is marked as said to the agent"
+            news.to_lowercase().contains("agent"),
+            "{proposal}: nothing new is marked as said to the agent: {news}"
         );
+        reasons.push(news);
     }
+    assert_ne!(reasons[0], reasons[1], "both give the same reason");
 }
 
 /// The version of the document whose entry holds these words.

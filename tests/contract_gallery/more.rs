@@ -5,10 +5,10 @@ use rune_kit_extended::rune::ElementInfo;
 use rune_kit_extended::view::tokens::Design;
 
 use crate::app::{Appearance, Gallery, Theme};
-use crate::catalog::{CHART_EXAMPLES, STANDARD_PAGES};
+use crate::catalog::{CHART_EXAMPLES, PAGES, STANDARD_PAGES};
 use crate::common::{
-    WINDOW, Window, at, beyond, choose, command, get, go, inside, is_seen, is_there, middle, named,
-    on_phone, page_words, push, push_named, window, words_in, write,
+    WINDOW, Window, all_words, at, beyond, choose, command, get, go, inside, is_seen, is_there,
+    middle, named, on_phone, overlap, page_words, push, push_named, told, window, words_in, write,
 };
 use crate::support::settle;
 
@@ -49,7 +49,7 @@ fn gal049_each_chart_is_on_its_page() {
     ];
     for (page, names) in charts {
         let rt = at(&format!("#{page}"));
-        let all = crate::common::told(&rt, "");
+        let all = told(&rt, "");
         for name in names {
             assert!(all.contains(name), "{page}: no chart {name}");
         }
@@ -70,16 +70,16 @@ fn gal054_the_live_chart_rests_while_it_is_stopped() {
         !rt.animating(),
         "the chart causes frames before its data start"
     );
-    let before = crate::common::told(&rt, "");
+    let before = told(&rt, "");
     push_named(&mut rt, "Start data");
     wait(&mut rt, 90);
-    assert_ne!(crate::common::told(&rt, ""), before, "no data arrive");
+    assert_ne!(told(&rt, ""), before, "no data arrive");
     push_named(&mut rt, "Stop data");
     wait(&mut rt, 60);
-    let stopped = crate::common::told(&rt, "");
+    let stopped = told(&rt, "");
     assert!(!rt.animating(), "the chart causes frames after the stop");
     wait(&mut rt, 60);
-    assert_eq!(crate::common::told(&rt, ""), stopped);
+    assert_eq!(told(&rt, ""), stopped);
     push_named(&mut rt, "Start data");
     go(&mut rt, "#overview");
     wait(&mut rt, 60);
@@ -100,10 +100,14 @@ fn gal051_a_link_is_named_and_not_opened() {
             && e.role != "button"
     });
     let search = search.expect("no search").path.clone();
-    write(&mut rt, &search, "muller");
-    let count = page_words(&rt);
-    write(&mut rt, &search, "qqqq");
-    assert_ne!(page_words(&rt), count, "muller finds as little as qqqq");
+    // What the page says about the search, without the field and with the same sign for each word.
+    let mut found = |word: &str| {
+        write(&mut rt, &search, word);
+        told(&rt, &search).replace(word, "*")
+    };
+    let nothing = found("qqqq");
+    assert_eq!(found("zzzz"), nothing, "two words that are not there");
+    assert_ne!(found("muller"), nothing, "muller finds as little as qqqq");
     write(&mut rt, &search, "");
     let before = words_in(&rt, "document/linked");
     let links: Vec<ElementInfo> = inside(&rt, "page/documents")
@@ -155,9 +159,27 @@ fn gal175_the_chart_builder_has_four_tables() {
         seen.push(words);
     }
     choose(&mut rt, "Table", "Hotel");
+    let before = told(&rt, "");
     choose(&mut rt, "Kind", "Map");
-    let words = crate::common::told(&rt, "");
-    assert!(words.contains("16"), "the guests of 16 countries: {words}");
+    let words = told(&rt, "");
+    let news: Vec<&str> = words
+        .lines()
+        .filter(|l| !before.lines().any(|b| b == *l))
+        .collect();
+    let has = |line: &str, number: &str| {
+        line.split(|c: char| !c.is_alphanumeric())
+            .any(|w| w == number)
+    };
+    assert!(
+        news.iter().any(|l| has(l, "16")),
+        "the guests of 16 countries: {news:?}"
+    );
+    // The names that are no country are counted: a line that says so, with a number.
+    let odd = news.iter().map(|l| l.to_lowercase()).any(|l| {
+        (l.contains("no country") || l.contains("not ") || l.contains("unknown"))
+            && l.contains(|c: char| c.is_ascii_digit())
+    });
+    assert!(odd, "names that are no country are not counted: {news:?}");
 }
 
 /// The words of the two windows of "Working together", by the halves of the page.
@@ -474,25 +496,78 @@ fn gal064_neighbours_in_a_row_stand_apart() {
     }
 }
 
+/// The controls of the page that are cut off at a side, beside what an area holds that scrolls sideways.
+fn cut_off(rt: &Window, key: &str) -> Vec<(String, [f32; 4], [f32; 4])> {
+    let all = rt.elements();
+    let within: Vec<String> = inside(rt, key).into_iter().map(|e| e.path).collect();
+    let is_held = |e: &ElementInfo| {
+        let mut above = e.parent;
+        while let Some(at) = above {
+            let holder = &all[at];
+            if holder.scroll_axes[0]
+                || holder.path.ends_with("/pane")
+                || holder.path.ends_with("/drawing")
+            {
+                return true;
+            }
+            above = holder.parent;
+        }
+        false
+    };
+    let cut = |e: &&ElementInfo| e.visible[2] < e.rect[2] - 1.0;
+    let found = all
+        .iter()
+        .filter(|e| e.focusable && is_seen(e) && within.contains(&e.path))
+        .filter(cut)
+        .filter(|e| !is_held(e));
+    found.map(|e| (e.path.clone(), e.rect, e.visible)).collect()
+}
+
 /// `GAL-065`: at the size of the window no control of a page is cut off or reaches into the margin, which is
-/// `space.s6` = 32 points here, except in a scrolling area.
-#[test]
-fn gal065_no_control_reaches_into_the_margin() {
-    for page in [
-        "data-grid",
-        "planning",
-        "board",
-        "approvals",
-        "state-machines",
-        "plot",
-        "workbench",
-    ] {
+/// `space.s6` = 32 points here, except in a scrolling area. Every eighth page from `start` on.
+fn check_margin(start: usize) {
+    let own = PAGES.iter().map(|p| p.0);
+    let all = own.chain(STANDARD_PAGES.iter().map(|p| p.id));
+    for page in all.skip(start).step_by(8) {
         let rt = at(&format!("#{page}"));
         let left = get(&rt, "page-title").rect[0] - 1.0;
-        let found = beyond(&rt, &format!("page/{page}"), left, WINDOW.0 - 32.0 + 0.5);
+        let key = format!("page/{page}");
+        let controls: Vec<[f32; 4]> = inside(&rt, &key)
+            .into_iter()
+            .filter(|e| e.focusable)
+            .map(|e| e.rect)
+            .collect();
+        let found: Vec<(String, [f32; 4])> = beyond(&rt, &key, left, WINDOW.0 - 32.0 + 0.5)
+            .into_iter()
+            .filter(|(_, rect)| controls.contains(rect))
+            .collect();
         assert!(found.is_empty(), "{page}: {found:?}");
+        let cut = cut_off(&rt, &key);
+        assert!(cut.is_empty(), "{page}: cut off: {cut:?}");
     }
 }
+
+macro_rules! margins {
+    ($($name:ident $start:literal),*) => {
+        $(
+            /// `GAL-065`: an eighth of all pages.
+            #[test]
+            fn $name() {
+                check_margin($start);
+            }
+        )*
+    };
+}
+margins!(
+    gal065_no_control_reaches_into_the_margin_1 0,
+    gal065_no_control_reaches_into_the_margin_2 1,
+    gal065_no_control_reaches_into_the_margin_3 2,
+    gal065_no_control_reaches_into_the_margin_4 3,
+    gal065_no_control_reaches_into_the_margin_5 4,
+    gal065_no_control_reaches_into_the_margin_6 5,
+    gal065_no_control_reaches_into_the_margin_7 6,
+    gal065_no_control_reaches_into_the_margin_8 7
+);
 
 /// `GAL-070`, J6.4: each example with a table shows its rows.
 #[test]
@@ -513,6 +588,64 @@ fn gal070_the_tables_show_their_rows() {
     }
 }
 
+/// `GAL-070`: each list and tree of a standard example shows its rows: texts at three heights at least.
+#[test]
+fn gal070_the_lists_show_their_rows() {
+    for page in ["rune-lists", "rune-trees"] {
+        let examples = STANDARD_PAGES
+            .iter()
+            .find(|p| p.id == page)
+            .unwrap()
+            .examples;
+        for example in examples {
+            let rt = at(&format!("#{page}/{example}"));
+            let title = get(&rt, "head").rect;
+            let mut heights: Vec<i64> = inside(&rt, &format!("page/{page}"))
+                .iter()
+                .filter(|e| e.text.is_some() && is_seen(e) && !overlap(e.rect, title))
+                .map(|e| e.rect[1].round() as i64)
+                .collect();
+            heights.sort_unstable();
+            heights.dedup();
+            assert!(heights.len() >= 3, "{page}/{example}: {heights:?}");
+        }
+    }
+}
+
+/// `GAL-070`: each standard example fits into its frame, beside what an area holds that scrolls. Every fourth
+/// page from `start` on.
+fn check_frames(start: usize) {
+    for page in STANDARD_PAGES.iter().skip(start).step_by(4) {
+        let rt = at(&format!("#{}", page.id));
+        for example in page.examples {
+            let key = format!("example/{example}");
+            let frame = get(&rt, &key).rect;
+            let found = beyond(&rt, &key, frame[0] - 0.5, frame[0] + frame[2] + 0.5);
+            assert!(found.is_empty(), "{}/{example}: {found:?}", page.id);
+        }
+    }
+}
+
+#[test]
+fn gal070_the_examples_fit_into_their_frames_1() {
+    check_frames(0);
+}
+
+#[test]
+fn gal070_the_examples_fit_into_their_frames_2() {
+    check_frames(1);
+}
+
+#[test]
+fn gal070_the_examples_fit_into_their_frames_3() {
+    check_frames(2);
+}
+
+#[test]
+fn gal070_the_examples_fit_into_their_frames_4() {
+    check_frames(3);
+}
+
 /// `GAL-071`, J6.4: a link in "Markdown" is reported and not opened.
 #[test]
 fn gal071_a_standard_link_is_reported() {
@@ -521,13 +654,22 @@ fn gal071_a_standard_link_is_reported() {
         .into_iter()
         .find(|e| e.role == "link");
     let link = link.expect("no link on the page");
+    // How often a target stands in the newest message and in the window.
+    let targets = |rt: &Window| {
+        let news = rt.state.newest_message().unwrap_or_default();
+        (
+            news.matches("http").count(),
+            all_words(rt).matches("http").count(),
+        )
+    };
+    let before = targets(&rt);
     push(&mut rt, &link.path);
     assert!(rt.take_url_requests().is_empty(), "the link is opened");
-    let news = rt.state.newest_message().unwrap_or_default();
-    let words = crate::common::all_words(&rt);
+    let after = targets(&rt);
     assert!(
-        news.contains("http") || words.contains("http"),
-        "the target is not reported: {news}"
+        after.0 > before.0 || after.1 > before.1,
+        "the target is not reported: {:?}",
+        rt.state.newest_message()
     );
 }
 
@@ -577,6 +719,40 @@ fn gal082_the_controls_stand_in_one_row() {
     assert!(
         accepts[0] < said[0] && group[0] < said[0],
         "what happened last is not at the end"
+    );
+}
+
+/// `GAL-082`, J7.6: the settings stand in one column at the right of the table, in blocks with a heading.
+#[test]
+fn gal082_the_settings_stand_at_the_right() {
+    let rt = at("#data-grid");
+    let all = inside(&rt, "page/data-grid");
+    let table = all
+        .iter()
+        .filter(|e| e.role == "columnheader" && is_seen(e))
+        .map(|e| e.rect[0] + e.rect[2])
+        .fold(0.0, f32::max);
+    assert!(table > 0.0, "no table");
+    let right = |e: &&ElementInfo| e.rect[0] >= table - 1.0 && is_seen(e);
+    let headings: Vec<[f32; 4]> = all
+        .iter()
+        .filter(right)
+        .filter(|e| e.role == "heading")
+        .map(|e| e.rect)
+        .collect();
+    let first = headings
+        .first()
+        .expect("no heading at the right of the table");
+    assert!(
+        headings.iter().all(|h| (h[0] - first[0]).abs() < 1.0),
+        "more than one column: {headings:?}"
+    );
+    let below = all.iter().filter(right).filter(|e| e.focusable);
+    assert!(
+        below
+            .clone()
+            .any(|e| e.rect[1] >= first[1] + first[3] - 1.0),
+        "no setting below the heading"
     );
 }
 

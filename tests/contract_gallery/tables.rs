@@ -89,13 +89,54 @@ fn gal048_the_host_accepts_or_rejects_an_edit() {
     );
 }
 
-/// `GAL-048`: the rows can be grouped by city; each group says its sums.
+/// `GAL-048`: the rows can be grouped by city; each group says its city with its count and its sums.
 #[test]
 fn gal048_the_orders_can_be_grouped() {
     let mut rt = at("#data-grid");
+    let cities: Vec<String> = cells_below(&rt, "City")
+        .iter()
+        .filter_map(|c| words_in(&rt, &c.path).lines().next().map(str::to_owned))
+        .filter(|c| !c.trim().is_empty())
+        .collect();
     let before = page_words(&rt);
     push(&mut rt, "orders/group");
     assert_ne!(page_words(&rt), before, "the switch changes nothing");
+    // The words of each line. That of an order has a date with its year; that of a group has none.
+    let all: Vec<ElementInfo> = inside(&rt, "page/data-grid")
+        .into_iter()
+        .filter(|e| e.text.is_some() && crate::common::is_seen(e))
+        .collect();
+    let line = |y: f32| -> String {
+        let own = all.iter().filter(|e| (middle(e.rect).1 - y).abs() < 6.0);
+        own.filter_map(|e| e.text.clone())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let has_year = |words: &str| {
+        words
+            .split(|c: char| !c.is_ascii_digit())
+            .any(|n| n.len() == 4 && n.starts_with("20"))
+    };
+    let groups: Vec<String> = all
+        .iter()
+        .filter(|e| {
+            cities
+                .iter()
+                .any(|c| e.text.as_deref().unwrap().contains(c))
+        })
+        .map(|e| line(middle(e.rect).1))
+        .filter(|words| !has_year(words))
+        .collect();
+    let numbers = |words: &String| {
+        let parts = words.split_whitespace();
+        parts
+            .filter(|w| w.contains(|c: char| c.is_ascii_digit()))
+            .count()
+    };
+    assert!(
+        groups.iter().any(|g| numbers(g) >= 2),
+        "no group with its count and sums: {groups:?}"
+    );
     push(&mut rt, "orders/group");
     assert_eq!(cells_below(&rt, "City").len().min(3), 3);
 }

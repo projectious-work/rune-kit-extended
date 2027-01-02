@@ -9,7 +9,7 @@ use rune_kit_extended::rune::{BackGestureEvent, ElementInfo};
 use rune_kit_extended::view::messages::MobileMessages;
 
 use crate::app::{Appearance, Gallery, PAGES};
-use crate::catalog::{ADDS, FILLS};
+use crate::catalog::{ADDS, FILLS, SAMPLES};
 use crate::common::{
     PHONE, WINDOW, Window, all_words, at, beyond, element, get, go, inside, is_seen, is_there,
     named, on_phone, push, window,
@@ -297,6 +297,81 @@ fn mog011_a_table_becomes_cards() {
         heads(&wide) >= 7 && heads(&rt) < 7,
         "the table keeps its columns"
     );
+}
+
+/// The place of everything that belongs to one panel of a dashboard.
+fn panel(rt: &Window, id: &str) -> [f32; 4] {
+    let part = format!("analytics-board/panel/{id}");
+    let own: Vec<ElementInfo> = rt
+        .elements()
+        .into_iter()
+        .filter(|e| !e.exiting && e.path.contains(&part) && e.rect[2] > 0.0)
+        .collect();
+    assert!(!own.is_empty(), "no panel {id}");
+    let least = |i: usize| own.iter().map(|e| e.rect[i]).fold(f32::MAX, f32::min);
+    let most = |i: usize| {
+        own.iter()
+            .map(|e| e.rect[i] + e.rect[i + 2])
+            .fold(0.0, f32::max)
+    };
+    [least(0), least(1), most(0) - least(0), most(1) - least(1)]
+}
+
+/// `MOG-011`: the panels of a dashboard stand in one stack, each below the one before, and not beside each
+/// other as at the desk.
+#[test]
+fn mog011_a_dashboard_becomes_a_stack() {
+    let beside = |rt: &Window| {
+        let mut all = ["orders", "months", "products"].map(|id| panel(rt, id));
+        all.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        all.windows(2).any(|p| p[1][1] < p[0][1] + p[0][3] - 1.0)
+    };
+    assert!(
+        beside(&at("#analytics")),
+        "the desk has no panels side by side"
+    );
+    assert!(
+        !beside(&on_phone("#analytics", PHONE)),
+        "the panels are no stack"
+    );
+}
+
+/// `MOG-011`: a button shows the side column in the place of the component, and brings the component back.
+#[test]
+fn mog011_a_button_shows_the_side_column() {
+    let mut rt = on_phone("#pivot", PHONE);
+    let fields = |rt: &Window| {
+        let all = rt.elements().into_iter();
+        all.filter(|e| !e.exiting && is_seen(e) && e.path.contains("/fields/field/"))
+            .count()
+    };
+    assert_eq!(fields(&rt), 0, "the side column takes the room at once");
+    push(&mut rt, "pivot/side");
+    assert!(fields(&rt) > 0, "the button does not show the fields");
+    push(&mut rt, "pivot/side");
+    assert_eq!(fields(&rt), 0, "the button does not bring the table back");
+}
+
+/// `MOG-013`: a page with a single example is about one component: it begins at 351 points at the latest. A
+/// page that may begin later stands here with its reason; the contract names none.
+#[test]
+fn mog013_single_examples_begin_early() {
+    let late: [(&str, &str); 0] = [];
+    let mut found = Vec::new();
+    for (page, example, _) in SAMPLES {
+        let single = SAMPLES.iter().filter(|s| s.0 == *page).count() == 1;
+        if !single || late.iter().any(|l| l.0 == *page) {
+            continue;
+        }
+        let rt = on_phone(&format!("#{page}"), PHONE);
+        // A page that fills the window has its component without a frame.
+        if let Some(frame) = element(&rt, &format!("example/{example}"))
+            && frame.rect[1] > 351.5
+        {
+            found.push((*page, frame.rect[1]));
+        }
+    }
+    assert!(found.is_empty(), "begin too late: {found:?}");
 }
 
 /// `MOG-013`: the component of a page about one component begins at the latest at 45 of 100 parts of the

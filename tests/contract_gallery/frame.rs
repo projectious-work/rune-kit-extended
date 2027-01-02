@@ -275,12 +275,16 @@ fn gal057_the_navigation_has_its_widths_and_its_button() {
     };
     let wide = edge((1200.0, 800.0));
     assert!((wide - 248.0).abs() <= 2.0, "the page begins at {wide}");
-    let middle = edge((880.0, 800.0));
-    assert!((middle - 220.0).abs() <= 2.0, "the page begins at {middle}");
+    let limit = edge((900.0, 800.0));
+    assert!((limit - 248.0).abs() <= 2.0, "the page begins at {limit}");
+    for width in [899.0, 760.0] {
+        let at = edge((width, 800.0));
+        assert!((at - 220.0).abs() <= 2.0, "the page begins at {at}");
+    }
 
-    let mut rt = at_size("#states", (740.0, 800.0));
+    let mut rt = at_size("#states", (759.0, 800.0));
     let shown = |rt: &crate::common::Window| element(rt, "nav/states").is_some_and(|e| is_seen(&e));
-    assert!(!shown(&rt), "the navigation shows at 740 points");
+    assert!(!shown(&rt), "the navigation shows at 759 points");
     push(&mut rt, "navigation-toggle");
     assert!(shown(&rt), "the button does not show it");
     push(&mut rt, "navigation-toggle");
@@ -402,8 +406,8 @@ fn gal056_a_narrow_header_leaves_the_name_out() {
             e.text.as_deref() == Some("rune-kit-extended") && e.rect[1] < 60.0 && is_seen(e)
         })
     };
-    assert!(shows(780.0));
-    assert!(!shows(740.0));
+    assert!(shows(760.0));
+    assert!(!shows(759.0));
 }
 
 /// `GAL-056`, J5.12: the steps of the size, its reset and its keys.
@@ -679,8 +683,14 @@ fn gal080_the_workbenches_show_the_commands() {
 /// 900 points, and `space.s4`, 16 points, where it is narrower than 760.
 #[test]
 fn gal081_the_margin_follows_the_room() {
-    // 1200 - 248 = 952 points of room; 1100 - 248 = 852; 950 - 248 = 702.
-    for (width, margin) in [(1200.0, 32.0), (1100.0, 24.0), (950.0, 16.0)] {
+    // Less the navigation of 248 points: 952, 900, 899, 760 and 759 points of room.
+    for (width, margin) in [
+        (1200.0, 32.0),
+        (1148.0, 32.0),
+        (1147.0, 24.0),
+        (1008.0, 24.0),
+        (1007.0, 16.0),
+    ] {
         for id in ["forms", "docking"] {
             let rt = at_size(&format!("#{id}"), (width, 800.0));
             let page = get(&rt, &format!("page/{id}")).rect;

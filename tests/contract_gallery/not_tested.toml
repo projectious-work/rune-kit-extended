@@ -31,7 +31,7 @@ MOG-030 = "demonstration: the share sheet is the system's and needs a device"
 MOG-031 = "demonstration: a person goes through the trial on a device"
 
 ["rendering-trial@v2"]
-RTR-052 = "the program is a package of its own workspace that the root excludes (RTR-049); no target of this crate can start it"
+RTR-052 = "the program is a package of its own workspace that the root excludes (RTR-049); to start it, a test would have to build that workspace with dependencies of its own, which may be missing without a network"
 RTR-053 = "needs the program of the other workspace and a window"
 RTR-058 = "needs the program of the other workspace, which opens windows and measures for minutes"
 RTR-059 = "the figures are computed inside the program of the other workspace, which has no public interface for them"
