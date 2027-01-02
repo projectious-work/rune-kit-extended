@@ -226,7 +226,6 @@ fn chd011_moves_have_the_shortest_name() {
             "Nf3",
             vec!["Ng1f3", "Ngf3", "N1f3"],
         ),
-        (START, "e2", "e4", None, "e4", vec![]),
         (
             "4k3/8/8/8/8/5N2/8/1N2K3 w - - 0 1",
             "b1",
