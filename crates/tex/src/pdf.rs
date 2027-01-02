@@ -130,6 +130,8 @@ pub(crate) struct Pdf {
     random: u64,
     /// The lines of `\pdfmapline` and the files of `\pdfmapfile`.
     pub maps: Vec<String>,
+    /// The place and the text of each group that `\pdfmatch` found last.
+    pub matches: Vec<Option<(usize, String)>>,
 }
 
 const OBJECT: usize = 0;
@@ -156,6 +158,7 @@ impl Default for Pdf {
             seed: 1,
             random: 1,
             maps: Vec::new(),
+            matches: Vec::new(),
         }
     }
 }

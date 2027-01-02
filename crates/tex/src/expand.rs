@@ -6,6 +6,7 @@ use crate::input::{LongState, Status};
 use crate::meaning::{Macro, Meaning};
 use crate::pdf;
 use crate::prim::{Prim, find_prim};
+use crate::regex::Regex;
 use crate::show::text_tokens;
 use crate::token::{Cs, Name, Token, Tokens, cat, frozen};
 use std::rc::Rc;
@@ -218,6 +219,37 @@ impl Machine<'_> {
         }
     }
 
+    /// `\pdfmatch`: 1 if the pattern is found, 0 if not, -1 if it is none.
+    fn pdf_match(&mut self) -> Run<i32> {
+        let any_case = self.keyword("icase")?;
+        let mut count = 10;
+        if self.keyword("subcount")? {
+            count = usize::try_from(self.scan_int()?).unwrap_or(count);
+        }
+        let pattern = pdf::bytes_of(&self.scan_string()?);
+        let text = pdf::bytes_of(&self.scan_string()?);
+        let Some(regex) = Regex::new(&pattern, any_case) else {
+            self.log("\npdfTeX warning: \\pdfmatch: this is no pattern\n")?;
+            return Ok(-1);
+        };
+        let found = regex.find(&text);
+        let is_found = found.is_some();
+        self.pdf.matches = found
+            .unwrap_or_default()
+            .into_iter()
+            .take(count)
+            .map(|place| {
+                place.map(|(from, to)| {
+                    (
+                        from,
+                        text[from..to].iter().map(|b| char::from(*b)).collect(),
+                    )
+                })
+            })
+            .collect();
+        Ok(i32::from(is_found))
+    }
+
     /// The commands of pdfTeX that give a text.
     fn pdf_text(&mut self, prim: Prim) -> Run<String> {
         Ok(match prim {
@@ -236,6 +268,18 @@ impl Machine<'_> {
                 }
                 let content = self.host.read(&text);
                 content.map_or_else(String::new, |c| pdf::hex(&pdf::md5(&c)))
+            }
+            Prim::PdfMatch => self.pdf_match()?.to_string(),
+            Prim::PdfLastMatch => {
+                let n = self.scan_int()?;
+                if n < 0 {
+                    self.error(&format!("Bad match number ({n})"))?;
+                }
+                let n = usize::try_from(n).unwrap_or(0);
+                match self.pdf.matches.get(n) {
+                    Some(Some((place, text))) => format!("{place}->{text}"),
+                    _ => "-1->".to_string(),
+                }
             }
             Prim::PdfFileDump => {
                 let mut part = [0, 0];

@@ -61,6 +61,8 @@ pub(crate) enum Prim {
     PdfEscapeHex,
     PdfUnescapeHex,
     PdfMdFiveSum,
+    PdfMatch,
+    PdfLastMatch,
     PdfFileModDate,
     PdfFileDump,
     PdfUniformDeviate,
@@ -434,6 +436,8 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("pdfescapehex", Prim::PdfEscapeHex),
     ("pdfunescapehex", Prim::PdfUnescapeHex),
     ("pdfmdfivesum", Prim::PdfMdFiveSum),
+    ("pdfmatch", Prim::PdfMatch),
+    ("pdflastmatch", Prim::PdfLastMatch),
     ("pdffilemoddate", Prim::PdfFileModDate),
     ("pdffiledump", Prim::PdfFileDump),
     ("pdfuniformdeviate", Prim::PdfUniformDeviate),
@@ -771,6 +775,8 @@ impl Prim {
                 | P::PdfEscapeHex
                 | P::PdfUnescapeHex
                 | P::PdfMdFiveSum
+                | P::PdfMatch
+                | P::PdfLastMatch
                 | P::PdfFileModDate
                 | P::PdfFileDump
                 | P::PdfUniformDeviate
