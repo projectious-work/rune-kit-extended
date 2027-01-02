@@ -36,6 +36,8 @@ pub(in crate::view) use failures::story_failures;
 pub use filter_builder::FilterBuilder;
 pub use link::CellEdit;
 pub use looks::{ColumnGroup, PINNED_ROWS};
+#[cfg(feature = "marks")]
+pub use pivot::PivotMarks;
 #[cfg(feature = "stories")]
 pub(in crate::view) use pivot::story as story_pivot;
 pub use pivot::{PivotEvent, PivotFields, PivotState, PivotTarget, PivotView};
