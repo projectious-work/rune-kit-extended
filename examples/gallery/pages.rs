@@ -33,6 +33,8 @@ pub enum Page {
     States,
     /// What an agent wants to do.
     Approvals,
+    /// Rules with when, if and then.
+    Rules,
     /// A conversation with a made-up assistant.
     Conversation,
     /// The versions of a document and of a record.
@@ -347,6 +349,7 @@ const GROUPS: [Group; 10] = [
             Page::Commands,
             Page::States,
             Page::Approvals,
+            Page::Rules,
             Page::Conversation,
             Page::Phones,
             Page::Versions,
@@ -520,6 +523,7 @@ impl Page {
             Page::Commands => about("commands", "Command palette", &glyphs::KEYBOARD, "Every command in one searchable list."),
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
             Page::Approvals => about("approvals", "Agent actions", &signs::SHIELD, "What an agent wants to do, to read and approve before it runs."),
+            Page::Rules => about("rules", "Rules", &signs::BRANCHES, "When something happens, if conditions hold, then do this: rules as a sentence, with a trial run."),
             Page::Conversation => about("conversation", "AI conversation", &glyphs::SPARKLE, "Questions and answers with sources, steps and actions to approve."),
             Page::FormDesigner => about("form-designer", "Form designer", &signs::FORM, "A registration to change without code: fields by drag or keys, settings, conditions and a preview."),
             Page::Versions => about("versions", "Version history", &signs::HISTORY, "Earlier versions of a document or record, to compare and restore."),
@@ -656,6 +660,7 @@ impl Page {
             Page::Commands => "A searchable palette of every command, with its shortcuts.",
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
             Page::Approvals => "The user reads exactly what an agent wants to do and approves it, action by action.",
+            Page::Rules => "An editor for rules and conditions on any values that the host names, by pointer and keyboard, with mistakes at their place.",
             Page::Conversation => "Answers that arrive word by word, with their sources, the steps of the agent and its actions to approve.",
             Page::FormDesigner => "Fields that a person drags into pages and sections, with their settings and conditions, and the real form as a preview.",
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",

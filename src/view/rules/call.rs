@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx, col, icon, row, text};
+use rune::{El, Tx, TxHandler, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, glyphs};
 
 use super::link::{Entry, Link};
@@ -308,13 +308,13 @@ impl<S: 'static> Link<S> {
         let name = fill(long, &[("label", &shown.label)]);
         let short = short.clone();
         let size = measures(kit).icon.small;
-        let button = move |press| {
+        let button = move |press: Option<TxHandler>| {
             let button = Button::new(short)
                 .variant(ButtonVariant::Ghost)
                 .control_size(ControlSize::Small)
                 .leading_with(move |color| icon(&glyphs::PLUS, size).color(color))
                 .press_on_return(true)
-                .disabled(matches!(press, None::<rune::TxHandler>));
+                .disabled(press.is_none());
             match press {
                 Some(press) => button.on_press(press),
                 None => button,

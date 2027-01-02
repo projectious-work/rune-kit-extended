@@ -70,6 +70,8 @@ features = [
     "operations",
     "biology",
     "canvas",
+    "conditions",
+    "rule-editor",
     "stories",
     "theme-projectious",
     "themes",

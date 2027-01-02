@@ -71,13 +71,16 @@ fn numbers(branch: &RuleBranch, all: &mut BTreeSet<u32>) {
     }
 }
 
+/// What an entry of a menu does.
+pub(super) type Act<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
+
 /// An entry of a menu.
 pub(super) struct Entry<S> {
     pub(super) key: String,
     pub(super) words: String,
     pub(super) sign: Option<&'static rune::Icon>,
     /// None where it is not possible now.
-    pub(super) act: Option<Rc<dyn Fn(&mut S, &mut Tx)>>,
+    pub(super) act: Option<Act<S>>,
 }
 
 impl<S: 'static> Link<S> {

@@ -73,6 +73,7 @@ mod recording;
 mod references;
 mod remote;
 mod ribbon;
+mod rules;
 mod services;
 mod shared_plan;
 mod shares;
@@ -219,6 +220,7 @@ pub struct Gallery {
     delivery: Option<Box<delivery::DeliveryCharts>>,
     board: Later<board::Sprint>,
     talk: Later<conversation::Talk>,
+    rules: Later<rules::Rules>,
     logs: Later<logs::Logs>,
     works: Later<works::Works>,
     services: Later<services::Services>,
@@ -334,6 +336,7 @@ impl Gallery {
             delivery: None,
             board: Later::default(),
             talk: Later::default(),
+            rules: Later::default(),
             logs: Later::default(),
             services: Later::default(),
             diary: Later::default(),

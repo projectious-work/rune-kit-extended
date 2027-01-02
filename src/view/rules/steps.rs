@@ -186,8 +186,11 @@ impl<S: 'static> Link<S> {
         match &step.deed {
             RuleDeed::Act(call) => {
                 let fields = action.map_or(&[][..], |action| &action.fields);
-                if action.is_some() {
-                    card = card.children(self.fields(draw, Some(number), call, fields));
+                // Without the action nothing says what its values are.
+                if action.is_some() && !(fields.is_empty() && call.values.is_empty()) {
+                    let fields = self.fields(draw, Some(number), call, fields);
+                    let gap = layout.space.group;
+                    card = card.child(col().w_full().gap(gap).children(fields));
                 }
             }
             RuleDeed::Branch(branch) => {

@@ -16,9 +16,10 @@ use super::{
     bookings, budget, canvas, charts, chemistry, chess, chords, compare, conversation, delivery,
     diagrams, docking, drawings, editors, entries, exchange, export, file_manager, folio,
     form_design, formula_input, formulas, graphs, inputs, live_demo, logs, maps, network, notices,
-    parts, patterns, phones, pivot, planning, plot_view, printing, references, ribbon, services,
-    shared_plan, shares, space, special, spreadsheet, standard_components, statistics, tabled,
-    tables, task_list, tours, trends, versions, viewers, whiteboard, workbench, workload, works,
+    parts, patterns, phones, pivot, planning, plot_view, printing, references, ribbon, rules,
+    services, shared_plan, shares, space, special, spreadsheet, standard_components, statistics,
+    tabled, tables, task_list, tours, trends, versions, viewers, whiteboard, workbench, workload,
+    works,
 };
 
 /// Every part, in the order of `PARTS`.
@@ -94,6 +95,7 @@ pub static COMPONENTS: Brought = Brought {
         g.entries.fill(entries::Entries::new);
         g.talk.fill(conversation::Talk::new);
         g.camp.fill(form_design::Camp::new);
+        g.rules.fill(rules::Rules::new);
         // The page of the phones shows the orders as cards and a chart.
         g.phones.fill(phones::Phones::new);
         g.parts.fill(parts::Parts::new);
@@ -115,6 +117,7 @@ pub static COMPONENTS: Brought = Brought {
             Page::Commands => catalog::commands(id)?,
             Page::States => catalog::states(id)?,
             Page::Approvals => catalog::approvals(id)?,
+            Page::Rules => catalog::rules(id)?,
             Page::Versions => catalog::versions(id)?,
             _ => return None,
         };
