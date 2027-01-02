@@ -1,0 +1,67 @@
+# Interface catalog of edit-beside (feature v2). v2 adds element keys only.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+
+[model_base]
+feature = "patterns"
+option = "SourceOption { label, detail, replace: Range<usize>, insert, caret }: new(label, detail, replace, insert), back(bytes), typed(&str) -> Option<&str>"
+fitting = "fitting(text, Vec<SourceOption>) -> Vec<SourceOption>"
+hint = "SourceHint { write, means, insert: Option<String> }: new(write, means), insert(text)"
+mistake = "SourceMistake { at: Option<Range<usize>>, words }: new(range, words), anywhere(words)"
+
+[view_patterns]
+feature = "patterns"
+draft = "SourceDraft::new(text): with_help(), text() -> &str, caret() -> usize, open(text), replace(range, by) -> bool, is_changed(), reset(), undo() -> bool, redo() -> bool, set_mistake(Option<SourceMistake>), mistake() -> Option<&SourceMistake>"
+editor = "SourceEditor::new(key, label, &SourceDraft): rows(least, most), max_len(bytes), suggest(Fn(&str, usize) -> Vec<SourceOption>), guide(Vec<SourceHint>), on_change(Fn(&mut S) -> Option<&mut SourceDraft>, Fn(&mut S, &mut Tx)), field_key() -> String, build_in(&Kit, &mut Vec<El>) -> El"
+
+[model_grid]
+feature = "data-grid"
+table = "EntryTable::new(columns, rows), read(columns, texts) -> Result<_, ModelError>: columns(), rows(), numbers(&Id) -> Option<Vec<Option<f64>>>, apply(&[CellChange]) -> bool, add_row(below: Option<&Id>) -> Option<Id>, remove_row(&Id) -> bool, undo() -> bool, redo() -> bool, reset() -> bool, is_changed(), steps() -> [usize; 2]; implements RowSource"
+number = "CellValue::number() -> Option<f64>"
+
+[view_grid]
+feature = "data-grid"
+state = "EntryState::new(key, EntryTable): table(), change(FnOnce(&mut EntryTable)), set_mistake(Option<String>)"
+editor = "EntryEditor::new(label, Fn(&S) -> &EntryState, Fn(&mut S) -> &mut EntryState, Fn(&mut S, &mut Tx)): check(..), take_paste(&mut S, &str, &mut Tx) -> bool, build(&S, &Kit) -> El"
+
+[model_drawing]
+feature = "drawings"
+movable = "Sketch::movable(&Id, unit: [f32; 2], step: f32); Drawing::is_movable(&Id) -> bool"
+grammar = "Grammar::suggest(text, caret, say) -> Vec<SourceOption>, Grammar::hints(text, say) -> Vec<SourceHint>, GrammarError::mistake(text, say) -> SourceMistake"
+automaton = "Automaton::parse(&str) -> Result<_, NotationError>, write() -> String, moved(text, &Id, by) -> Option<(Range<usize>, String)>, suggest(text, caret, say), hints(say), symbols()"
+notation_error = "NotationError { at: Range<usize>, words }: mistake(say) -> SourceMistake"
+
+[view_editor]
+feature = "editor"
+markdown = "MarkdownEditor of markdown-editor; its source gets the numbers of EDB-074"
+
+[view_graph]
+feature = "drawings"
+view = "DrawingView::editable(bool)"
+event = "DrawingEvent::Moved { id: Id, by: PartShift }; PartShift::get() -> [f32; 2]"
+
+[view_charts]
+feature = "charts-core"
+state = "ChartState::shows_all() -> bool"
+
+[view_messages]
+SourceMessages = "a type of its own, read with kit.ext; every text of both editors, English and German"
+
+[errors]
+codes = ["duplicate_id", "invalid_domain", "limit_exceeded", "unknown_id"]
+
+[limits]
+typed_text = "500_000 bytes unless the application says so"
+aided_text = "MOST_AIDED = 100_000 bytes"
+notation = "MOST_NOTATION_BYTES = 200_000"
+entry_rows = "MOST_ENTRY_ROWS = 2_000"
+shown_options = "fixed; 50"
+
+[element_keys]
+source = "<key>/text, /undo, /redo, /reset, /copy, /help, /next/<n>, /status, /help/<n>"
+# The numbers are one text: a row for each row of the source that shows, empty where a line goes on.
+# Runtime::element_details(path) gives it, for SourceEditor and for MarkdownEditor by the last key alone.
+numbers = "gutter-numbers, within <key>/text"
+# The text itself is a field of its own; Runtime::text_line(path, byte) gives the place of a line.
+input = "<key>/text/scroll-scroll-area/scroll/input"
+entry = "<key>/grid, /undo, /redo, /reset, /add-row, /remove-row, /status"
