@@ -516,6 +516,44 @@ fn vhi045_not_every_history_offers_restoring() {
     assert!(shows(&rt, "old") && !enabled(&rt, "ver/restore"));
 }
 
+/// `VHI-045`: while the comparison is loading, restoring does nothing.
+#[test]
+fn vhi045_nothing_is_restored_while_loading() {
+    let mut rt = window(host(), view);
+    support::click(&mut rt, "ver/version/v2");
+    if enabled(&rt, "ver/restore") {
+        support::click(&mut rt, "ver/restore");
+    }
+    assert!(!built(&rt, "ver/ask/confirm") && restores(&rt) == 0);
+}
+
+/// `VHI-052`: in a text the lines of each kind have other colors, and the line or its number stands at another place.
+#[test]
+fn vhi052_lines_differ_by_color_and_side() {
+    let mut rt = compared(host(), text("same\nearlier", "same\npresent"));
+    rt.state.ver.set_unfolded(true);
+    support::settle(&mut rt);
+    let all = rt.elements();
+    let line = |words: &str| {
+        let found = all.iter().find(|e| {
+            !e.exiting && e.visible[3] > 0.5 && e.text.as_deref().is_some_and(|t| t.contains(words))
+        });
+        let line = found.unwrap_or_else(|| panic!("{words} is drawn"));
+        let middle = line.rect[1] + line.rect[3] / 2.0;
+        let numbers = all.iter().filter(|e| {
+            let text = e.text.as_deref().unwrap_or_default().trim();
+            let is_number = !text.is_empty() && text.chars().all(|c| c.is_ascii_digit());
+            is_number && e.rect[1] <= middle && e.rect[1] + e.rect[3] >= middle
+        });
+        let numbers: Vec<i32> = numbers.map(|e| e.rect[0].round() as i32).collect();
+        let color = format!("{:?} {:?}", line.text_color, line.effective_fill);
+        (color, (line.rect[0].round() as i32, numbers))
+    };
+    let (earlier, present, same) = (line("earlier"), line("present"), line("same"));
+    assert!(earlier.0 != present.0 && earlier.0 != same.0 && present.0 != same.0);
+    assert_ne!(earlier.1, present.1, "the color is not the only sign");
+}
+
 /// `VHI-050`: the list stands beside the comparison, or above it, and both have the whole width then.
 #[test]
 fn vhi050_the_list_stands_beside_or_above() {

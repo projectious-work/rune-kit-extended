@@ -2,7 +2,7 @@
 
 use rune_kit_extended::model::base::{Applied, RequestId};
 use rune_kit_extended::model::editor::TextChange;
-use rune_kit_extended::rune::{Color, Cx, El, Key, Mods, Runtime};
+use rune_kit_extended::rune::{Color, Cx, El, Key, KeyEvent, Mods, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::document::LinkTarget;
 use rune_kit_extended::view::editor::{
@@ -120,6 +120,23 @@ fn mde002_the_preview_follows_the_text() {
             >= 1
     );
     assert!(shows_in(&rt, "ed/preview", "some thin words"));
+    rt.state.heard.clear();
+    rt.key(KeyEvent {
+        key: Key::Text("!".into()),
+        mods: Mods::default(),
+    });
+    for _ in 0..3 {
+        if !rt.state.heard.is_empty() {
+            break;
+        }
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(!rt.state.heard.is_empty(), "the change is reported");
+    rt.frame(1.0 / 60.0);
+    assert!(
+        shows_in(&rt, "ed/preview", "some thin words!"),
+        "it shows in the next frame"
+    );
 }
 
 /// `MDE-002`: above 100,000 bytes the preview follows at the latest when the caret leaves the line.
@@ -629,6 +646,47 @@ fn mde051_a_paste_above_the_limit_is_taken_back() {
     assert_eq!(rt.state.ed.text(), "12345678abcd");
 }
 
+/// `MDE-051`: a drop, undo and redo above the limit leave the text too, and the editor says so.
+#[test]
+fn mde051_a_drop_undo_and_redo_above_the_limit_change_nothing() {
+    let limits = EditorLimits { document_bytes: 10 };
+    let mut rt = write("12345678", 8..8);
+    rt.state.ed.set_limits(limits);
+    support::settle(&mut rt);
+    let [left, top, width, height] = support::rect(&rt, "ed/source-scroll");
+    let at = (left + width / 2.0, top + height.min(40.0) / 2.0);
+    rt.drop_text("a dropped text", Some(at));
+    support::settle(&mut rt);
+    assert_eq!(rt.state.ed.text(), "12345678", "the drop");
+    assert!(built(&rt, "ed/refused"), "the drop is refused");
+    rt.drop_text("9", Some(at));
+    support::settle(&mut rt);
+    assert_eq!(rt.state.ed.text().len(), 9, "a drop that fits is taken");
+    for by_redo in [false, true] {
+        let mut rt = write("123456789012", 0..12);
+        support::press(&mut rt, Key::Backspace);
+        assert_eq!(rt.state.ed.text(), "");
+        if by_redo {
+            rt.paste("a pasted text");
+            support::settle(&mut rt);
+            rt.state.ed.undo();
+            support::settle(&mut rt);
+            assert_eq!(rt.state.ed.text(), "");
+        }
+        rt.state.ed.set_limits(limits);
+        support::settle(&mut rt);
+        assert!(!built(&rt, "ed/refused"));
+        if by_redo {
+            rt.state.ed.redo();
+        } else {
+            rt.state.ed.undo();
+        }
+        support::settle(&mut rt);
+        assert_eq!(rt.state.ed.text(), "", "redo: {by_redo}");
+        assert!(built(&rt, "ed/refused"), "redo: {by_redo}");
+    }
+}
+
 /// `MDE-051`, MJ4.1: a paste of many joined characters is taken back, and a change of the host above the
 /// limit too.
 #[test]
@@ -715,7 +773,7 @@ fn mde061_the_toolbar_is_one_stop_of_the_tab_key() {
     controls_have_names(&rt);
 }
 
-/// `MDE-061`, MJ5.1: bold, a heading and a link with the keyboard alone, in the wide and the narrow form.
+/// `MDE-061`, MJ5.1: a quote and a heading with the keyboard alone, in the wide and the narrow form.
 #[test]
 fn mde061_each_action_works_with_the_keyboard_alone() {
     for stacked in [false, true] {

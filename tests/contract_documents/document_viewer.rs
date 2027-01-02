@@ -262,7 +262,7 @@ fn doc006_search_outline_and_scrolling_report_nothing() {
     support::type_text(&mut rt, "one");
     support::press(&mut rt, Key::Enter);
     rt.click_by_role("link", "End");
-    rt.wheel(600.0, 400.0, 120.0);
+    rt.wheel(600.0, 400.0, -120.0);
     support::settle(&mut rt);
     assert!(rt.state.doc.matches() >= 2);
     assert!(rt.state.heard.is_empty());
@@ -396,27 +396,48 @@ fn doc009_paragraphs_that_cost_too_much_together_are_refused() {
     assert_eq!(doc.source(), one);
 }
 
-/// `DOC-009`, J3.6: a list of 60,000 items and a source of 600,000 lines are refused, a list of 5,000
-/// items is taken. Above 500,000 lines, 400,000 signs or 100,000 elements it is too much.
+/// `DOC-009`, J3.6, `fixed_counts`: a document at each of the counts opens, and one above is refused. The lines are
+/// blank, the 400,000 signs stand 100 by 100 in 4,000 short paragraphs, and a plain item of a list counts two, so each
+/// text comes near to one of the counts only.
 #[test]
 fn doc009_a_document_above_one_of_the_fixed_counts_is_refused() {
     let limits = DocumentLimits::default();
     let mut doc = DocumentState::new("doc");
-    doc.set_source("- item\n".repeat(5_000), &limits)
-        .expect("5,000 items fit");
-    doc.set_source("old", &limits).unwrap();
-    for (what, source) in [
-        ("items", "- item\n".repeat(60_000)),
-        ("lines", "a\n".repeat(600_000)),
-        ("signs", "\\*a\n\n".repeat(200_001)),
-        ("elements", "a\n\n".repeat(100_001)),
+    let signs = format!("{}\n\n", "& ".repeat(100).trim_end()).repeat(4_000);
+    for (what, full, more) in [
+        (
+            "lines",
+            "\n".repeat(499_999) + "a",
+            "\n".repeat(500_000) + "a",
+        ),
+        ("signs", signs.clone(), signs + "&"),
+        ("elements", "a\n\n".repeat(100_000), "a\n\n".repeat(100_001)),
+        ("items", "- a\n".repeat(20_000), "- a\n".repeat(20_001)),
     ] {
-        match doc.set_source(source, &limits) {
+        doc.set_source("old", &limits).unwrap();
+        match doc.set_source(more, &limits) {
             Err(error) => assert_eq!(limit::<()>(Err(error)), "paragraph_effort", "{what}"),
             Ok(()) => panic!("{what} were not refused"),
         }
         assert_eq!(doc.source(), "old", "{what}");
+        let opened = doc.set_source(full, &limits);
+        assert!(opened.is_ok(), "{what} at the count");
     }
+}
+
+/// `DOC-009`, `fixed_counts`: each `|` counts three times. 133,333 of them are 399,999 signs.
+#[test]
+fn doc009_a_stroke_counts_three_times() {
+    let limits = DocumentLimits::default();
+    let mut doc = DocumentState::new("doc");
+    let row = format!("{}\n\n", "a | ".repeat(50).trim_end());
+    let strokes = |count: usize| row.repeat(count / 50) + &"b | ".repeat(count % 50);
+    doc.set_source(strokes(133_333), &limits)
+        .expect("399,999 signs fit");
+    assert_eq!(
+        limit(doc.set_source(strokes(133_334), &limits)),
+        "paragraph_effort"
+    );
 }
 
 // --- View ---
@@ -441,8 +462,12 @@ fn doc010_the_text_is_at_most_content_width_wide() {
     assert!(text.rect[2] > 200.0, "the paragraph uses its width");
 }
 
-/// What tells the entry of the outline from the others: its color, ground and state.
+/// What tells the entry of the outline from the others: its color, ground and state. Neither the focus nor the pointer is
+/// on it, so that only the mark makes a difference.
 fn look(rt: &mut Runtime<Host>, entry: &str) -> String {
+    rt.pointer_leave();
+    rt.update(|_, tx| tx.blur());
+    support::settle(rt);
     let all = rt.find_all_by_role("link", entry);
     let found = all.first().unwrap_or_else(|| panic!("no entry {entry}"));
     let inside = rt.elements().into_iter().find(|e| {

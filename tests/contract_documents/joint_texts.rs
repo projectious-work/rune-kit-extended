@@ -9,7 +9,7 @@ use rune_kit_extended::model::editor::{
 use rune_kit_extended::view::editor::BlockEditorState;
 
 use crate::block_host::{limits, rows_of};
-use crate::together::{Net, Window, merged, same, shared};
+use crate::together::{Net, Window, has_messages_of_200, merged, same, shared};
 
 /// Every change that replaces a range of this text, at whole letters, by one of some words.
 fn all_changes(text: &str) -> Vec<TextDelta> {
@@ -250,6 +250,37 @@ fn start() -> BlockDocument {
         (BlockKind::Bullet, 0, RichText::new("item two")),
         (BlockKind::Table(table), 0, RichText::new("")),
     ])
+}
+
+/// `COE-037`, `COE-038`, for a text: a letter at the end of it, again and again.
+#[test]
+fn coe038_messages_of_a_text_have_a_limit() {
+    let letter = |n: usize| TextDelta::new([TextPart::Keep(5 + n), TextPart::Put("x".into())]);
+    let show = |data: &JointText| data.text().to_owned();
+    has_messages_of_200(&JointText::new("start", 10_000), letter, show);
+}
+
+/// `COE-037`, `COE-038`, for blocks: a new one below the first, again and again.
+#[test]
+fn coe038_messages_of_a_document_have_a_limit() {
+    let mut document = start();
+    let first = document.blocks()[0].id;
+    let mut changes = Vec::new();
+    for _ in 0..450 {
+        let before = document.clone();
+        let new = document.insert_below(first, BlockKind::Paragraph);
+        assert!(new.is_some());
+        let mut change = before.changes_to(&document);
+        assert_eq!(change.len(), 1, "one block is one change");
+        changes.append(&mut change);
+    }
+    let data = JointBlocks::new(start(), BlockLimits::default());
+    let show = |data: &JointBlocks| format!("{:?}", ids(data));
+    has_messages_of_200(&data, |n| changes[n].clone(), show);
+}
+
+fn ids(data: &JointBlocks) -> Vec<u64> {
+    data.blocks().iter().map(|block| block.id.0).collect()
 }
 
 /// What a document holds, with styles, sides and identities.

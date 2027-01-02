@@ -305,6 +305,19 @@ fn mde015_words_of_several_blocks_become_no_link() {
     }
 }
 
+thread_local! {
+    /// The addresses of the pictures that the view asked for.
+    static ASKED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn with_pictures(s: &Reader, _: &mut Cx<Reader>) -> El {
+    let view: DocumentView<Reader> = DocumentView::new().images(|address| {
+        ASKED.with(|asked| asked.borrow_mut().push(address.to_owned()));
+        None
+    });
+    page(vec![rest(view.build(&s.doc, &light()))])
+}
+
 /// `MDE-015`: a picture is read as one, also beside other text, with its description and address.
 #[test]
 fn mde015_a_picture_is_read_as_one() {
@@ -313,7 +326,16 @@ fn mde015_a_picture_is_read_as_one() {
         let change = insert_image(text, 7..7, description, "my pictures/a (1).png")
             .expect("a picture is inserted");
         let after = change.apply(text);
-        let mut rt = read(&after);
+        let state = read(&after).state;
+        ASKED.with(|asked| asked.borrow_mut().clear());
+        let mut rt = window(state, with_pictures);
+        let asked = ASKED.with(std::cell::RefCell::take);
+        // Markdown may write the blank as `%20`; both are the same address.
+        let is_right = |address: &String| address.replace("%20", " ") == "my pictures/a (1).png";
+        assert!(
+            !asked.is_empty() && asked.iter().all(is_right),
+            "{after} asks for {asked:?}"
+        );
         let images = support::names(&mut rt, "image");
         let named = rt.find_all_by_role("image", description).len();
         assert_eq!(named, 1, "{after} gives {images:?}");

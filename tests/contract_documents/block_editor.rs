@@ -520,12 +520,8 @@ fn ble031_only_blocks_near_the_view_are_drawn() {
     assert!(shows(&rt, "Paragraph 0") && !shows(&rt, "Paragraph 1799"));
     assert!((10..300).contains(&built_blocks(&rt)));
     let [left, top, width, height] = support::rect(&rt, "ed/scroll");
-    rt.wheel(left + width / 2.0, top + height / 2.0, 200_000.0);
+    rt.wheel(left + width / 2.0, top + height / 2.0, -400_000.0);
     support::settle(&mut rt);
-    if !shows(&rt, "Paragraph 1799") {
-        rt.wheel(left + width / 2.0, top + height / 2.0, -400_000.0);
-        support::settle(&mut rt);
-    }
     assert!(shows(&rt, "Paragraph 1799") && !shows(&rt, "Paragraph 20"));
     assert!((5..300).contains(&built_blocks(&rt)));
     caret(&mut rt, 1_799, 0);

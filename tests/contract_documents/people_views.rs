@@ -15,7 +15,7 @@ use rune_kit_extended::view::patterns::{
 use rune_kit_extended::view::tokens::PeopleTokens;
 
 use crate::common::{
-    built, contrast, controls_have_names, drawn, drawn_in, light, page, press_at, rest, root,
+    built, contrast, controls_have_names, drawn, drawn_in, light, page, press_at, rest, root, said,
     shows_in, window,
 };
 use crate::support;
@@ -55,16 +55,8 @@ fn press_words<S: 'static>(rt: &mut Runtime<S>, words: &str) {
     press_at(rt, found.visible);
 }
 
-fn is_said<S: 'static>(rt: &mut Runtime<S>, name: &str) -> bool {
-    support::nodes(rt).iter().any(|node| {
-        node["name"]
-            .as_str()
-            .is_some_and(|said| said.contains(name))
-    })
-}
-
 /// The user is somewhere, so the component tells a place. Ben comes to the same one: his initials or his name show there
-/// and are said, and go when the others are hidden and when he leaves.
+/// and are said, and go when the others are hidden and when he leaves. Then all three others come there, and each is said.
 fn shows_who_is_there<T: 'static>(
     rt: &mut Runtime<Host<T>>,
     spot: fn(&T) -> Option<Spot>,
@@ -76,7 +68,7 @@ fn shows_who_is_there<T: 'static>(
 
 fn shows_who_is_at<T: 'static>(
     rt: &mut Runtime<Host<T>>,
-    place: Spot,
+    spot: Spot,
     presence: fn(&mut T) -> &mut Presence,
 ) {
     let ben = Id::new("ben");
@@ -87,12 +79,12 @@ fn shows_who_is_at<T: 'static>(
         let drawn = drawn
             .iter()
             .any(|text| text == "BF" || text.contains("Ben Franklin"));
-        (drawn, is_said(rt, "Ben Franklin"))
+        (drawn, said(rt, "Ben Franklin"))
     };
     assert_eq!(seen(rt), (false, false));
     assert!(
         presence(&mut rt.state.state)
-            .set(&ben, Some(place))
+            .set(&ben, Some(spot.clone()))
             .unwrap()
     );
     support::settle(rt);
@@ -106,6 +98,14 @@ fn shows_who_is_at<T: 'static>(
     presence(&mut rt.state.state).set(&ben, None).unwrap();
     support::settle(rt);
     assert_eq!(seen(rt), (false, false), "he left");
+    for (id, _) in &NAMES[1..] {
+        let presence = presence(&mut rt.state.state);
+        assert!(presence.set(&Id::new(*id), Some(spot.clone())).unwrap());
+    }
+    support::settle(rt);
+    for (_, name) in &NAMES[1..] {
+        assert!(said(rt, name), "{name} is said beside two others");
+    }
 }
 
 /// `COE-030`, `COE-003`: the board.
@@ -596,8 +596,8 @@ fn coe051_names_are_high_enough_for_a_finger() {
     }
 }
 
-/// `COE-050`: in both appearances every color of a person has at least 4.5:1 to the initials or the name on it, and two
-/// people of one color still differ by their letters.
+/// `COE-050`: in both appearances initials or a name stand on every color of a person, with at least 4.5:1, also where
+/// two people of one color are at one place.
 #[test]
 fn coe050_a_color_is_never_the_only_mark() {
     for dark in [false, true] {

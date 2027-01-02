@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::editor::{BlockId, TextPlace};
+use rune_kit_extended::model::editor::{BlockDocument, BlockId, BlockKind, TextChange, TextPlace};
 use rune_kit_extended::rune::{Color, Cx, El, Key, Mods, Runtime};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::editor::{
@@ -313,6 +313,53 @@ fn com032_a_place_stays_at_its_words_in_blocks() {
         rt.state.bl.document().to_markdown().trim(),
         "top\n\nsay hello now"
     );
+}
+
+/// `COM-032`: after 1,000 steps of undo a place whose words were gone stands where it stood, in both editors.
+#[test]
+fn com032_a_place_comes_back_over_a_thousand_steps() {
+    let mut rt = markdown("say hello now");
+    rt.state
+        .md
+        .add_place(Id::new("p"), of("say hello now", 4..9));
+    let change = |range: Range<usize>, insert: &str| TextChange {
+        range,
+        insert: insert.to_owned(),
+        select: 0..0,
+    };
+    assert!(rt.state.md.apply(&change(4..9, "")));
+    for _ in 1..1_000 {
+        assert!(rt.state.md.apply(&change(0..0, "x")));
+    }
+    assert_eq!(stands_on(&rt, "p"), None);
+    for _ in 0..1_000 {
+        rt.state.md.undo();
+    }
+    assert_eq!(rt.state.md.text(), "say hello now");
+    let (_, place) = rt.state.md.places().pop().expect("the place is there");
+    assert!(!place.is_lost() && place.range == (4..9));
+
+    let mut rt = blocks("say hello\n\nother");
+    let (gone, other) = (block(&rt, 0), block(&rt, 1));
+    let place = in_block(&rt, 0, "hello");
+    rt.state.bl.add_place(Id::new("p"), place);
+    assert!(rt.state.bl.change(|document| document.remove(gone)));
+    for n in 1..1_000 {
+        let kind = if n % 2 == 0 {
+            BlockKind::Paragraph
+        } else {
+            BlockKind::Bullet
+        };
+        let change = |document: &mut BlockDocument| document.set_kind(other, kind);
+        assert!(rt.state.bl.change(change));
+    }
+    assert_eq!(stands_on(&rt, "p"), None);
+    for _ in 0..1_000 {
+        rt.state.bl.undo();
+    }
+    assert_eq!(rt.state.bl.document().blocks().len(), 2);
+    let (_, place) = rt.state.bl.places().pop().expect("the place is there");
+    assert!(!place.is_lost() && place.range == (4..9) && place.block == Some(gone));
 }
 
 /// `COM-032`: a place in a deleted block is lost; undo gives it back.

@@ -104,6 +104,15 @@ pub fn says<S: 'static>(rt: &mut Runtime<S>, message: &str) -> bool {
         })
 }
 
+/// Whether a voice says these words: in the name, the description or the value of some element.
+pub fn said<S: 'static>(rt: &mut Runtime<S>, words: &str) -> bool {
+    support::nodes(rt).iter().any(|node| {
+        ["name", "description", "value"]
+            .iter()
+            .any(|part| node[part].as_str().is_some_and(|said| said.contains(words)))
+    })
+}
+
 /// Whether an element with this key is there, also outside the view.
 pub fn built<S: 'static>(rt: &Runtime<S>, key: &str) -> bool {
     let all = rt.elements();

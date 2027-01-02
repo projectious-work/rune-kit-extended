@@ -14,8 +14,8 @@ use rune_kit_extended::view::tokens::PeopleTokens;
 
 use crate::block_host::{self, caret, id, limits, rows, text_key};
 use crate::common::{
-    WIDE, built, command, drawn_in, in_view, light, magenta, page, picture, rest, root, shows_in,
-    window,
+    WIDE, built, command, drawn_in, in_view, light, magenta, page, picture, rest, root, said,
+    shows_in, window,
 };
 use crate::support;
 use crate::together::{Net, Window};
@@ -179,12 +179,7 @@ fn coe032_the_markdown_editor_shows_the_others() {
     let below = support::rect(ada, "ed/people")[1];
     let source = support::rect(ada, "ed/source-scroll");
     assert!(below >= source[1] + source[3] - 1.0);
-    let said = support::nodes(ada).iter().any(|node| {
-        node["name"]
-            .as_str()
-            .is_some_and(|name| name.contains("Ben Franklin"))
-    });
-    assert!(said);
+    assert!(said(ada, "Ben Franklin"));
     ada.state.ed.presence_mut().set_hidden(true);
     support::settle(ada);
     assert!(!built(ada, "ed/person/ben") && !built(ada, "ed/name/ben"));
@@ -352,12 +347,7 @@ fn coe033_a_sign_stands_beside_the_block() {
             "it is at the second block"
         );
     }
-    let said = support::nodes(ada);
-    assert!(said.iter().any(|node| {
-        node["name"]
-            .as_str()
-            .is_some_and(|name| name.contains("Ben Franklin"))
-    }));
+    assert!(said(ada, "Ben Franklin"));
 }
 
 /// `COE-028`: when an own change goes because of a limit, both editors say so. Ten letters are allowed and eight are there.

@@ -211,7 +211,7 @@ mod plan {
     };
     use rune_kit_extended::model::time::Date;
 
-    use crate::together::{has_a_way_back, merged};
+    use crate::together::{has_a_way_back, has_messages_of_200, merged};
 
     type Change = Edit<PlanChange, Task>;
 
@@ -325,7 +325,27 @@ mod plan {
                 after: end,
             }),
             Edit::Take(Id::new("c")),
+            titled("New"),
+            titled("Other"),
         ]
+    }
+
+    /// The whole record of the task a with another title.
+    fn titled(title: &str) -> Change {
+        Edit::Put {
+            record: Task::days(Id::new("a"), title, date(1), date(3)).parent(Id::new("g")),
+            before: Some(Id::new("b")),
+        }
+    }
+
+    /// `COE-037`, `COE-038`, for plans.
+    #[test]
+    fn coe038_messages_of_a_plan_have_a_limit() {
+        let new = |n: usize| Edit::Put {
+            record: task(&format!("n{n}")),
+            before: None,
+        };
+        has_messages_of_200(&plan(), new, show);
     }
 
     /// `COE-017`: changes of different tasks and of different values of one task all count.
@@ -379,6 +399,8 @@ mod plan {
                 show,
             );
             assert!(all.contains("a<g:New@5-9"), "{all}");
+            let all = merged(&plan(), &[time("a", 5, 9), titled("New")], &order, show);
+            assert!(all.contains("a<g:New@5-9"), "{all}, with the whole record");
         }
     }
 }
@@ -387,7 +409,7 @@ mod board {
     use rune_kit_extended::model::base::{Edit, Id};
     use rune_kit_extended::view::patterns::{Board, BoardCard, BoardColumn, CardMove, Place};
 
-    use crate::together::{has_a_way_back, merged};
+    use crate::together::{has_a_way_back, has_messages_of_200, merged};
 
     type Change = Edit<CardMove, BoardCard>;
 
@@ -433,6 +455,13 @@ mod board {
             record: BoardCard::new(card, column, title),
             before: before.map(Id::new),
         }
+    }
+
+    /// `COE-037`, `COE-038`, for boards.
+    #[test]
+    fn coe038_messages_of_a_board_have_a_limit() {
+        let new = |n: usize| named(&format!("n{n}"), "one", "new", None);
+        has_messages_of_200(&board(), new, show);
     }
 
     /// `COE-019`: moves of different cards both count; of one card the last move counts.

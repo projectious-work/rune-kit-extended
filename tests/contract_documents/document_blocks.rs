@@ -156,6 +156,32 @@ fn dbl003_depth_and_items_are_limited() {
     limits.embed_depth = 2;
     let found = ChartBlock::read(CHART, &limits);
     assert_eq!(fault(found), BlockFault::Limit("embed_depth"));
+    limits.embed_depth = 4;
+    assert!(ChartBlock::read(CHART, &limits).is_ok(), "it is 4 deep");
+}
+
+/// `DBL-003`, J3: a block with exactly `embed_items` items is read, one with more is refused. The contract does not say
+/// what else than values counts, so the test looks for the count of the chart first. One more month is one more value
+/// in two lists.
+#[test]
+fn dbl003_a_block_at_embed_items_is_read() {
+    let read = |source: &str, items: usize| {
+        let mut limits = EmbedLimits::default();
+        limits.embed_items = items;
+        ChartBlock::read(source, &limits)
+    };
+    let full = (1..1_000).find(|items| read(CHART, *items).is_ok());
+    let full = full.expect("the chart has less than 1,000 items");
+    assert!(full >= 3, "at least its three values count");
+    assert_eq!(
+        fault(read(CHART, full - 1)),
+        BlockFault::Limit("embed_items")
+    );
+    let longer = CHART
+        .replace(r#""Mar""#, r#""Mar","Apr""#)
+        .replace("[1,2,3]", "[1,2,3,4]");
+    assert_eq!(fault(read(&longer, full)), BlockFault::Limit("embed_items"));
+    assert!(read(&longer, full + 2).is_ok());
 }
 
 /// `DBL-003`, J3: a text of nothing but opened brackets ends with a refusal and not with a stop.
@@ -498,7 +524,7 @@ fn dbl012_a_far_block_builds_no_body() {
     assert_eq!(BODIES.with(std::cell::Cell::get), 0);
     assert!(!support::has(&mut rt, "Pressed 0 times note far"));
     for _ in 0..40 {
-        rt.wheel(500.0, 300.0, 2_000.0);
+        rt.wheel(500.0, 300.0, -2_000.0);
         support::settle(&mut rt);
     }
     assert!(support::has(&mut rt, "Pressed 0 times note far"));
@@ -567,7 +593,7 @@ fn dbl013_the_state_of_a_block_outlives_scrolling() {
     };
     assert!(folded(&rt), "Left folds the group");
     assert_eq!(rt.state.numbers, [1], "one event with the number");
-    for by in [3_000.0, -3_000.0] {
+    for by in [-3_000.0, 3_000.0] {
         for _ in 0..5 {
             rt.wheel(500.0, 690.0, by);
             support::settle(&mut rt);
@@ -575,6 +601,56 @@ fn dbl013_the_state_of_a_block_outlives_scrolling() {
         assert!(folded(&rt));
     }
     assert!(!shows(&rt, "Walls"), "the plan is drawn as it was left");
+}
+
+/// What the chart shows, with the places from its caption on, while nothing has the focus.
+fn chart_look(rt: &mut Runtime<Host>) -> Vec<String> {
+    rt.update(|_, tx| tx.blur());
+    support::settle(rt);
+    let all = rt.elements();
+    let top = |words: &str| {
+        let found = all.iter().find(|e| e.text.as_deref() == Some(words));
+        found.unwrap_or_else(|| panic!("{words} is drawn")).rect[1]
+    };
+    let (start, end) = (top("Sales by month"), top("Filler 0."));
+    let inside = all
+        .iter()
+        .filter(|e| !e.exiting && e.rect[1] >= start && e.rect[1] < end);
+    inside
+        .filter_map(|e| {
+            let text = e.text.as_deref()?;
+            let [left, top, width, _] = e.visible;
+            Some(format!("{text} {left:.0} {:.0} {width:.0}", top - start))
+        })
+        .collect()
+}
+
+/// `DBL-013`, J1: the user zooms a chart with the keyboard, scrolls far away and back: the part is as left. `+` zooms
+/// (`core-charts@v2`, `keys`).
+#[test]
+fn dbl013_the_part_of_a_chart_outlives_scrolling() {
+    let source = format!("{}{}", fence("rune-chart", CHART), filler(300));
+    let mut rt = open(&source);
+    let before = chart_look(&mut rt);
+    for _ in 0..20 {
+        support::press(&mut rt, Key::Tab);
+        if support::focused(&rt).ends_with("/plot") {
+            break;
+        }
+    }
+    assert!(support::focused(&rt).ends_with("/plot"));
+    support::type_text(&mut rt, "+++");
+    let zoomed = chart_look(&mut rt);
+    assert_ne!(zoomed, before, "the chart shows another part");
+    for by in [-3_000.0, 3_000.0] {
+        for _ in 0..5 {
+            rt.wheel(500.0, 690.0, by);
+            support::settle(&mut rt);
+        }
+        let is_there = drawn(&rt).iter().any(|t| t == "Filler 0.");
+        assert_eq!(is_there, by > 0.0, "far away, then back");
+    }
+    assert_eq!(chart_look(&mut rt), zoomed);
 }
 
 /// Presses Tab until the focus is in the tree grid of the plan.
@@ -670,6 +746,82 @@ fn dbl016_an_input_for_a_block_that_is_gone_changes_nothing() {
     assert_eq!(rt.state.doc.block::<Note>(0).unwrap().pressed, 0);
 }
 
+thread_local! {
+    /// How many states of `Counted` there are.
+    static COUNTED: std::cell::Cell<isize> = const { std::cell::Cell::new(0) };
+}
+
+/// The state of a block that counts how many of it there are.
+struct Counted(usize);
+
+impl Counted {
+    fn new(pressed: usize) -> Self {
+        COUNTED.with(|count| count.set(count.get() + 1));
+        Self(pressed)
+    }
+}
+
+impl Clone for Counted {
+    fn clone(&self) -> Self {
+        Self::new(self.0)
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        // The count may be gone at the end of the thread.
+        let _ = COUNTED.try_with(|count| count.set(count.get() - 1));
+    }
+}
+
+/// `DBL-016`: for inputs to forty blocks that are gone at most one state of their type is kept.
+#[test]
+fn dbl016_late_inputs_keep_at_most_one_state() {
+    type Late = Box<dyn Fn(&mut Host)>;
+    thread_local! {
+        static LATE: std::cell::RefCell<Vec<Late>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    fn holding(s: &Host, _: &mut Cx<Host>) -> El {
+        let blocks = BlockViews::new(get, get_mut).draw::<Counted>("rune-count", |place, _| {
+            let get_mut = place.get_mut.clone();
+            LATE.with(|late| {
+                let input: Late = Box::new(move |s: &mut Host| get_mut(s).0 += 1);
+                late.borrow_mut().push(input);
+            });
+            BlockFace {
+                caption: String::from("caption"),
+                summary: String::from("summary"),
+                focus: None,
+                height: None,
+                body: Box::new(|| text("body")),
+            }
+        });
+        let view: DocumentView<Host> = DocumentView::new().blocks(blocks);
+        page(vec![rest(view.build(&s.doc, &light()))])
+    }
+    let mut doc = DocumentState::new("doc");
+    doc.set_kinds(BlockKinds::new(100).kind("rune-count", |_, _| Ok(Counted::new(0))));
+    let limits = DocumentLimits::default();
+    let source: String = (0..40)
+        .map(|n| fence("rune-count", &format!("count {n}")))
+        .collect();
+    doc.set_source(source, &limits).unwrap();
+    let numbers = Vec::new();
+    let mut rt = window(Host { doc, numbers }, holding);
+    rt.state.doc.set_source("No block.", &limits).unwrap();
+    support::settle(&mut rt);
+    let late = LATE.with(std::cell::RefCell::take);
+    assert!(late.len() > 1, "several blocks were drawn");
+    let before = COUNTED.with(std::cell::Cell::get);
+    for input in &late {
+        input(&mut rt.state);
+    }
+    support::settle(&mut rt);
+    let after = COUNTED.with(std::cell::Cell::get);
+    assert!(after <= before + 1, "{before} states became {after}");
+    assert!(shows(&rt, "No block.") && !shows(&rt, "caption"));
+}
+
 /// `DBL-017`: the rows of a plan take at most `embed_height`, and a plan with fewer rows takes less.
 #[test]
 fn dbl017_a_plan_is_as_high_as_its_rows_up_to_a_limit() {
@@ -718,7 +870,7 @@ fn dbl018_the_wheel_scrolls_the_document_and_a_drag_selects_nothing() {
     );
     let mut rt = open(&source);
     rt.pointer_move(at.0, at.1);
-    rt.wheel(at.0, at.1, 100.0);
+    rt.wheel(at.0, at.1, -100.0);
     support::settle(&mut rt);
     assert!(
         (caption(&rt) - top).abs() > 20.0,

@@ -224,7 +224,7 @@ fn txc006_a_formula_is_marked_over_its_height() {
     );
 }
 
-/// `TXC-006`: the same for a formula within a text.
+/// `TXC-006`: a text with a formula in it: the middle of the selected line has the color, on the words and between them.
 #[test]
 fn txc006_a_text_is_marked_in_the_color_of_the_theme() {
     let mut rt = open("Words and $\\frac{a}{b}$ here.", true);

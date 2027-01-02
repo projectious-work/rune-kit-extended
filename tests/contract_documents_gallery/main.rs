@@ -78,9 +78,10 @@ const CONTROLS: [&str; 16] = [
 /// `not_selected.canvas`: on these pages a drag moves the objects. Title and sentence are tested there too.
 const CANVAS: [&str; 2] = ["canvas", "whiteboard"];
 
-/// `not_selected.rune`: each other text that cannot be selected, by page and words, because a component or a diagram of Rune
-/// draws it without a way to say so (`TXC-010`: "name each other text").
-const RUNE_DRAWS: [(&str, &str); 0] = [];
+/// `not_selected.rune` and `not_selected.controls`: each other text that cannot be selected, by page and words: what a
+/// component or a diagram of Rune draws without a way to say so, and names in a legend or a list of parts that can be
+/// pressed, which may be selected but need not (`TXC-010`: "name each other text").
+const NAMED: [(&str, &str); 0] = [];
 
 fn frames(rt: &mut Runtime<Gallery>, count: usize) {
     for _ in 0..count {
@@ -187,22 +188,82 @@ fn can_be_selected(
     is_chosen(rt, text)
 }
 
-/// The texts of a page that cannot be selected. What needs clicks to find out is tried last, because they may change the page.
+/// The outermost part of the window that scrolls up and down: its visible place and a key in it, by which the window tells
+/// how far it is. Nothing if the page does not scroll.
+fn scroller(rt: &Runtime<Gallery>) -> Option<([f32; 4], String)> {
+    let all = rt.elements();
+    let outer = |mut at: usize| {
+        let mut found = None;
+        loop {
+            if all[at].scroll_axes[1] {
+                found = Some(at);
+            }
+            match all[at].parent {
+                Some(next) => at = next,
+                None => return found,
+            }
+        }
+    };
+    let area = |at: usize| all[at].visible[2] * all[at].visible[3];
+    let scrolling = (0..all.len()).filter(|at| !all[*at].exiting && outer(*at) == Some(*at));
+    let widest = scrolling.max_by(|a, b| area(*a).total_cmp(&area(*b)))?;
+    // The nearest part around the key must be this one and not another in it.
+    let nearest = |mut at: usize| loop {
+        if all[at].scroll_axes[1] || all[at].scroll_axes[0] {
+            return at;
+        }
+        match all[at].parent {
+            Some(next) => at = next,
+            None => return at,
+        }
+    };
+    let key = (0..all.len())
+        .filter(|at| nearest(*at) == widest)
+        .find_map(|at| all[at].key.clone());
+    let key = key.expect("something in the part that scrolls has a key");
+    Some((all[widest].visible, key))
+}
+
+/// Turns the wheel once and says whether there was more to see. A drawing may take the wheel for itself, so the pointer
+/// tries several places. It fails when the page has more and does not move.
+fn goes_on(rt: &mut Runtime<Gallery>, page: &str) -> bool {
+    let Some(([left, top, width, height], key)) = scroller(rt) else {
+        return false;
+    };
+    let offset = |rt: &Runtime<Gallery>| rt.scroll_offset_f64(&key).map_or(0.0, |(_, y)| y);
+    let end = rt.scroll_max_f64(&key).map_or(0.0, |(_, y)| y);
+    let before = offset(rt);
+    if before >= end - 1.0 {
+        return false;
+    }
+    for y in [0.5, 0.1, 0.9] {
+        for x in [0.6, 0.01, 0.99, 0.3] {
+            let at = (left + width * x, top + height * y);
+            rt.pointer_move(at.0, at.1);
+            rt.wheel(at.0, at.1, -height * 0.8);
+            frames(rt, 12);
+            if offset(rt) > before + 0.5 {
+                return true;
+            }
+        }
+    }
+    panic!("{page} stays at {before} of {end}");
+}
+
+/// The texts of a page that cannot be selected, from its top to its end. What needs clicks to find out is tried last, because they may change the page.
 fn refused(rt: &mut Runtime<Gallery>, page: Page) -> Vec<String> {
     let id = page.id();
     open(rt, page);
     let mut known: HashSet<String> = HashSet::new();
     let mut refused = Vec::new();
-    for _ in 0..12 {
+    let mut steps = 0;
+    loop {
         let fresh: Vec<_> = texts(rt)
             .into_iter()
             .filter(|(text, _)| known.insert(text.clone()))
             .collect();
-        if fresh.is_empty() {
-            break;
-        }
         for (text, place) in fresh {
-            if RUNE_DRAWS.contains(&(id, text.as_str())) {
+            if NAMED.contains(&(id, text.as_str())) {
                 continue;
             }
             if !can_be_selected(rt, &text, place) {
@@ -212,10 +273,12 @@ fn refused(rt: &mut Runtime<Gallery>, page: Page) -> Vec<String> {
                 open(rt, page);
             }
         }
-        rt.wheel(SIZE.0 * 0.6, SIZE.1 / 2.0, SIZE.1 * 0.8);
-        frames(rt, 12);
+        if !goes_on(rt, id) {
+            return refused;
+        }
+        steps += 1;
+        assert!(steps < 100, "the end of {id} is not reached");
     }
-    refused
 }
 
 /// The pages of this library. Those of Rune's standard components show what Rune draws.
