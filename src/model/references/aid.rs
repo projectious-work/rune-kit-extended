@@ -123,7 +123,7 @@ impl References {
         {
             return aid.done();
         }
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if line
             .replace("$$", "")
             .replace(r"\$", "")

@@ -3,7 +3,7 @@
 use rune::{El, col, row, text};
 use rune_kit::Kit;
 
-#[cfg(feature = "embeds")]
+#[cfg(feature = "document-embeds")]
 use super::chart::block_picture;
 use super::chart::picture;
 use super::{Change, ChartState, DonutState, SlopeState, Sparkline};
@@ -98,7 +98,7 @@ fn paused() -> Result<ChartState, ModelError> {
 }
 
 /// The chart of a data block, without handlers, in a plot of `plot` points.
-#[cfg(feature = "embeds")]
+#[cfg(feature = "document-embeds")]
 pub(in crate::view) fn story_block_chart(mut state: ChartState, plot: [f32; 2], kit: &Kit) -> El {
     let [width, height] = plot;
     state.plot_mut().apply(PlotInput::Resize {
@@ -149,7 +149,7 @@ fn shown<T>(state: Result<T, ModelError>, picture: impl FnOnce(T) -> El) -> El {
 }
 
 /// A quarter as a calendar, with days without a value, for the stories.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 pub(in crate::view) fn story_days(kit: &Kit) -> El {
     use super::calendar::{CalendarHeatmapState, picture};
     use crate::model::chart::DayValues;

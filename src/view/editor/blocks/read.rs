@@ -42,7 +42,7 @@ pub fn read_blocks(markdown: &str) -> ReadBlocks {
             simplified: true,
         };
     }
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     if let Some(masked) = Masked::new(markdown)
         && let Some(read) = read(markdown, &masked.text, &masked)
     {
@@ -186,13 +186,13 @@ impl Words {
     }
 }
 
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 fn with_formulas(text: RichText, formulas: &[Range<usize>]) -> RichText {
     text.with_formulas(formulas)
 }
 
 /// Without `math` a dollar sign is one.
-#[cfg(not(feature = "math"))]
+#[cfg(not(feature = "formulas"))]
 fn with_formulas(text: RichText, _: &[Range<usize>]) -> RichText {
     text
 }

@@ -19,40 +19,198 @@ rev = "4b16202f08c9851eb5c7b571f197b0fe1545ee4e"
 tag = "v1.0.0"
 
 [features]
+full = { rune_kit = ["code-editor", "extra-widgets", "markdown", "media-viewer", "menu", "mermaid", "node-graph", "shell-layout", "swipe-row", "table", "wheel-picker", "zoom-pan"] }
 patterns = { rune_kit = ["menu"] }
-workbench = { rune_kit = ["menu", "shell-layout"] }
-data-grid = { rune_kit = ["menu", "table"] }
-charts-core = { rune_kit = ["menu"] }
-charts-financial = { rune_kit = ["menu"] }
-charts-statistical = { rune_kit = ["menu"] }
-charts-network = { rune_kit = ["menu"] }
-planning = { rune_kit = ["menu", "table"] }
-document-view = { rune_kit = ["markdown", "menu"] }
-diagrams = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
-embeds = { rune_kit = ["markdown", "menu", "table"] }
-export = { rune_kit = ["menu"] }
-charts-special = { rune_kit = ["menu"] }
+patterns-base = { rune_kit = ["menu"] }
+access-list = { rune_kit = ["menu"] }
+action-approval = { rune_kit = ["menu"] }
+breadcrumbs = { rune_kit = ["menu"] }
+command-palette = { rune_kit = ["menu"] }
+conflict-list = { rune_kit = ["menu"] }
+connection-status = { rune_kit = ["menu"] }
+file-drop = { rune_kit = ["menu"] }
+forms = { rune_kit = ["menu"] }
+kanban-board = { rune_kit = ["menu"] }
+number-input = { rune_kit = ["menu"] }
+pagination = { rune_kit = ["menu"] }
+permission-notice = { rune_kit = ["menu"] }
+property-inspector = { rune_kit = ["menu"] }
+record-picker = { rune_kit = ["menu"] }
+save-status = { rune_kit = ["menu"] }
+session-expired = { rune_kit = ["menu"] }
+source-editor = { rune_kit = ["menu"] }
+stepper = { rune_kit = ["menu"] }
+tag-input = { rune_kit = ["menu"] }
+transfer-list = { rune_kit = ["menu"] }
+tree-picker = { rune_kit = ["menu"] }
+version-history = { rune_kit = ["menu"] }
 special-inputs = { rune_kit = ["menu"] }
-mobile = { rune_kit = ["extra-widgets", "menu", "swipe-row", "wheel-picker"] }
-node-editor = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
-drawings = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+special-inputs-base = { rune_kit = ["menu"] }
+barcodes = { rune_kit = ["menu"] }
+masked-input = { rune_kit = ["menu"] }
+rating = { rune_kit = ["menu"] }
+signature-pad = { rune_kit = ["menu"] }
+workbench = { rune_kit = ["menu", "shell-layout"] }
+workbench-base = { rune_kit = ["menu", "shell-layout"] }
+dashboard = { rune_kit = ["menu", "shell-layout"] }
+docking = { rune_kit = ["menu", "shell-layout"] }
+ribbon = { rune_kit = ["menu", "shell-layout"] }
+data-grid = { rune_kit = ["menu", "table"] }
+data-grid-base = { rune_kit = ["menu", "table"] }
+bulk-actions = { rune_kit = ["menu", "table"] }
+entry-table = { rune_kit = ["menu", "table"] }
+filter-builder = { rune_kit = ["menu", "table"] }
+grid-controls = { rune_kit = ["menu", "table"] }
+grid-table = { rune_kit = ["menu", "table"] }
+pivot-tables = { rune_kit = ["menu", "table"] }
+saved-views = { rune_kit = ["menu", "table"] }
+charts-core = { rune_kit = ["menu"] }
+charts-base = { rune_kit = ["menu"] }
+donut-chart = { rune_kit = ["menu"] }
+index-chart = { rune_kit = ["menu"] }
+series-chart = { rune_kit = ["menu"] }
+slope-chart = { rune_kit = ["menu"] }
+sparklines = { rune_kit = ["menu"] }
+charts-financial = { rune_kit = ["menu"] }
+financial-chart = { rune_kit = ["menu"] }
+charts-statistical = { rune_kit = ["menu"] }
+charts-statistical-base = { rune_kit = ["menu"] }
+calendar-heatmap = { rune_kit = ["menu"] }
+delivery-charts = { rune_kit = ["menu"] }
+statistical-chart = { rune_kit = ["menu"] }
+charts-network = { rune_kit = ["menu"] }
+charts-network-base = { rune_kit = ["menu"] }
+hierarchy-chart = { rune_kit = ["menu"] }
+sankey-chart = { rune_kit = ["menu"] }
+charts-special = { rune_kit = ["menu"] }
+charts-special-base = { rune_kit = ["menu"] }
+chart-builder = { rune_kit = ["menu"] }
+distribution-chart = { rune_kit = ["menu"] }
+dumbbell-chart = { rune_kit = ["menu"] }
+event-chart = { rune_kit = ["menu"] }
+field-chart = { rune_kit = ["menu"] }
+funnel-chart = { rune_kit = ["menu"] }
+gauge-chart = { rune_kit = ["menu"] }
+hexbin-chart = { rune_kit = ["menu"] }
+horizon-chart = { rune_kit = ["menu"] }
+marimekko-chart = { rune_kit = ["menu"] }
+multivariate-chart = { rune_kit = ["menu"] }
+pie-chart = { rune_kit = ["menu"] }
+polar-chart = { rune_kit = ["menu"] }
+radar-chart = { rune_kit = ["menu"] }
+smith-chart = { rune_kit = ["menu"] }
+tally-chart = { rune_kit = ["menu"] }
+ternary-chart = { rune_kit = ["menu"] }
+vector-chart = { rune_kit = ["menu"] }
+xy-chart = { rune_kit = ["menu"] }
 maps = { rune_kit = ["menu"] }
-chess = { rune_kit = ["menu"] }
-chemistry = { rune_kit = ["menu"] }
+map-view = { rune_kit = ["menu"] }
+planning = { rune_kit = ["menu", "table"] }
+planning-base = { rune_kit = ["menu", "table"] }
+capacity-plan = { rune_kit = ["menu", "table"] }
+gantt = { rune_kit = ["menu", "table"] }
+plan-calendar = { rune_kit = ["menu", "table"] }
+portfolio = { rune_kit = ["menu", "table"] }
+resource-plan = { rune_kit = ["menu", "table"] }
+roadmap = { rune_kit = ["menu", "table"] }
+task-network = { rune_kit = ["menu", "table"] }
 scheduling = { rune_kit = ["menu", "table"] }
-exchange = { rune_kit = ["menu", "table"] }
-print = { rune_kit = ["menu"] }
-editors = { rune_kit = ["code-editor", "markdown", "menu"] }
-viewers = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
-notices = { rune_kit = ["menu"] }
-assistant = { rune_kit = ["markdown", "menu"] }
-operations = { rune_kit = ["menu"] }
-canvas = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
-math = { rune_kit = ["menu"] }
-algorithms = { rune_kit = ["menu"] }
-biology = { rune_kit = ["menu"] }
+scheduling-base = { rune_kit = ["menu", "table"] }
+resource-booking = { rune_kit = ["menu", "table"] }
+schedule-calendar = { rune_kit = ["menu", "table"] }
+document-view = { rune_kit = ["markdown", "menu"] }
+document-reader = { rune_kit = ["markdown", "menu"] }
 bibliography = { rune_kit = ["markdown", "menu"] }
+citations = { rune_kit = ["markdown", "menu"] }
+embeds = { rune_kit = ["markdown", "menu", "table"] }
+document-embeds = { rune_kit = ["markdown", "menu", "table"] }
+editors = { rune_kit = ["code-editor", "markdown", "menu"] }
+editors-base = { rune_kit = ["code-editor", "markdown", "menu"] }
+block-editor = { rune_kit = ["code-editor", "markdown", "menu"] }
+markdown-editor = { rune_kit = ["code-editor", "markdown", "menu"] }
+assistant = { rune_kit = ["markdown", "menu"] }
+ai-conversation = { rune_kit = ["markdown", "menu"] }
+diagrams = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+diagrams-base = { rune_kit = ["menu", "zoom-pan"] }
+mermaid-diagrams = { rune_kit = ["menu", "mermaid", "zoom-pan"] }
+node-graph = { rune_kit = ["menu", "node-graph", "zoom-pan"] }
+node-editor = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+node-editor-base = { rune_kit = ["menu", "zoom-pan"] }
+flow-editor = { rune_kit = ["menu", "node-graph", "zoom-pan"] }
+graph-editing = { rune_kit = ["menu", "node-graph", "zoom-pan"] }
+network-map = { rune_kit = ["menu", "zoom-pan"] }
+topology = { rune_kit = ["menu", "zoom-pan"] }
+tree-diagram = { rune_kit = ["menu", "zoom-pan"] }
+drawings = { rune_kit = ["menu", "mermaid", "node-graph", "zoom-pan"] }
+drawings-base = { rune_kit = ["menu", "zoom-pan"] }
+automata = { rune_kit = ["menu", "zoom-pan"] }
+bit-fields = { rune_kit = ["menu", "zoom-pan"] }
+circuits = { rune_kit = ["menu", "zoom-pan"] }
+commutative-diagrams = { rune_kit = ["menu", "zoom-pan"] }
+entity-diagrams = { rune_kit = ["menu", "zoom-pan"] }
+feynman-diagrams = { rune_kit = ["menu", "zoom-pan"] }
+geometry = { rune_kit = ["menu", "zoom-pan"] }
+logic-diagrams = { rune_kit = ["menu", "zoom-pan"] }
+mind-maps = { rune_kit = ["menu", "zoom-pan"] }
+petri-nets = { rune_kit = ["menu", "zoom-pan"] }
+process-chains = { rune_kit = ["menu", "zoom-pan"] }
+proofs = { rune_kit = ["menu", "zoom-pan"] }
+quantum-circuits = { rune_kit = ["menu", "zoom-pan"] }
+set-diagrams = { rune_kit = ["menu", "zoom-pan"] }
+syntax-diagrams = { rune_kit = ["menu", "zoom-pan"] }
+tikz = { rune_kit = ["menu", "zoom-pan"] }
+timing-diagrams = { rune_kit = ["menu", "zoom-pan"] }
+algorithms = { rune_kit = ["menu"] }
+pseudocode = { rune_kit = ["menu"] }
+math = { rune_kit = ["menu"] }
+formulas = { rune_kit = ["menu"] }
+biology = { rune_kit = ["menu"] }
+biology-base = { rune_kit = ["menu"] }
+alignments = { rune_kit = ["menu"] }
+membrane-proteins = { rune_kit = ["menu"] }
+pedigrees = { rune_kit = ["menu"] }
+phylogenies = { rune_kit = ["menu"] }
+chemistry = { rune_kit = ["menu"] }
+chemical-formulas = { rune_kit = ["menu"] }
+chess = { rune_kit = ["menu"] }
+chess-board = { rune_kit = ["menu"] }
 chords = { rune_kit = ["menu"] }
+chord-sheets = { rune_kit = ["menu"] }
+viewers = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+viewers-base = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+carousel = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+file-manager = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+image-compare = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+image-editor = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+json-tree = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+page-view = { rune_kit = ["media-viewer", "menu", "zoom-pan"] }
+notices = { rune_kit = ["menu"] }
+notices-base = { rune_kit = ["menu"] }
+activity-history = { rune_kit = ["menu"] }
+guided-tour = { rune_kit = ["menu"] }
+notice-center = { rune_kit = ["menu"] }
+quick-start = { rune_kit = ["menu"] }
+operations = { rune_kit = ["menu"] }
+operations-base = { rune_kit = ["menu"] }
+log-view = { rune_kit = ["menu"] }
+resource-catalog = { rune_kit = ["menu"] }
+status-card = { rune_kit = ["menu"] }
+canvas = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+free-canvas = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+canvas-comments = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+canvas-create = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+canvas-library = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+canvas-poker = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+canvas-session = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+canvas-slides = { rune_kit = ["extra-widgets", "menu", "zoom-pan"] }
+mobile = { rune_kit = ["extra-widgets", "menu", "swipe-row", "wheel-picker"] }
+mobile-shell = { rune_kit = ["extra-widgets", "menu", "swipe-row", "wheel-picker"] }
+export = { rune_kit = ["menu"] }
+file-export = { rune_kit = ["menu"] }
+exchange = { rune_kit = ["menu", "table"] }
+project-files = { rune_kit = ["menu", "table"] }
+print = { rune_kit = ["menu"] }
+print-view = { rune_kit = ["menu"] }
 stories = { rune_kit = [] }
 theme-projectious = { rune_kit = [] }
 themes = { rune_kit = [] }

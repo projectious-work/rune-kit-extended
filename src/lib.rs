@@ -8,6 +8,20 @@
 //! same ones.
 
 #![forbid(unsafe_code)]
+// The parts share helpers, and a build with a few parts leaves some of them unused. A build with
+// every part finds what nothing uses.
+#![cfg_attr(
+    not(feature = "full"),
+    allow(
+        dead_code,
+        irrefutable_let_patterns,
+        unreachable_patterns,
+        unused_imports,
+        unused_macros,
+        unused_mut,
+        unused_variables
+    )
+)]
 
 pub mod model;
 pub mod view;

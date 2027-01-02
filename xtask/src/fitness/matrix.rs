@@ -2,7 +2,7 @@
 //! all features, and a feature's dependency tree holds only what it needs (`RKA-007`, `RKA-008`).
 
 use super::{Ctx, Outcome, Violation};
-use crate::catalog::THEME;
+use crate::catalog::{Feature, THEME};
 use std::process::Command;
 
 /// Cargo in the checked root. Every command passes `--locked`, so that a fitness run never rewrites
@@ -62,10 +62,9 @@ fn check(ctx: &Ctx, args: &[&str]) -> Result<Vec<String>, String> {
     Ok(problems)
 }
 
-/// Whether `package` is in the normal dependency tree with `feature` alone, down to `depth` levels
-/// below the crate, or anywhere without a depth.
-fn tree_has(ctx: &Ctx, feature: &str, package: &str, depth: Option<u8>) -> Result<bool, String> {
-    let depth = depth.map(|d| format!("--depth={d}"));
+/// The normal dependency tree with `feature` alone: the depth below the crate and the name of each
+/// package.
+fn tree(ctx: &Ctx, feature: &str) -> Result<Vec<(usize, String)>, String> {
     let out = cargo(ctx)
         .args([
             "tree",
@@ -76,12 +75,11 @@ fn tree_has(ctx: &Ctx, feature: &str, package: &str, depth: Option<u8>) -> Resul
             "-e",
             "normal",
             "--prefix",
-            "none",
+            "depth",
             "--no-default-features",
             "--features",
             feature,
         ])
-        .args(depth)
         .output()
         .map_err(|e| format!("cargo tree: {e}"))?;
     if !out.status.success() {
@@ -92,8 +90,17 @@ fn tree_has(ctx: &Ctx, feature: &str, package: &str, depth: Option<u8>) -> Resul
     }
     Ok(String::from_utf8_lossy(&out.stdout)
         .lines()
-        .any(|l| l.starts_with(&format!("{package} v"))))
+        .filter_map(|line| {
+            let name = line.trim_start_matches(|c: char| c.is_ascii_digit());
+            let depth = line[..line.len() - name.len()].parse().ok()?;
+            Some((depth, name.split(" v").next()?.to_string()))
+        })
+        .collect())
 }
+
+/// The features of this kind of use stand across the others: export, formulas and stored settings
+/// add code to most parts, so each part is also checked together with them (`RKA-104`).
+const ACROSS: [&str; 3] = ["file-export", "formulas", "serde"];
 
 /// `feature-matrix`.
 pub fn feature_matrix(ctx: &Ctx) -> Outcome {
@@ -101,17 +108,17 @@ pub fn feature_matrix(ctx: &Ctx) -> Outcome {
     if !linked.is_empty() {
         return Ok(linked);
     }
+    let features = &ctx.catalog.features;
     let mut sets: Vec<(String, Vec<String>)> =
         vec![("no features".into(), vec!["--no-default-features".into()])];
-    for f in &ctx.catalog.features {
-        sets.push((
-            format!("feature {}", f.name),
-            vec![
-                "--no-default-features".into(),
-                "--features".into(),
-                f.name.clone(),
-            ],
-        ));
+    let alone = |names: String| vec!["--no-default-features".into(), "--features".into(), names];
+    for f in features {
+        sets.push((format!("feature {}", f.name), alone(f.name.clone())));
+    }
+    let across = ACROSS.iter().all(|a| features.iter().any(|f| f.name == *a));
+    for f in features.iter().filter(|f| across && is_part(f)) {
+        let names = format!("{},{}", f.name, ACROSS.join(","));
+        sets.push((format!("features {names}"), alone(names)));
     }
     sets.push(("all features".into(), vec!["--all-features".into()]));
     let mut out = Vec::new();
@@ -121,64 +128,59 @@ pub fn feature_matrix(ctx: &Ctx) -> Outcome {
             out.push(Violation::general(format!("with {label}: {p}")));
         }
     }
-    for f in &ctx.catalog.features {
-        let compiled = ctx.catalog.compiled_with(&f.name);
-        let needs_jiff = compiled.contains("model.time");
-        // Rune Kit's mermaid feature enables its markdown feature.
-        let needs_markdown = ctx.catalog.closure(&f.name).iter().any(|g| {
-            ctx.catalog.features.iter().any(|d| {
-                &d.name == g
-                    && d.rune_kit_features
-                        .iter()
-                        .any(|k| k == "markdown" || k == "mermaid")
-            })
-        });
-        if tree_has(ctx, &f.name, "jiff", None)? != needs_jiff {
+    for f in features {
+        dependencies(ctx, f, &mut out)?;
+    }
+    Ok(out)
+}
+
+/// Whether the feature is a part that a host chooses: not what parts share, and not an area, which
+/// only turns on its parts.
+fn is_part(f: &Feature) -> bool {
+    let area = f.modules.is_empty() && f.enables.len() > 1;
+    !area && !f.name.ends_with("-base") && !ACROSS.contains(&f.name.as_str())
+}
+
+/// Whether the tree of a feature holds what it needs and nothing else (`RKA-008`).
+fn dependencies(ctx: &Ctx, f: &Feature, out: &mut Vec<Violation>) -> Result<(), String> {
+    let tree = tree(ctx, &f.name)?;
+    let closure = ctx.catalog.closure(&f.name);
+    let on: Vec<&Feature> = ctx
+        .catalog
+        .features
+        .iter()
+        .filter(|d| closure.contains(&d.name))
+        .collect();
+    let own = |name: &str| on.iter().any(|d| d.dependencies.iter().any(|x| x == name));
+    // Rune Kit's mermaid feature enables its markdown feature.
+    let markdown = on.iter().any(|d| {
+        let mut kit = d.rune_kit_features.iter();
+        kit.any(|k| k == "markdown" || k == "mermaid")
+    });
+    let compiled = ctx.catalog.compiled_with(&f.name);
+    // Rune reads its own fonts and may use serde itself, so only the crate's own dependencies count.
+    for (name, needed, direct) in [
+        ("jiff", compiled.contains("model.time"), false),
+        (THEME, own(THEME), false),
+        ("rune-markdown", markdown || own("rune-markdown"), false),
+        ("rune-font", own("rune-font"), true),
+        ("serde", closure.contains("serde"), true),
+    ] {
+        let has = tree
+            .iter()
+            .any(|(depth, package)| package == name && (!direct || *depth == 1));
+        if has != needed {
             out.push(Violation::general(format!(
-                "feature {}: jiff must {}be in the tree",
+                "feature {}: {name} must {}be {}",
                 f.name,
-                if needs_jiff { "" } else { "not " }
-            )));
-        }
-        let needs_theme = ctx.catalog.closure(&f.name).iter().any(|g| {
-            let mut all = ctx.catalog.features.iter();
-            all.any(|d| &d.name == g && d.dependencies.iter().any(|x| x == THEME))
-        });
-        if tree_has(ctx, &f.name, THEME, None)? != needs_theme {
-            out.push(Violation::general(format!(
-                "feature {}: {THEME} must {}be in the tree",
-                f.name,
-                if needs_theme { "" } else { "not " }
-            )));
-        }
-        if tree_has(ctx, &f.name, "rune-markdown", None)? != needs_markdown {
-            out.push(Violation::general(format!(
-                "feature {}: rune-markdown must {}be in the tree",
-                f.name,
-                if needs_markdown { "" } else { "not " }
-            )));
-        }
-        // Rune reads its own fonts, so only the crate's own dependencies count.
-        let needs_font = ctx.catalog.closure(&f.name).iter().any(|g| {
-            let mut all = ctx.catalog.features.iter();
-            all.any(|d| &d.name == g && d.dependencies.iter().any(|x| x == "rune-font"))
-        });
-        if tree_has(ctx, &f.name, "rune-font", Some(1))? != needs_font {
-            out.push(Violation::general(format!(
-                "feature {}: rune-font must {}be a direct dependency",
-                f.name,
-                if needs_font { "" } else { "not " }
-            )));
-        }
-        // Rune may use serde itself, so only the crate's own dependencies count.
-        let needs_serde = ctx.catalog.closure(&f.name).contains("serde");
-        if tree_has(ctx, &f.name, "serde", Some(1))? != needs_serde {
-            out.push(Violation::general(format!(
-                "feature {}: serde must {}be a direct dependency",
-                f.name,
-                if needs_serde { "" } else { "not " }
+                if needed { "" } else { "not " },
+                if direct {
+                    "a direct dependency"
+                } else {
+                    "in the tree"
+                }
             )));
         }
     }
-    Ok(out)
+    Ok(())
 }

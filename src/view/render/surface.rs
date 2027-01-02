@@ -7,7 +7,7 @@ use std::rc::Rc;
 use rune::{El, Tx, canvas, col, el, memo, row, text};
 use rune_kit::Kit;
 
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 use super::input::wire_by;
 use super::input::{Fingers, wire};
 use super::labels::{Edge, Label, Numbers, place};
@@ -45,7 +45,7 @@ pub enum LabelPlace {
 }
 
 /// What stands right of a [`PlotSurface`] with labels beside it.
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 #[derive(Clone, Default)]
 enum AtRight {
     #[default]
@@ -64,7 +64,7 @@ struct Ticked {
     /// The labels of the second y axis.
     second: Vec<Label>,
     /// The width of the widest y label.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     widest: f32,
     /// The room left of the plot that the y labels take.
     left: f32,
@@ -147,18 +147,18 @@ pub struct PlotSurface<'a> {
     /// How the labels of the x axis are written, if not like those of both.
     x_format: Option<FormatX>,
     /// Rectangles in colors of their own, drawn above the overlay and below the marks.
-    #[cfg(feature = "charts-statistical")]
+    #[cfg(feature = "charts-statistical-base")]
     fills: Vec<([f32; 4], rune::Color)>,
     /// Drawn above the overlay.
     marks: Vec<Primitive>,
     /// Texts above all, in the area itself, so that the pointer on one is still on the plot.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     words: Vec<El>,
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     cursor: Option<rune::Cursor>,
     /// The least room of the y labels, so that surfaces above each other line up.
     least_left: f32,
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     at_right: AtRight,
 }
 
@@ -178,15 +178,15 @@ impl<'a> PlotSurface<'a> {
             place: LabelPlace::default(),
             wheel_within: None,
             x_format: None,
-            #[cfg(feature = "charts-statistical")]
+            #[cfg(feature = "charts-statistical-base")]
             fills: Vec::new(),
             marks: Vec::new(),
-            #[cfg(feature = "charts-core")]
+            #[cfg(feature = "charts-base")]
             words: Vec::new(),
-            #[cfg(feature = "charts-core")]
+            #[cfg(feature = "charts-base")]
             cursor: None,
             least_left: 0.0,
-            #[cfg(feature = "charts-core")]
+            #[cfg(feature = "charts-base")]
             at_right: AtRight::default(),
         }
     }
@@ -203,7 +203,7 @@ impl<'a> PlotSurface<'a> {
     }
 
     /// Like [`PlotSurface::on_input`]; `f` also gets whether a finger did it.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn on_input_by<S: 'static>(
         mut self,
         f: impl Fn(&mut S, PlotInput, bool, &mut Tx) + 'static,
@@ -215,7 +215,7 @@ impl<'a> PlotSurface<'a> {
     }
 
     /// The cursor of a mouse over the plot area.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn cursor(mut self, cursor: Option<rune::Cursor>) -> PlotSurface<'a> {
         self.cursor = cursor;
         self
@@ -224,7 +224,7 @@ impl<'a> PlotSurface<'a> {
     /// Passes the wheel on only while the focus is inside the element with this key, or while a
     /// modifier key is held; otherwise the page around the plot scrolls. Without this the wheel
     /// always belongs to the plot.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn wheel_within(mut self, key: impl Into<String>) -> PlotSurface<'a> {
         self.wheel_within = Some(key.into());
         self
@@ -232,7 +232,7 @@ impl<'a> PlotSurface<'a> {
 
     /// Writes the tick labels of the x axis with `f`, for an axis that needs other texts than
     /// the y axis. It also gets the value of the label before, if there is one.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn x_tick_format(
         mut self,
         f: impl Fn(f64, f64, Axis, Option<f64>) -> String + 'static,
@@ -243,14 +243,14 @@ impl<'a> PlotSurface<'a> {
 
     /// Fills these rectangles, in points of the plot area, with colors from the tokens, above the
     /// overlay and below the marks: a color scale needs more colors than there are roles.
-    #[cfg(feature = "charts-statistical")]
+    #[cfg(feature = "charts-statistical-base")]
     pub(crate) fn fills(mut self, fills: Vec<([f32; 4], rune::Color)>) -> PlotSurface<'a> {
         self.fills = fills;
         self
     }
 
     /// Draws these shapes, in points of the plot area, above the overlay.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn marks(mut self, marks: Vec<Primitive>) -> PlotSurface<'a> {
         self.marks = marks;
         self
@@ -258,14 +258,14 @@ impl<'a> PlotSurface<'a> {
 
     /// Writes these texts, each at its place in points of the plot area, above everything else. The user
     /// can select them, and the plot hears of the pointer as if they were not there.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn words(mut self, words: Vec<El>) -> PlotSurface<'a> {
         self.words = words;
         self
     }
 
     /// Puts the labels of the y axis right of the plot instead of left.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn y_at_right(mut self) -> PlotSurface<'a> {
         self.at_right = AtRight::Labels;
         self
@@ -273,27 +273,27 @@ impl<'a> PlotSurface<'a> {
 
     /// Writes the values of a second y axis right of the plot, at the ticks of the first: `f`
     /// gets the value and the step of that one.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn second_y(mut self, f: impl Fn(f64, f64) -> String + 'static) -> PlotSurface<'a> {
         self.at_right = AtRight::Second(Rc::new(f));
         self
     }
 
     /// The room right of the plot, as wide as the surface has it where nothing is squeezed.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn right(&self, kit: &Kit) -> f32 {
         self.ticked(kit).right
     }
 
     /// The width of the widest y label.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn y_label_width(&self, kit: &Kit) -> f32 {
         self.ticked(kit).widest
     }
 
     /// Gives the y labels at least the room of a label this wide, so that the plot areas of
     /// surfaces above each other start at the same place.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn y_room(mut self, widest: f32) -> PlotSurface<'a> {
         self.least_left = widest;
         self
@@ -351,7 +351,7 @@ impl<'a> PlotSurface<'a> {
             .a11y_hidden()
             .children(vec![self.base(paints), self.overlay(&paints)]);
         let mut root = root;
-        #[cfg(feature = "charts-statistical")]
+        #[cfg(feature = "charts-statistical-base")]
         if !self.fills.is_empty() {
             let drawn = canvas(super::paint::filled(&self.fills));
             root = root.child(layer(drawn, format!("{}/fills", self.key)));
@@ -360,7 +360,7 @@ impl<'a> PlotSurface<'a> {
             let drawn = canvas(shape(&self.marks, self.plot.scene().anchors(), &paints));
             root = root.child(layer(drawn, format!("{}/marks", self.key)));
         }
-        #[cfg(feature = "charts-core")]
+        #[cfg(feature = "charts-base")]
         if !self.words.is_empty() {
             // With a key: what is drawn below them comes and goes while the user selects one.
             let words = el()
@@ -371,7 +371,7 @@ impl<'a> PlotSurface<'a> {
                 .children(std::mem::take(&mut self.words));
             root = root.child(words);
         }
-        #[cfg(feature = "charts-core")]
+        #[cfg(feature = "charts-base")]
         if let Some(cursor) = self.cursor {
             root = root.cursor(cursor);
         }
@@ -518,9 +518,9 @@ impl<'a> PlotSurface<'a> {
 
     /// Whether the labels of the y axis stand right of the plot.
     fn y_stands_right(&self) -> bool {
-        #[cfg(feature = "charts-core")]
+        #[cfg(feature = "charts-base")]
         return matches!(self.at_right, AtRight::Labels);
-        #[cfg(not(feature = "charts-core"))]
+        #[cfg(not(feature = "charts-base"))]
         false
     }
 
@@ -531,7 +531,7 @@ impl<'a> PlotSurface<'a> {
         measure: impl Fn(&str) -> (f32, f32),
         gap: f32,
     ) -> Vec<Label> {
-        #[cfg(feature = "charts-core")]
+        #[cfg(feature = "charts-base")]
         if let AtRight::Second(write) = &self.at_right {
             let scene = self.plot.scene();
             let step = scene.steps().1;
@@ -612,7 +612,7 @@ impl<'a> PlotSurface<'a> {
             x,
             y,
             second,
-            #[cfg(feature = "charts-core")]
+            #[cfg(feature = "charts-base")]
             widest,
             left,
             right,

@@ -6,17 +6,17 @@
 //! `model::export::PdfWriter`, or hands them to the system.
 
 mod document;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 mod formulas;
 mod layout;
 mod page;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod plan;
 mod state;
 mod view;
 
 pub use document::{PrintDocument, PrintPart};
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub use plan::PrintPlan;
 pub use state::{PrintEvent, PrintState};
 pub use view::PrintView;

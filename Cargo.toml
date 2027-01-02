@@ -28,44 +28,232 @@ repository = "https://github.com/projectious-work/rune-kit-extended"
 [lints]
 workspace = true
 
-# Every capability area is a feature; none is on by default (RKA-007). Each enables the Rune Kit
-# features it needs and nothing else (RKA-076).
+# Every part is a feature of its own, and none is on by default (RKA-007, F-165). A name ending in
+# `-base` holds what the parts of an area share; a host never names it. The area names are bundles
+# that turn on all their parts, and `full` turns on everything. Each enables the Rune Kit features it
+# needs and nothing else (RKA-076).
 [features]
 default = []
-patterns = ["rune-kit/menu"]
-workbench = ["patterns", "rune/app-drag", "rune-kit/shell-layout"]
-data-grid = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/table"]
-charts-core = ["patterns", "dep:jiff"]
-charts-financial = ["charts-core"]
-charts-statistical = ["charts-core"]
-charts-network = ["charts-core"]
-planning = ["patterns", "dep:jiff", "rune-kit/table"]
-scheduling = ["planning"]
-document-view = ["patterns", "rune-kit/markdown"]
-diagrams = ["patterns", "rune-kit/mermaid", "rune-kit/node-graph", "rune-kit/zoom-pan"]
-embeds = ["document-view", "charts-core", "planning"]
-export = ["patterns", "dep:jiff", "dep:miniz_oxide", "dep:rune-font"]
-charts-special = ["charts-financial", "charts-network", "charts-statistical"]
-special-inputs = ["patterns", "dep:jiff"]
-mobile = ["patterns", "rune-kit/extra-widgets", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
-node-editor = ["diagrams", "dep:jiff"]
-drawings = ["node-editor"]
-maps = ["charts-core", "dep:serde_json"]
-chess = ["patterns"]
-chemistry = ["patterns"]
-exchange = ["planning", "export", "dep:roxmltree"]
-print = ["export", "patterns", "dep:jiff"]
-bibliography = ["document-view"]
-editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
-viewers = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
-notices = ["patterns", "dep:jiff"]
-assistant = ["document-view"]
-operations = ["patterns"]
-canvas = ["patterns", "dep:jiff", "dep:serde_json", "rune-kit/extra-widgets", "rune-kit/zoom-pan"]
-math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
-algorithms = ["math"]
-biology = ["charts-core"]
-chords = ["patterns"]
+full = ["patterns", "workbench", "data-grid", "charts-core", "charts-financial", "charts-statistical", "charts-network", "charts-special", "planning", "scheduling", "document-view", "diagrams", "node-editor", "drawings", "embeds", "export", "special-inputs", "mobile", "maps", "chess", "chemistry", "exchange", "print", "bibliography", "editors", "viewers", "notices", "assistant", "operations", "canvas", "math", "algorithms", "biology", "chords", "stories", "theme-projectious", "themes", "serde"]
+
+# Controls and states
+patterns = ["access-list", "action-approval", "breadcrumbs", "command-palette", "conflict-list", "connection-status", "file-drop", "forms", "kanban-board", "number-input", "pagination", "permission-notice", "property-inspector", "record-picker", "save-status", "session-expired", "source-editor", "stepper", "tag-input", "transfer-list", "tree-picker", "version-history"]
+patterns-base = ["rune-kit/menu"]
+access-list = ["patterns-base"]
+action-approval = ["forms"]
+breadcrumbs = ["patterns-base"]
+command-palette = ["patterns-base"]
+conflict-list = ["patterns-base"]
+connection-status = ["patterns-base"]
+file-drop = ["patterns-base"]
+forms = ["patterns-base"]
+kanban-board = ["patterns-base"]
+number-input = ["patterns-base"]
+pagination = ["patterns-base"]
+permission-notice = ["patterns-base"]
+property-inspector = ["forms"]
+record-picker = ["patterns-base"]
+save-status = ["patterns-base"]
+session-expired = ["patterns-base"]
+source-editor = ["patterns-base"]
+stepper = ["patterns-base"]
+tag-input = ["patterns-base"]
+transfer-list = ["patterns-base"]
+tree-picker = ["patterns-base"]
+version-history = ["patterns-base"]
+
+# Special inputs
+special-inputs = ["patterns", "barcodes", "masked-input", "rating", "signature-pad", "dep:jiff"]
+special-inputs-base = ["patterns-base", "dep:jiff"]
+barcodes = ["special-inputs-base"]
+masked-input = ["special-inputs-base"]
+rating = ["special-inputs-base"]
+signature-pad = ["special-inputs-base"]
+
+# Workspaces
+workbench = ["patterns", "dashboard", "docking", "ribbon"]
+workbench-base = ["patterns-base", "rune/app-drag", "rune-kit/shell-layout"]
+dashboard = ["workbench-base"]
+docking = ["dashboard"]
+ribbon = ["workbench-base"]
+
+# Tables
+data-grid = ["patterns", "bulk-actions", "entry-table", "filter-builder", "grid-controls", "grid-table", "pivot-tables", "saved-views", "dep:jiff"]
+data-grid-base = ["patterns-base", "dep:jiff", "rune/app-drag", "rune-kit/table"]
+bulk-actions = ["grid-table"]
+entry-table = ["grid-table", "source-editor"]
+filter-builder = ["grid-table"]
+grid-controls = ["grid-table"]
+grid-table = ["data-grid-base"]
+pivot-tables = ["data-grid-base"]
+saved-views = ["grid-table"]
+
+# Charts
+charts-core = ["patterns", "donut-chart", "index-chart", "series-chart", "slope-chart", "sparklines", "dep:jiff"]
+charts-base = ["patterns-base", "dep:jiff"]
+donut-chart = ["charts-base"]
+index-chart = ["series-chart"]
+series-chart = ["charts-base"]
+slope-chart = ["charts-base"]
+sparklines = ["charts-base"]
+charts-financial = ["charts-core", "financial-chart"]
+financial-chart = ["charts-base"]
+charts-statistical = ["charts-core", "calendar-heatmap", "delivery-charts", "statistical-chart"]
+charts-statistical-base = ["charts-base"]
+calendar-heatmap = ["statistical-chart"]
+delivery-charts = ["charts-statistical-base"]
+statistical-chart = ["charts-statistical-base"]
+charts-network = ["charts-core", "hierarchy-chart", "sankey-chart"]
+charts-network-base = ["charts-base"]
+hierarchy-chart = ["charts-network-base", "breadcrumbs"]
+sankey-chart = ["charts-network-base"]
+charts-special = ["charts-financial", "charts-network", "charts-statistical", "chart-builder", "distribution-chart", "dumbbell-chart", "event-chart", "field-chart", "funnel-chart", "gauge-chart", "hexbin-chart", "horizon-chart", "marimekko-chart", "multivariate-chart", "pie-chart", "polar-chart", "radar-chart", "smith-chart", "tally-chart", "ternary-chart", "vector-chart", "xy-chart"]
+charts-special-base = ["charts-network-base", "charts-statistical-base"]
+chart-builder = ["charts-financial", "charts-network", "charts-statistical", "distribution-chart", "dumbbell-chart", "event-chart", "field-chart", "funnel-chart", "gauge-chart", "hexbin-chart", "horizon-chart", "marimekko-chart", "multivariate-chart", "pie-chart", "polar-chart", "radar-chart", "smith-chart", "tally-chart", "ternary-chart", "vector-chart", "xy-chart"]
+distribution-chart = ["charts-special-base"]
+dumbbell-chart = ["charts-special-base"]
+event-chart = ["charts-special-base"]
+field-chart = ["charts-special-base"]
+funnel-chart = ["charts-special-base"]
+gauge-chart = ["charts-special-base"]
+hexbin-chart = ["charts-special-base"]
+horizon-chart = ["charts-special-base"]
+marimekko-chart = ["charts-special-base"]
+multivariate-chart = ["charts-special-base"]
+pie-chart = ["charts-special-base"]
+polar-chart = ["charts-special-base"]
+radar-chart = ["charts-special-base"]
+smith-chart = ["charts-special-base"]
+tally-chart = ["charts-special-base"]
+ternary-chart = ["charts-special-base"]
+vector-chart = ["charts-special-base"]
+xy-chart = ["charts-special-base"]
+maps = ["charts-core", "map-view"]
+map-view = ["charts-base", "dep:serde_json"]
+
+# Plans and calendars
+planning = ["patterns", "capacity-plan", "gantt", "plan-calendar", "portfolio", "resource-plan", "roadmap", "task-network", "dep:jiff"]
+planning-base = ["patterns-base", "dep:jiff", "rune-kit/table"]
+capacity-plan = ["resource-plan"]
+gantt = ["planning-base"]
+plan-calendar = ["planning-base"]
+portfolio = ["planning-base"]
+resource-plan = ["planning-base"]
+roadmap = ["planning-base"]
+task-network = ["planning-base"]
+scheduling = ["planning", "resource-booking", "schedule-calendar"]
+scheduling-base = ["planning-base"]
+resource-booking = ["schedule-calendar"]
+schedule-calendar = ["scheduling-base"]
+
+# Documents
+document-view = ["patterns", "document-reader"]
+document-reader = ["patterns-base", "rune-kit/markdown"]
+bibliography = ["document-view", "citations"]
+citations = ["document-reader"]
+embeds = ["document-view", "charts-core", "planning", "document-embeds"]
+document-embeds = ["document-reader", "gantt", "series-chart"]
+editors = ["document-view", "block-editor", "markdown-editor"]
+editors-base = ["document-reader", "dep:rune-markdown", "rune-kit/code-editor"]
+block-editor = ["editors-base"]
+markdown-editor = ["editors-base"]
+assistant = ["document-view", "ai-conversation"]
+ai-conversation = ["document-reader", "action-approval"]
+
+# Diagrams and graphs
+diagrams = ["patterns", "mermaid-diagrams", "node-graph"]
+diagrams-base = ["patterns-base", "rune-kit/zoom-pan"]
+mermaid-diagrams = ["diagrams-base", "rune-kit/mermaid"]
+node-graph = ["diagrams-base", "rune-kit/node-graph"]
+node-editor = ["diagrams", "flow-editor", "graph-editing", "network-map", "topology", "tree-diagram", "dep:jiff"]
+node-editor-base = ["diagrams-base", "dep:jiff"]
+flow-editor = ["node-editor-base", "rune-kit/node-graph"]
+graph-editing = ["node-editor-base", "node-graph"]
+network-map = ["node-editor-base"]
+topology = ["node-editor-base"]
+tree-diagram = ["node-editor-base"]
+
+# Drawings as in textbooks
+drawings = ["node-editor", "automata", "bit-fields", "circuits", "commutative-diagrams", "entity-diagrams", "feynman-diagrams", "geometry", "logic-diagrams", "mind-maps", "petri-nets", "process-chains", "proofs", "quantum-circuits", "set-diagrams", "syntax-diagrams", "tikz", "timing-diagrams"]
+drawings-base = ["node-editor-base"]
+automata = ["drawings-base"]
+bit-fields = ["drawings-base"]
+circuits = ["drawings-base"]
+commutative-diagrams = ["drawings-base"]
+entity-diagrams = ["drawings-base"]
+feynman-diagrams = ["drawings-base"]
+geometry = ["drawings-base"]
+logic-diagrams = ["drawings-base"]
+mind-maps = ["drawings-base"]
+petri-nets = ["drawings-base"]
+process-chains = ["drawings-base"]
+proofs = ["drawings-base"]
+quantum-circuits = ["drawings-base"]
+set-diagrams = ["drawings-base"]
+syntax-diagrams = ["drawings-base"]
+tikz = ["drawings-base"]
+timing-diagrams = ["drawings-base"]
+
+# Notations of a subject
+algorithms = ["math", "pseudocode"]
+pseudocode = ["formulas"]
+math = ["patterns", "formulas"]
+formulas = ["patterns-base", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
+biology = ["charts-core", "alignments", "membrane-proteins", "pedigrees", "phylogenies"]
+biology-base = ["charts-base"]
+alignments = ["biology-base"]
+membrane-proteins = ["biology-base"]
+pedigrees = ["biology-base"]
+phylogenies = ["biology-base"]
+chemistry = ["patterns", "chemical-formulas"]
+chemical-formulas = ["patterns-base"]
+chess = ["patterns", "chess-board"]
+chess-board = ["patterns-base"]
+chords = ["patterns", "chord-sheets"]
+chord-sheets = ["patterns-base"]
+
+# Files, images and operations
+viewers = ["patterns", "carousel", "file-manager", "image-compare", "image-editor", "json-tree", "page-view", "dep:jiff"]
+viewers-base = ["patterns-base", "dep:jiff", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
+carousel = ["viewers-base"]
+file-manager = ["viewers-base", "breadcrumbs", "rune/app-drag"]
+image-compare = ["viewers-base"]
+image-editor = ["viewers-base"]
+json-tree = ["viewers-base"]
+page-view = ["viewers-base"]
+notices = ["patterns", "activity-history", "guided-tour", "notice-center", "quick-start", "dep:jiff"]
+notices-base = ["patterns-base", "dep:jiff"]
+activity-history = ["notice-center"]
+guided-tour = ["notices-base"]
+notice-center = ["notices-base"]
+quick-start = ["notice-center"]
+operations = ["patterns", "log-view", "resource-catalog", "status-card"]
+operations-base = ["patterns-base"]
+log-view = ["operations-base"]
+resource-catalog = ["status-card"]
+status-card = ["operations-base"]
+
+# Free canvas and phones
+canvas = ["patterns", "free-canvas", "canvas-comments", "canvas-create", "canvas-library", "canvas-poker", "canvas-session", "canvas-slides", "dep:jiff"]
+free-canvas = ["patterns-base", "dep:jiff", "dep:serde_json", "rune-kit/extra-widgets", "rune-kit/zoom-pan"]
+canvas-comments = ["free-canvas"]
+canvas-create = ["free-canvas"]
+canvas-library = ["free-canvas"]
+canvas-poker = ["free-canvas"]
+canvas-session = ["free-canvas"]
+canvas-slides = ["free-canvas"]
+mobile = ["patterns", "mobile-shell"]
+mobile-shell = ["patterns-base", "rune-kit/extra-widgets", "rune-kit/swipe-row", "rune-kit/wheel-picker"]
+
+# Files out and in
+export = ["patterns", "file-export", "dep:jiff"]
+file-export = ["patterns-base", "dep:jiff", "dep:miniz_oxide", "dep:rune-font"]
+exchange = ["planning", "export", "project-files"]
+project-files = ["planning-base", "file-export", "dep:roxmltree"]
+print = ["export", "patterns", "print-view", "dep:jiff"]
+print-view = ["file-export"]
+
+# Across all parts
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
 themes = []
@@ -116,46 +304,7 @@ procwatch = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b340
 [[example]]
 name = "gallery"
 path = "examples/gallery/main.rs"
-required-features = [
-    "patterns",
-    "workbench",
-    "data-grid",
-    "charts-core",
-    "charts-financial",
-    "charts-statistical",
-    "charts-network",
-    "planning",
-    "scheduling",
-    "document-view",
-    "diagrams",
-    "embeds",
-    "export",
-    "charts-special",
-    "special-inputs",
-    "mobile",
-    "node-editor",
-    "drawings",
-    "maps",
-    "chess",
-    "chemistry",
-    "exchange",
-    "print",
-    "editors",
-    "viewers",
-    "notices",
-    "assistant",
-    "operations",
-    "canvas",
-    "math",
-    "algorithms",
-    "biology",
-    "bibliography",
-    "chords",
-    "stories",
-    "theme-projectious",
-    "themes",
-    "serde",
-]
+required-features = ["full"]
 
 # Every look of the canvas as a picture, without a window (`cnv100` to `cnv116`).
 [[example]]

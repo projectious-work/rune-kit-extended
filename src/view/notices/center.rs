@@ -1,5 +1,6 @@
 //! `NoticeCenter`: the messages by day, the newest first.
 
+use super::{quiet, small};
 use crate::view::tokens::Readable;
 use std::rc::Rc;
 
@@ -18,7 +19,7 @@ use crate::model::base::unseen::revealed_name;
 use crate::model::time::Instant;
 use crate::view::messages::{NoticeMessages, fill};
 use crate::view::patterns::StatePanel;
-use crate::view::tokens::{Measures, caption, measures, segments, text_roles, whole_copy};
+use crate::view::tokens::{Measures, measures, segments, text_roles, whole_copy};
 
 /// Which messages show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -421,22 +422,6 @@ pub(super) fn strong(kit: &Kit, style: TextStyle) -> TextStyle {
         weight: roles.style(roles.h5).weight,
         ..style
     }
-}
-
-/// Small text in the quiet color.
-pub(super) fn quiet(kit: &Kit, words: String) -> El {
-    small(kit, text(words))
-}
-
-/// The same for a text that is there already.
-pub(super) fn small(kit: &Kit, words: El) -> El {
-    words
-        .font(caption(kit))
-        .color(kit.c.text_muted)
-        .selectable(true)
-        .selection_color(kit.selection())
-        .wrap()
-        .self_stretch()
 }
 
 /// The room at both sides of a list that scrolls, so that it does not cut the edge of a button or

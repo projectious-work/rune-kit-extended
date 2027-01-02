@@ -5,7 +5,7 @@ use std::ops::Range;
 use rune::{El, TextHighlight, TxHandler};
 use rune_kit::Kit;
 
-use super::super::together::{caret_key, carets, goes_on, names};
+use super::super::carets::{caret_key, carets, goes_on, names};
 use super::field::{Field, marks_of, text_of};
 use super::state::BlockEditorState;
 use super::view::BlockEditor;
@@ -100,7 +100,7 @@ impl BlockEditorState {
         let own = self.ends().map(|ends| follow(changes, ends));
         let active = self.active.and_then(|field| self.fields.get(&field));
         let focused = active.is_some_and(|edit| edit.focused);
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if let (Some(writing), Some(field)) = (&mut self.formula, self.active) {
             writing.follow(|at| Some(follow(changes, [field.at(at); 2])?[1].at));
         }

@@ -8,7 +8,8 @@ use rune::{El, Tx, col, icon, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Progress, glyphs};
 
 use super::Report;
-use super::center::{RING, line, pressed, quiet, strong};
+use super::center::{RING, line, pressed, strong};
+use super::quiet;
 use crate::model::base::Id;
 use crate::view::messages::{TourMessages, fill};
 use crate::view::tokens::{measures, text_roles};

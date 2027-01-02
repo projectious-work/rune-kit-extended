@@ -284,7 +284,7 @@ impl WorkCalendar {
 
     /// The minutes of a day of the week apart from holidays and exceptions, `otherwise` where its
     /// hours are not stated.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     pub(crate) fn usual_minutes(&self, day: Weekday, otherwise: u32) -> u32 {
         match &self.week_hours[day as usize] {
             _ if !self.works_on(day) => 0,
@@ -295,7 +295,7 @@ impl WorkCalendar {
 
     /// The dates from `from` to `to`, both included, that may differ from their day of the week, in
     /// no order.
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     pub(crate) fn special(&self, from: Date, to: Date) -> impl Iterator<Item = Date> + '_ {
         let holidays = self.holidays.range(from..=to).copied();
         let plain = holidays.filter(|date| !self.exceptions.contains_key(date));

@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Path of the architecture catalog, relative to the repository root.
-pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml";
+pub const ARCHITECTURE: &str = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml";
 /// Path of the catalog of `workspace-and-checks`, relative to the repository root.
 pub const FEATURE: &str = "docs/specs/workspace-and-checks/v5/interfaces.toml";
 

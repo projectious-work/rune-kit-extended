@@ -1,7 +1,7 @@
 //! The German texts of [`ExportMessages`] and `PrintMessages`.
 
 use crate::view::messages::ExportMessages;
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 use crate::view::messages::PrintMessages;
 
 german_texts! {
@@ -66,7 +66,7 @@ german_texts! {
     }
 }
 
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 german_texts! {
     PrintMessages {
         preview: "Druckvorschau",

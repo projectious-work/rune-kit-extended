@@ -6,7 +6,7 @@
 
 mod board;
 mod diagram;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
 mod link;
 mod moves;

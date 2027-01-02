@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 use super::super::formulas::Written;
 use super::super::rich::{RichText, StyledRange, TextStyle};
 use super::marks::Marks;
@@ -243,12 +243,12 @@ enum Room {
 /// Writes words with their styles.
 struct Inline<'a> {
     text: &'a str,
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     room: Room,
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     formulas: Written,
     /// Where the last formula that was written stands.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     last: Range<usize>,
     /// Where a reference or the sign of a theorem begins. A backslash before it would make it words.
     kept: Vec<usize>,
@@ -293,24 +293,24 @@ impl Inline<'_> {
     fn write(text: &RichText, room: Room) -> String {
         let one_line = matches!(room, Room::Line | Room::Cell);
         let flat = text.text();
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let (formulas, styles) = if room == Room::Picture {
             (Written::default(), text.styles().to_vec())
         } else {
             Written::new(text)
         };
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let mut styles = Marks::new(&styles);
-        #[cfg(not(feature = "math"))]
+        #[cfg(not(feature = "formulas"))]
         let mut styles = Marks::new(text.styles());
         let (kept, colons) = kept(flat);
         let mut inline = Inline {
             text: flat,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             room,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             formulas,
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             last: 0..0,
             kept,
             colons,
@@ -423,7 +423,7 @@ impl Inline<'_> {
     /// by its number.
     fn emphasis(&mut self, from: usize, to: usize, sign: &str, inside: Marks) {
         self.guard = false;
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if sign == "_" || inside.until(from + 1).any(|s| s.style == TextStyle::Italic) {
             self.apart();
         }
@@ -432,7 +432,7 @@ impl Inline<'_> {
         (self.from, self.bold) = (at, self.bold || sign == "**");
         self.spans(from, to, inside);
         (self.from, self.bold) = outer;
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if sign == "_" {
             self.apart();
         }
@@ -445,7 +445,7 @@ impl Inline<'_> {
             self.out.pop();
             self.numbered(last);
         }
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         if self.last.start >= at {
             let moved = self.out.len() + sign.len() - at;
             self.last = self.last.start + moved..self.last.end + moved;
@@ -457,7 +457,7 @@ impl Inline<'_> {
     }
 
     /// A dollar sign before `_` would not end a formula, so other signs stand around it there.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     fn apart(&mut self) {
         let Range { start, end } = self.last;
         if end != self.out.len() || start == end {
@@ -475,7 +475,7 @@ impl Inline<'_> {
     }
 
     /// The formula at a place as it stands, and where it ends.
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     fn formula(&mut self, at: usize) -> Option<usize> {
         let end = self.formulas.formula(at)?;
         let source = &self.text[at..end];
@@ -496,9 +496,9 @@ impl Inline<'_> {
 
     /// Whether a formula could end at a `\]` that another one ends with.
     fn brackets(&self) -> bool {
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         return self.formulas.brackets();
-        #[cfg(not(feature = "math"))]
+        #[cfg(not(feature = "formulas"))]
         false
     }
 
@@ -536,11 +536,11 @@ impl Inline<'_> {
     /// Words without a style, so that no letter of them is a sign.
     fn words(&mut self, start: usize, end: usize) {
         let text = self.text;
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         let mut behind = start;
         for (i, c) in text[start..end].char_indices() {
             let at = start + i;
-            #[cfg(feature = "math")]
+            #[cfg(feature = "formulas")]
             {
                 if at < behind {
                     continue;
@@ -568,9 +568,9 @@ impl Inline<'_> {
                     self.numbered(c);
                     continue;
                 }
-                #[cfg(feature = "math")]
+                #[cfg(feature = "formulas")]
                 '\\' if self.formulas.is_sign(at) => false,
-                #[cfg(feature = "math")]
+                #[cfg(feature = "formulas")]
                 '$' => self.room == Room::Picture || self.formulas.needs_sign(at),
                 '[' if self.brackets() => {
                     self.numbered(c);

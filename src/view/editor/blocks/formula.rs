@@ -6,7 +6,7 @@ use std::ops::Range;
 use rune::{El, Tx};
 
 use super::super::formula::{self, FormulaBox, Writing};
-use super::super::{icons, tools::tool};
+use super::super::{icons, line::tool};
 use super::act::{Link, replace};
 use super::field::{Field, text_of};
 use super::state::BlockEditorState;

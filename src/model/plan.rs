@@ -17,6 +17,7 @@ use crate::model::time::{Date, Instant};
 
 mod axis;
 mod baseline;
+#[cfg(any(feature = "portfolio", feature = "resource-plan"))]
 mod capacity;
 mod critical;
 mod detail;
@@ -26,7 +27,9 @@ mod group;
 mod layout;
 mod load;
 mod month;
+#[cfg(feature = "task-network")]
 mod network;
+#[cfg(feature = "portfolio")]
 mod portfolio;
 mod resource;
 mod roadmap;
@@ -56,15 +59,17 @@ mod tests_tree;
 mod tests_views;
 mod together;
 mod tree;
+#[cfg(feature = "task-network")]
 mod ways;
 mod work;
 
 pub use baseline::{Baseline, MOST_PLANNED, Planned, baseline_marks, deviation};
+#[cfg(any(feature = "portfolio", feature = "resource-plan"))]
 pub use capacity::{
     Allocation, Capacity, CapacityRules, Figures, Group, Line, LineKey, MOST_LOAD_DAYS, OverDay,
     Period,
 };
-pub use critical::{CriticalPath, SlackLevel, SlackRules, TaskSlack};
+pub use critical::{Critical, CriticalPath, SlackLevel, SlackRules, TaskSlack};
 pub use detail::{
     Constraint, ConstraintKind, MOST_PAUSES, Parts, constraint_mark, days_late, deadline_mark,
     detail_marks, is_off,
@@ -77,10 +82,12 @@ pub use load::{Bucket, Cause, Loads};
 #[cfg(test)]
 pub(crate) use month::CHECKS;
 pub use month::{DayItem, Segment, WeekLayout, lay_week, week_start};
+#[cfg(feature = "task-network")]
 pub use network::{
-    Critical, MOST_NETWORK_LINKS, MOST_NETWORK_TASKS, Network, NetworkFrame, NetworkLink,
-    NetworkNode, NetworkStep,
+    MOST_NETWORK_LINKS, MOST_NETWORK_TASKS, Network, NetworkFrame, NetworkLink, NetworkNode,
+    NetworkStep,
 };
+#[cfg(feature = "portfolio")]
 pub use portfolio::{
     Conflict, MOST_PROJECTS, Overview, Portfolio, Project, ProjectFigures, Scenario, end_shift,
 };

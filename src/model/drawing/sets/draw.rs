@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use super::super::figure::decimals;
 use super::{Region, Sets};
 use crate::model::base::Id;
+use crate::model::drawing::lines::decimals;
 use crate::model::drawing::{Anchor, Area, Paint, Picture, Sketch, Stroke, Tone, Type, Weight};
 
 type At = [f32; 2];

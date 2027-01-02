@@ -1,8 +1,10 @@
 //! What helps to write WaveJSON: what can stand at the caret, how the parts are written, and where a
 //! mistake is (`notation-source`).
 
+#[cfg(feature = "bit-fields")]
 use super::fields::BitFields;
 use super::loose::{WaveError, WaveFault};
+#[cfg(feature = "timing-diagrams")]
 use super::timing::TimingDiagram;
 use crate::model::base::aid::{Aid, Entry, Say, at_place, hints};
 use crate::model::base::nested::{Nested, Slot};
@@ -162,6 +164,7 @@ fn marks(text: &str) -> Vec<char> {
     out
 }
 
+#[cfg(feature = "timing-diagrams")]
 impl TimingDiagram {
     /// What can stand at the byte `caret` of a text in WaveJSON, which may have mistakes elsewhere. `say`
     /// gives the details in the language of the user, such as
@@ -256,6 +259,7 @@ fn value(aid: &mut Aid<'_>, place: &Nested, name: &str) {
     }
 }
 
+#[cfg(feature = "bit-fields")]
 impl BitFields {
     /// What can stand at the byte `caret` of a text for [`from_wavejson`](BitFields::from_wavejson), as
     /// [`TimingDiagram::suggest`] says it for signals.

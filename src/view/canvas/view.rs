@@ -227,6 +227,7 @@ impl<S: 'static> Link<S> {
 
     pub(super) fn run(&self, s: &mut S, command: CanvasCommand, tx: &mut Tx) -> bool {
         let count = (self.get)(s).chosen.len();
+        #[cfg(feature = "canvas-library")]
         if command == CanvasCommand::Panel(CanvasPanel::Library) {
             (self.get_mut)(s).name_library(&self.library);
         }
@@ -639,6 +640,7 @@ impl<S: 'static> CanvasView<S> {
         let around = menu::around(stage, &link, state, kit, layer);
         let around = around.grow(1.0).min_w(0.0).min_h(0.0).self_stretch();
         parts.push(panel::beside(around, &link, s, self.slot.as_ref(), kit));
+        #[cfg(feature = "canvas-slides")]
         panel::presentation(&link, s, self.slot.as_ref(), kit, layer);
         if state.help {
             menu::keys(&link, kit, layer);
@@ -725,7 +727,7 @@ fn stage<S: 'static>(
     let ground = colors.ground;
     let painter = painter(link, s, kit, colors, camera, slot);
     // While a presentation runs, it draws the elements, and a view of the host is there only once.
-    let presents = state.panels.slides.presents().is_some();
+    let presents = state.panels.presents();
     let mut parts = if presents {
         Vec::new()
     } else {
@@ -734,9 +736,11 @@ fn stage<S: 'static>(
         parts
     };
     parts.push(frame(state, &camera, &painter.colors, kit, &link.key));
+    #[cfg(feature = "canvas-session")]
     parts.extend(votes::badges(link, state, &camera, size, kit));
     parts.extend(field(link, state, &painter));
     parts.extend(presence::others(state, &camera, kit, &link.key));
+    #[cfg(feature = "canvas-comments")]
     parts.extend(remarks::marks(link, state, kit, &painter.colors, camera));
     if !presents {
         parts.extend(painter.raised());

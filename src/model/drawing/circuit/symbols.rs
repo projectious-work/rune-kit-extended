@@ -2,7 +2,7 @@
 //! the left of the way, so that a part that runs to the right has it above.
 
 use super::{DeviceKind, PartKind};
-use crate::model::drawing::gates::Norm;
+use crate::model::drawing::norms::Norm;
 use crate::model::drawing::{Anchor, Paint, Sketch, Stroke, Tip, Tone, Type, Weight, arc, bezier};
 
 /// The radius of sources, meters and lamps.

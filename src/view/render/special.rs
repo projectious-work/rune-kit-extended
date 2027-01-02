@@ -1,7 +1,7 @@
 //! What the special charts need of Rune's drawing interfaces: filled areas, lines and signs in colors
 //! of the tokens, drawn again only when they differ.
 
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 use rune::memo;
 use rune::{Color, El, LineCap, Shape, canvas};
 
@@ -69,7 +69,7 @@ pub(crate) fn figures(key: String, figures: Vec<Figure>) -> El {
 }
 
 /// The same, made only when `version` differs from the last time.
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 pub(crate) fn kept_figures(key: String, version: u64, make: impl FnOnce() -> Vec<Figure>) -> El {
     memo(key.clone(), version, move || figures(key, make()))
 }

@@ -3,9 +3,11 @@
 use rune_kit::Kit;
 
 use super::parts::{Look, Parts};
+#[cfg(feature = "pedigrees")]
 use super::pedigree::{condition, roman};
-use super::{AlignmentState, MembraneState, PedigreeState, PhylogenyState};
-use crate::model::biology::{ResidueClass, Sex};
+use crate::model::biology::ResidueClass;
+#[cfg(feature = "pedigrees")]
+use crate::model::biology::Sex;
 use crate::model::export::{Sheet, SheetCell};
 use crate::model::time::Zone;
 use crate::view::export::Exportable;
@@ -23,7 +25,8 @@ fn figure(value: Option<f64>) -> SheetCell {
     value.map_or(SheetCell::Empty, SheetCell::Float)
 }
 
-impl Exportable for AlignmentState {
+#[cfg(feature = "alignments")]
+impl Exportable for super::AlignmentState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<BiologyMessages>().file_alignment.clone()
     }
@@ -50,7 +53,8 @@ impl Exportable for AlignmentState {
     }
 }
 
-impl Exportable for MembraneState {
+#[cfg(feature = "membrane-proteins")]
+impl Exportable for super::MembraneState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<BiologyMessages>().file_membrane.clone()
     }
@@ -80,7 +84,8 @@ impl Exportable for MembraneState {
     }
 }
 
-impl Exportable for PhylogenyState {
+#[cfg(feature = "phylogenies")]
+impl Exportable for super::PhylogenyState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<BiologyMessages>().file_phylogeny.clone()
     }
@@ -109,7 +114,8 @@ impl Exportable for PhylogenyState {
     }
 }
 
-impl Exportable for PedigreeState {
+#[cfg(feature = "pedigrees")]
+impl Exportable for super::PedigreeState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<BiologyMessages>().file_pedigree.clone()
     }

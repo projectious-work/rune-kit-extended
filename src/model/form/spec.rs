@@ -266,10 +266,18 @@ pub enum Rule {
     /// The same value as another field.
     SameAs(Id),
     /// A date `YYYY-MM-DD`.
-    #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+    #[cfg(any(
+        feature = "charts-base",
+        feature = "data-grid-base",
+        feature = "planning-base"
+    ))]
     Date,
     /// A date that is not before the date of another field.
-    #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+    #[cfg(any(
+        feature = "charts-base",
+        feature = "data-grid-base",
+        feature = "planning-base"
+    ))]
     NotBefore(Id),
     /// A rule of the host, with a name.
     Custom(String, Test),
@@ -288,7 +296,11 @@ impl Rule {
     pub(super) fn other(&self) -> Option<&Id> {
         match self {
             Rule::SameAs(other) => Some(other),
-            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            #[cfg(any(
+                feature = "charts-base",
+                feature = "data-grid-base",
+                feature = "planning-base"
+            ))]
             Rule::NotBefore(other) => Some(other),
             _ => None,
         }
@@ -297,7 +309,11 @@ impl Rule {
     pub(super) fn other_mut(&mut self) -> Option<&mut Id> {
         match self {
             Rule::SameAs(other) => Some(other),
-            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            #[cfg(any(
+                feature = "charts-base",
+                feature = "data-grid-base",
+                feature = "planning-base"
+            ))]
             Rule::NotBefore(other) => Some(other),
             _ => None,
         }
@@ -321,18 +337,30 @@ impl Rule {
                     other: other.clone(),
                 })
             }
-            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            #[cfg(any(
+                feature = "charts-base",
+                feature = "data-grid-base",
+                feature = "planning-base"
+            ))]
             Rule::Date => crate::model::time::Date::parse(text)
                 .is_none()
                 .then_some(FieldError::Date),
-            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            #[cfg(any(
+                feature = "charts-base",
+                feature = "data-grid-base",
+                feature = "planning-base"
+            ))]
             Rule::NotBefore(other) => not_before(text, other, values),
             Rule::Custom(_, test) => test(value, values).map(FieldError::Custom),
         }
     }
 }
 
-#[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+#[cfg(any(
+    feature = "charts-base",
+    feature = "data-grid-base",
+    feature = "planning-base"
+))]
 fn not_before(text: &str, other: &Id, values: &Values<'_>) -> Option<FieldError> {
     use crate::model::time::Date;
     let Some(date) = Date::parse(text) else {
@@ -361,9 +389,17 @@ impl fmt::Debug for Rule {
             Rule::MaxLength(n) => write!(f, "MaxLength({n})"),
             Rule::Email => f.write_str("Email"),
             Rule::SameAs(other) => write!(f, "SameAs({other})"),
-            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            #[cfg(any(
+                feature = "charts-base",
+                feature = "data-grid-base",
+                feature = "planning-base"
+            ))]
             Rule::Date => f.write_str("Date"),
-            #[cfg(any(feature = "charts-core", feature = "data-grid", feature = "planning"))]
+            #[cfg(any(
+                feature = "charts-base",
+                feature = "data-grid-base",
+                feature = "planning-base"
+            ))]
             Rule::NotBefore(other) => write!(f, "NotBefore({other})"),
             Rule::Custom(name, _) => write!(f, "Custom({name})"),
         }

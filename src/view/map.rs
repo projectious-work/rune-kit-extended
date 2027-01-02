@@ -6,7 +6,7 @@
 
 mod chart;
 mod draw;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
 mod labels;
 mod legend;

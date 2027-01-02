@@ -487,7 +487,7 @@ fn label_work_is_limited_by_the_pixels() {
     assert_eq!(band_labels(5.0), 6 + 5);
 }
 
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 #[test]
 fn cht008_reported_numbers_keep_their_digits() {
     let numbers = Numbers::of(&Kit::neutral(false));
@@ -504,7 +504,7 @@ fn cht008_reported_numbers_keep_their_digits() {
     assert_eq!(text(2.5e-9), "2.5e-9");
 }
 
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 #[test]
 fn cht008_instants_show_the_milliseconds_they_have() {
     let numbers = Numbers::of(&Kit::neutral(false));
@@ -516,7 +516,7 @@ fn cht008_instants_show_the_milliseconds_they_have() {
 }
 
 /// The model draws the plots and may not read the tokens, so it has the widths a second time.
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 #[test]
 fn the_widths_of_the_model_are_those_of_the_tokens() {
     use crate::model::plot::{AXIS, LINE, MARKER};

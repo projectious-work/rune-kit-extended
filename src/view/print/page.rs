@@ -8,7 +8,7 @@ use super::document::PrintDocument;
 use super::layout::{Face, Layout, Piece, style};
 use crate::model::export::PageSetup;
 use crate::view::messages::{PrintMessages, fill};
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 use crate::view::render::plan_picture;
 use crate::view::tokens::measures;
 
@@ -71,7 +71,7 @@ fn piece(kit: &Kit, key: &str, at: usize, piece: &Piece) -> El {
                 picture.role("img").label(figure.label.clone())
             }
         }
-        #[cfg(feature = "math")]
+        #[cfg(feature = "formulas")]
         Piece::Set {
             at: [x, y],
             line,
@@ -84,7 +84,7 @@ fn piece(kit: &Kit, key: &str, at: usize, piece: &Piece) -> El {
                 words
             }
         }
-        #[cfg(feature = "planning")]
+        #[cfg(feature = "planning-base")]
         Piece::Shapes {
             rect: [x, y, width, height],
             shapes,

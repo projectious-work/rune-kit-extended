@@ -9,6 +9,7 @@
 //! and reports the finished file.
 
 mod bar;
+#[cfg(feature = "kanban-board")]
 mod board;
 mod exporter;
 mod stage;

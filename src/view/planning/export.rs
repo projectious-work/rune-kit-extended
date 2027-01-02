@@ -2,12 +2,10 @@
 
 use rune_kit::Kit;
 
-use super::{
-    CalendarState, CapacityState, GanttState, NetworkState, PortfolioState, ResourceState,
-    RoadmapState,
-};
 use crate::model::export::{Sheet, SheetCell, SheetColumn};
-use crate::model::plan::{Figures, Kind, Period, Plan, Scheduled};
+#[cfg(feature = "resource-plan")]
+use crate::model::plan::{Figures, Period};
+use crate::model::plan::{Kind, Plan, Scheduled};
 use crate::model::time::Zone;
 use crate::view::export::Exportable;
 use crate::view::messages::ExportMessages;
@@ -96,6 +94,7 @@ fn extent(plan: &Plan, zone: &Zone) -> Option<[i64; 2]> {
     ])
 }
 
+#[cfg(feature = "resource-plan")]
 /// The figures of each line in each period of the plan, without periods that have none.
 fn work_sheet(
     names: &[&str],
@@ -150,7 +149,8 @@ fn work_sheet(
 
 /// A view that shows the tasks of one plan.
 macro_rules! plans {
-    ($($state:ty: $name:ident;)+) => {$(
+    ($($feature:literal $state:ty: $name:ident;)+) => {$(
+        #[cfg(feature = $feature)]
         impl Exportable for $state {
             fn export_name(&self, kit: &Kit) -> String {
                 kit.ext::<ExportMessages>().$name.clone()
@@ -166,12 +166,13 @@ macro_rules! plans {
 }
 
 plans! {
-    GanttState: file_plan;
-    CalendarState: file_plan;
-    RoadmapState: file_roadmap;
+    "planning-base" super::GanttState: file_plan;
+    "plan-calendar" super::CalendarState: file_plan;
+    "roadmap" super::RoadmapState: file_roadmap;
 }
 
-impl Exportable for NetworkState {
+#[cfg(feature = "task-network")]
+impl Exportable for super::NetworkState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<ExportMessages>().file_plan.clone()
     }
@@ -193,7 +194,8 @@ impl Exportable for NetworkState {
     }
 }
 
-impl Exportable for CapacityState {
+#[cfg(feature = "capacity-plan")]
+impl Exportable for super::CapacityState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<ExportMessages>().file_utilization.clone()
     }
@@ -208,7 +210,8 @@ impl Exportable for CapacityState {
     }
 }
 
-impl Exportable for ResourceState {
+#[cfg(feature = "resource-plan")]
+impl Exportable for super::ResourceState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<ExportMessages>().file_utilization.clone()
     }
@@ -235,7 +238,8 @@ impl Exportable for ResourceState {
     }
 }
 
-impl Exportable for PortfolioState {
+#[cfg(feature = "portfolio")]
+impl Exportable for super::PortfolioState {
     fn export_name(&self, kit: &Kit) -> String {
         kit.ext::<ExportMessages>().file_portfolio.clone()
     }

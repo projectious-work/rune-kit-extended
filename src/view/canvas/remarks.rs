@@ -193,12 +193,12 @@ impl CanvasState {
 
     /// Whether the user can write comments.
     pub(super) fn talks(&self) -> bool {
-        !self.talk.closed && self.people().me().is_some()
+        cfg!(feature = "canvas-comments") && !self.talk.closed && self.people().me().is_some()
     }
 
     /// Whether there is something to show of conversations.
     pub(super) fn hears(&self) -> bool {
-        self.talks() || !self.talk.book.is_empty()
+        self.talks() || (cfg!(feature = "canvas-comments") && !self.talk.book.is_empty())
     }
 
     /// Makes the list new if its texts were those of another language.
@@ -304,6 +304,7 @@ impl CanvasState {
             |element| self.called(element, &messages.canvas),
         );
         let seeks = spot.at;
+        #[cfg(feature = "canvas-comments")]
         if !self.panel_is_open(CanvasPanel::Remarks) {
             self.set_panel(CanvasPanel::Remarks, true);
             self.talk.seeks = Some(seeks);
@@ -400,10 +401,12 @@ impl CanvasState {
         let at = threads.iter().position(|thread| thread.id() == id);
         if let Some(at) = at.and_then(|at| places.get(at)) {
             self.show_point(*at);
+            #[cfg(feature = "canvas-comments")]
             if !self.panel_is_open(CanvasPanel::Remarks) {
                 self.talk.seeks = Some(*at);
             }
         }
+        #[cfg(feature = "canvas-comments")]
         self.set_panel(CanvasPanel::Remarks, true);
     }
 

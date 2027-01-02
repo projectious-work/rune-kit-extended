@@ -10,10 +10,12 @@ use rune::{TextEdit, Tx};
 use rune_kit::{SortDir, TableState};
 
 use super::block::Block;
+#[cfg(feature = "bulk-actions")]
 use super::bulk::Preview;
 use super::conditions::Conditions;
 use super::link::Editors;
 use super::looks::Looks;
+#[cfg(feature = "saved-views")]
 use super::saved::Views;
 use super::ticks::{BOXES, Ticks};
 use crate::model::base::{Applied, Id, ModelError, Person, Presence, RequestId, Spot};
@@ -160,8 +162,10 @@ pub struct DataGridState {
     pub(super) conditions: Conditions,
     /// The columns without an editor whose rows hold numbers.
     pub(super) numeric: BTreeSet<Id>,
+    #[cfg(feature = "saved-views")]
     pub(super) saved: Views,
     /// The preview of an action on several rows.
+    #[cfg(feature = "bulk-actions")]
     pub(super) bulk: Option<Preview>,
     /// Changes with every plan, for what is measured once for it.
     pub(super) revision: u64,
@@ -246,7 +250,9 @@ impl DataGridState {
             looks: Looks::default(),
             conditions: Conditions::default(),
             numeric: BTreeSet::new(),
+            #[cfg(feature = "saved-views")]
             saved: Views::default(),
+            #[cfg(feature = "bulk-actions")]
             bulk: None,
             revision: 0,
             lines: Vec::new(),

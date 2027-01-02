@@ -4,9 +4,9 @@ use rune::edit::Mark;
 use rune::{El, Tx, TxHandler};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Popover};
 
+use super::super::address::{AddressBox, WIDTH, finder};
 use super::super::icons;
-use super::super::link::{AddressBox, WIDTH, finder};
-use super::super::tools::{line, tool};
+use super::super::line::{line, tool};
 use super::act::Link;
 use super::choice::{name_of, new_table, text_kinds};
 use super::rows::chevron;
@@ -55,7 +55,7 @@ pub(super) fn bar<S: 'static>(
         })
     };
     let mut inserts = vec![bar.address(rich.is_some(), layer)];
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     inserts.push(super::formula::button(&bar, layer));
     if link.mentions {
         let live = rich.is_some();

@@ -735,7 +735,7 @@ fn drawing_of(state: &DrawingState, drawn: Vec<crate::view::render::Drawn>, scal
     drawing(format!("{}/drawing", state.key), drawn, scale)
 }
 
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 impl crate::view::export::Exportable for DrawingState {
     fn export_name(&self, kit: &Kit) -> String {
         let words = kit.ext::<crate::view::messages::ExportMessages>();

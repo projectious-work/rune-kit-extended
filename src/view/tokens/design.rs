@@ -6,7 +6,7 @@
 
 use rune::{Color, Easing, Family, Shadow, TextStyle};
 use rune_kit::{CheckboxColors, FieldMetrics, FocusRingMetrics, Kit, KitExt, RadioLook};
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use rune_kit::{SegmentedControl, SegmentedLook, SegmentedMetrics};
 
 /// The design layer. Attach it with [`Design::apply`]; without one, `Kit::ext` derives the
@@ -498,7 +498,7 @@ fn size(density: Density) -> Size {
 
 /// What components read of the layer: the values without color, with the distances scaled by the
 /// density and, on touch, rows as high as a target.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 #[derive(Clone, Copy, Debug)]
 #[allow(dead_code, reason = "each feature reads its own part")]
 pub(in crate::view) struct Measures {
@@ -511,7 +511,7 @@ pub(in crate::view) struct Measures {
     pub(in crate::view) target: f32,
 }
 
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 impl Measures {
     /// The room that a focus ring drawn inside a box needs around what it holds.
     #[allow(dead_code, reason = "only charts draw their own ring")]
@@ -528,7 +528,7 @@ impl Measures {
 }
 
 /// The measures of the layer of `kit`.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(in crate::view) fn measures(kit: &Kit) -> Measures {
     let own = kit.ext_override::<Design>();
     let density = own.map_or_else(Density::default, |d| d.density);
@@ -551,7 +551,7 @@ pub(in crate::view) fn measures(kit: &Kit) -> Measures {
 
 /// The kit for a `SegmentedControl`, whose segments are as high as a finger needs on touch. Rune
 /// keeps their height there.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(in crate::view) fn segments(kit: &Kit) -> Kit {
     let mut kit = kit.clone();
     let own = kit.metrics.segmented;
@@ -574,7 +574,7 @@ pub(in crate::view) fn segments(kit: &Kit) -> Kit {
 
 /// `control` as wide as its labels; where that does not fit it scrolls sideways, with signs at its ends.
 /// The edge of the chosen segment stands inside it, because the part that scrolls cuts what is outside.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 #[allow(dead_code, reason = "not every feature has segments that scroll")]
 pub(in crate::view) fn scrolling(kit: &Kit, control: SegmentedControl) -> SegmentedControl {
     let look = kit.metrics.segmented_look;
@@ -585,7 +585,7 @@ pub(in crate::view) fn scrolling(kit: &Kit, control: SegmentedControl) -> Segmen
 }
 
 /// The text styles of the layer of `kit`.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 #[allow(dead_code, reason = "not every feature draws headings of its own")]
 pub(in crate::view) fn text_roles(kit: &Kit) -> TextRoles {
     kit.ext_override::<Design>()
@@ -593,7 +593,7 @@ pub(in crate::view) fn text_roles(kit: &Kit) -> TextRoles {
 }
 
 /// The style of small text: captions, details and labels.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub(in crate::view) fn caption(kit: &Kit) -> TextStyle {
     let roles = text_roles(kit);
     roles.style(roles.caption)
@@ -601,11 +601,11 @@ pub(in crate::view) fn caption(kit: &Kit) -> TextStyle {
 
 /// The style of small text that stands out.
 #[cfg(any(
-    feature = "canvas",
-    feature = "charts-network",
-    feature = "charts-special",
-    feature = "maps",
-    feature = "planning"
+    feature = "free-canvas",
+    feature = "charts-network-base",
+    feature = "charts-special-base",
+    feature = "map-view",
+    feature = "planning-base"
 ))]
 pub(in crate::view) fn overline(kit: &Kit) -> TextStyle {
     let roles = text_roles(kit);
@@ -712,7 +712,7 @@ fn look_colors(kit: &mut Kit) {
 }
 
 /// `color`, moved toward the color of text until it can be read as text on the page and on a card.
-#[cfg(feature = "chemistry")]
+#[cfg(feature = "chemical-formulas")]
 pub(in crate::view) fn readable_text(kit: &Kit, color: Color) -> Color {
     readable(color, kit.c.text_base, surfaces(kit), 4.5)
 }
@@ -838,13 +838,13 @@ impl Design {
     #[must_use]
     pub fn look(mut kit: Kit) -> Kit {
         // Marks of charts keep the accent, which as text needs to be darker.
-        #[cfg(any(feature = "charts-core", feature = "planning"))]
+        #[cfg(any(feature = "charts-base", feature = "planning-base"))]
         let series = kit
             .ext_override::<super::ChartTokens>()
             .is_none()
             .then(|| super::ChartTokens::derive(&kit).series);
         look_colors(&mut kit);
-        #[cfg(any(feature = "charts-core", feature = "planning"))]
+        #[cfg(any(feature = "charts-base", feature = "planning-base"))]
         if let Some(series) = series {
             let derived = super::ChartTokens::derive(&kit);
             kit = kit.with_ext(super::ChartTokens { series, ..derived });

@@ -107,8 +107,8 @@ fn assert_build_settings_fails(name: &str, from: &str, to: &str) {
 fn f3a_feature_enabling_rune_feature_fails() {
     assert_build_settings_fails(
         "rune-headless",
-        "data-grid = [\"patterns\", \"dep:jiff\", \"rune/app-drag\", \"rune-kit/table\"]",
-        "data-grid = [\"patterns\", \"dep:jiff\", \"rune/app-drag\", \"rune-kit/table\", \"rune/headless\"]",
+        "data-grid-base = [\"patterns-base\", \"dep:jiff\", \"rune/app-drag\", \"rune-kit/table\"]",
+        "data-grid-base = [\"patterns-base\", \"dep:jiff\", \"rune/app-drag\", \"rune-kit/table\", \"rune/headless\"]",
     );
     assert_build_settings_fails(
         "rune-optional-headless",
@@ -145,8 +145,8 @@ fn f3d_jiff_version_fails() {
 fn f3e_feature_enabling_another_catalog_feature_fails() {
     assert_build_settings_fails(
         "patterns-export",
-        "patterns = [\"rune-kit/menu\"]",
-        "patterns = [\"rune-kit/menu\", \"export\"]",
+        "patterns-base = [\"rune-kit/menu\"]",
+        "patterns-base = [\"rune-kit/menu\", \"export\"]",
     );
 }
 
@@ -154,8 +154,8 @@ fn f3e_feature_enabling_another_catalog_feature_fails() {
 fn f3f_optional_rune_kit_feature_fails() {
     assert_build_settings_fails(
         "rune-kit-optional",
-        "patterns = [\"rune-kit/menu\"]",
-        "patterns = [\"rune-kit/menu\", \"rune-kit?/table\"]",
+        "patterns-base = [\"rune-kit/menu\"]",
+        "patterns-base = [\"rune-kit/menu\", \"rune-kit?/table\"]",
     );
 }
 

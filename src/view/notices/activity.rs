@@ -11,8 +11,9 @@ use rune_kit::{
 };
 
 use super::Report;
-use super::center::{day_heading, edge, pressed, quiet, small};
+use super::center::{day_heading, edge, pressed};
 use super::clock::NoticeClock;
+use super::{quiet, small};
 use crate::model::base::Id;
 use crate::model::base::effort::{Room, name};
 use crate::model::base::unseen::revealed_name;

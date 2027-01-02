@@ -8,7 +8,6 @@ use rune::TextStyle;
 use rune_kit::Kit;
 
 use super::kind::{Kind, Look, Step, of};
-use super::kinds::records::PARALLEL;
 use super::lens;
 use super::rail::Carried;
 use super::sheet::{Gaps, Picture, Sheet, Voice};
@@ -19,6 +18,8 @@ use crate::model::chart::{Records, SpecialData, SpecialSpec, Variable};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::SpecialMessages;
 use crate::view::patterns::columns::Widths;
+
+pub(super) const PARALLEL: usize = 1;
 
 /// How near a pointer must be to an item without an area: half of what a finger needs.
 pub(super) const REACH: f32 = 22.0;
@@ -294,6 +295,7 @@ impl SpecialState {
 
     pub(super) fn records(&self) -> Option<&Records> {
         match self.spec.data() {
+            #[cfg(feature = "multivariate-chart")]
             SpecialData::Records(records) => Some(records),
             _ => None,
         }

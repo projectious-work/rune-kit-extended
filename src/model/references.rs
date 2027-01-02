@@ -4,25 +4,25 @@
 //! It knows the signs of a label, a head and a reference in a text, counts what gets a number, and
 //! says how a reference reads. Where the texts of a document are is up to its reader.
 
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 mod aid;
 mod count;
 mod marks;
-#[cfg(any(feature = "print", feature = "editors"))]
+#[cfg(any(feature = "print-view", feature = "editors-base"))]
 mod plain;
 mod say;
 #[cfg(test)]
 mod tests;
 
 pub use count::{Numbering, ReferenceFault, ReferenceTarget, References};
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 pub(crate) use marks::bare_tex;
-#[cfg(any(feature = "document-view", feature = "math"))]
+#[cfg(any(feature = "document-reader", feature = "formulas"))]
 pub(crate) use marks::tex_marks;
 pub use marks::{Mention, MentionForm, mentions, theorem_sign};
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 pub(crate) use marks::{caption_label, caption_lead, tail_label};
-#[cfg(any(feature = "print", feature = "editors"))]
+#[cfg(any(feature = "print-view", feature = "editors-base"))]
 pub(crate) use plain::{TextRole, TextSigns, text_signs};
 pub(crate) use say::{PROOF_END, head_words};
 pub use say::{ReferencePart, ReferenceRules, ReferenceWords};

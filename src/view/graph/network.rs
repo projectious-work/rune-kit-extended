@@ -1,9 +1,9 @@
 //! [`GraphView`]: nodes and links of the host, at the host's positions. With the feature `node-editor`
 //! the user can edit them.
 
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 mod change;
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 mod editing;
 
 use crate::view::tokens::Readable;
@@ -13,13 +13,13 @@ use std::rc::Rc;
 use rune::{El, Key, KeyEvent, LiveRegion, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 pub use self::change::{GraphChange, GraphData};
 use super::board::{self, Board, Grab, Reach, Tap};
 use super::data::{Graph, GraphItem, GraphLink, GraphNode, Walk};
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 use super::editing::{Edits, GraphEdit, Hand};
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 use super::editing_view;
 use super::pane::{self, Move};
 use super::picture::{self, Picture, item_text, summary};
@@ -57,15 +57,15 @@ pub struct GraphState {
     /// The scale of the last picture.
     drawn_at: Cell<f32>,
     /// How far apart lines run, as last built.
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     step: Cell<f32>,
     /// What shows, as the user edits it.
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     data: GraphData,
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     edits: Edits,
     /// A point of the content and its place in the pane before the last change.
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     stays: Option<([f32; 2], [f32; 2])>,
 }
 
@@ -94,13 +94,13 @@ impl GraphState {
             page: 0,
             node_size: Cell::new([0.0; 2]),
             drawn_at: Cell::new(0.0),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             step: Cell::new(0.0),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             data: GraphData::default(),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             edits: Edits::default(),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             stays: None,
         }
     }
@@ -118,7 +118,7 @@ impl GraphState {
             self.board.forget();
         }
         self.replace(graph);
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         {
             self.edits.steps = [false; 2];
         }
@@ -127,7 +127,7 @@ impl GraphState {
 
     fn replace(&mut self, graph: Graph) {
         self.graph = graph;
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         {
             self.data = GraphData::of(&self.graph);
             let graph = &self.graph;
@@ -221,7 +221,7 @@ impl GraphState {
 type Get<S> = Rc<dyn Fn(&S) -> &GraphState>;
 type GetMut<S> = Rc<dyn Fn(&mut S) -> &mut GraphState>;
 type Report<S> = Rc<dyn Fn(&mut S, GraphEvent, &mut Tx)>;
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 type Edit<S> = Rc<dyn Fn(&mut S, GraphEdit<GraphChange>, &mut Tx)>;
 
 /// What the handlers of one build share.
@@ -229,9 +229,9 @@ pub(super) struct Hands<S> {
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
     messages: Rc<Messages>,
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     edit: Option<Edit<S>>,
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     kit: Rc<Kit>,
 }
 
@@ -241,9 +241,9 @@ impl<S> Clone for Hands<S> {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             messages: Rc::clone(&self.messages),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             edit: self.edit.clone(),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             kit: Rc::clone(&self.kit),
         }
     }
@@ -257,23 +257,23 @@ impl<S: 'static> Hands<S> {
 
     /// Whether the user can edit.
     fn edits(&self) -> bool {
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         return self.edit.is_some();
-        #[cfg(not(feature = "node-editor"))]
+        #[cfg(not(feature = "node-editor-base"))]
         false
     }
 
     /// What takes a drag before the pane pans.
     fn grab(&self) -> Option<Grab<S>> {
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         return self.edit.is_some().then(|| self.grabs());
-        #[cfg(not(feature = "node-editor"))]
+        #[cfg(not(feature = "node-editor-base"))]
         None
     }
 
     /// A press on the pane that did not move it.
     fn tap(&self, s: &mut S, tap: Tap, tx: &mut Tx) {
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         if self.edit.is_some() && self.edit_tap(s, tap, tx) {
             return;
         }
@@ -330,7 +330,7 @@ impl<S: 'static> Hands<S> {
 
     /// The keys of the pane: zoom, pan, and the walk along the links.
     fn key(&self, s: &mut S, event: &KeyEvent, by: f32, tx: &mut Tx) -> bool {
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         if self.edit.is_some()
             && let Some(done) = self.edit_key(s, event, tx)
         {
@@ -382,7 +382,7 @@ pub struct GraphView<S> {
     get: Get<S>,
     get_mut: GetMut<S>,
     report: Option<Report<S>>,
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     edit: Option<Edit<S>>,
     node_size: Option<[f32; 2]>,
     list: bool,
@@ -407,7 +407,7 @@ impl<S: 'static> GraphView<S> {
             get: Rc::new(get),
             get_mut: Rc::new(get_mut),
             report: None,
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             edit: None,
             node_size: None,
             list: true,
@@ -429,7 +429,7 @@ impl<S: 'static> GraphView<S> {
     /// handler ends counts as refused.
     ///
     /// [`EditHistory`]: crate::model::graph::EditHistory
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     pub fn on_edit(
         mut self,
         f: impl Fn(&mut S, GraphEdit<GraphChange>, &mut Tx) + 'static,
@@ -484,9 +484,9 @@ impl<S: 'static> GraphView<S> {
             get_mut: Rc::clone(&self.get_mut),
             report: self.report.clone(),
             messages: Rc::new(kit.ext::<Messages>().into_owned()),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             edit: self.edit.clone(),
-            #[cfg(feature = "node-editor")]
+            #[cfg(feature = "node-editor-base")]
             kit: Rc::new(kit.clone()),
         };
         if state.graph.nodes.is_empty() && !hands.edits() {
@@ -499,13 +499,13 @@ impl<S: 'static> GraphView<S> {
         let bar = pane::toolbar(&state.key, kit, move |s: &mut S| &mut folds(s).board.tools);
         let bar = pane::zooms(bar, state.board.scale(), kit, &press);
         let frame = frame.child(bar.build(&state.board.tools, kit, layer));
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         let line = hands
             .edits()
             .then(|| editing_view::line(state, &hands, kit, layer));
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         let mut frame = editing_view::framed(frame, line, pane, &state.key, kit);
-        #[cfg(not(feature = "node-editor"))]
+        #[cfg(not(feature = "node-editor-base"))]
         let mut frame = frame.child(pane);
         if left_out {
             frame = frame.child(
@@ -517,7 +517,7 @@ impl<S: 'static> GraphView<S> {
                     .color(kit.c.text_muted),
             );
         }
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         if let Some(choosing) = state.edits.choosing.as_ref().filter(|_| hands.edits()) {
             return frame.child(editing_view::choice(state, choosing, &hands, kit));
         }
@@ -532,7 +532,7 @@ impl<S: 'static> GraphView<S> {
         let key = format!("{}/pane", state.key);
         let node = self.node_size.unwrap_or_else(|| node_size(kit));
         state.node_size.set(node);
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         state.step.set(picture::step(kit));
         let viewport = pane::viewport(&key, kit);
         let (corner, size) = content(&state.graph, node);
@@ -541,11 +541,11 @@ impl<S: 'static> GraphView<S> {
         state
             .board
             .measure(size, viewport, measures(kit).space.group, None);
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         let held = state.with_held();
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         let graph = held.as_ref().unwrap_or(&state.graph);
-        #[cfg(not(feature = "node-editor"))]
+        #[cfg(not(feature = "node-editor-base"))]
         let graph = &state.graph;
         let edits = hands.edits();
         // A press in the picture gives the pane the keys.
@@ -587,7 +587,7 @@ impl<S: 'static> GraphView<S> {
         )
         .on_key(move |s: &mut S, event, tx| keys.key(s, event, by, tx))
         .child(content);
-        #[cfg(feature = "node-editor")]
+        #[cfg(feature = "node-editor-base")]
         let view = if edits {
             view.children(editing_view::over(state, hands, viewport, kit))
         } else {

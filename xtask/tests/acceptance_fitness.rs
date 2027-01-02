@@ -57,7 +57,7 @@ const ADDED: [&str; 4] = [
 ];
 
 /// Path of the architecture catalog, relative to the repository root.
-const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml";
+const CATALOG: &str = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml";
 
 /// Repository inputs copied for a violation test. `crates/` and `xtask/` are copied too, because Cargo needs every
 /// workspace member to read the workspace (`no-theme-dependency` runs `cargo metadata`).
@@ -1330,7 +1330,7 @@ fn build_settings_rejects_extra_rune_kit_feature() {
 fn build_settings_rejects_missing_rune_kit_feature() {
     let copy = fresh_copy("build_settings_rejects_missing_rune_kit_feature");
     edit_toml(&copy.join("Cargo.toml"), |m| {
-        feature_mut(m, "data-grid").retain(|v| v.as_str() != Some("rune-kit/table"));
+        feature_mut(m, "data-grid-base").retain(|v| v.as_str() != Some("rune-kit/table"));
     });
     assert_fails_at(
         &fitness_in(&copy, &["build-settings"]),

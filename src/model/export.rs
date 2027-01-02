@@ -9,42 +9,42 @@ use std::borrow::Cow;
 use crate::model::base::ModelError;
 use crate::model::base::unseen::is_unseen;
 
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod drawing;
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 mod paper;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod pdf;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod picture;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod sheet;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod workbook;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub(in crate::model) mod xml;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod zip;
 
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub use drawing::Drawing;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub(crate) use drawing::{End, Ink, Item, Stroke, Way, rounded};
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 pub(crate) use paper::lines;
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 pub use paper::{PageSetup, Paper};
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub use pdf::PdfWriter;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub use picture::Picture;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub use sheet::{Sheet, SheetCell, SheetColumn};
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub use workbook::{WorkbookLimits, workbook};
 
 /// The checksum of ZIP and PNG over these parts in turn.
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 fn crc32(parts: &[&[u8]]) -> u32 {
     const TABLE: [u32; 256] = {
         let mut table = [0; 256];

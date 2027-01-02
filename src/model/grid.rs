@@ -15,10 +15,11 @@ mod fill;
 mod formats;
 mod groups;
 mod history;
+#[cfg(feature = "pivot-tables")]
 mod pivot;
 mod plan;
 mod remote;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod sheet;
 #[cfg(feature = "serde")]
 mod stored;
@@ -42,6 +43,7 @@ pub use fill::{BlockFacts, CellBlock, Toward, block_facts, clear, fill, paste_ov
 pub use formats::{FormatRule, FormatStyle, Formats, Look, Mark, ValueBar};
 pub use groups::{GroupPath, shown};
 pub use history::{Blocked, Conflict, Direction, EditHistory, Proposal};
+#[cfg(feature = "pivot-tables")]
 pub use pivot::{
     Measure, Pivot, PivotAggregate, PivotAxis, PivotChange, PivotField, PivotLayout, PivotLimits,
     PivotNode, PivotOrder, PivotPlace, PivotWords,
@@ -51,7 +53,7 @@ pub use remote::{
     Answered, Block, BlockError, BlockRequest, Capabilities, FailureReason, LoadFailure, Query,
     RemoteLimits, RemoteRequests, RemoteRow, RemoteRows,
 };
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub use sheet::{sheet, sheet_cell};
 pub use tree::{TREE_DEPTH, TreePlan, TreeRow, plan_tree, shown_rows};
 pub use value::{CellValue, Finite};

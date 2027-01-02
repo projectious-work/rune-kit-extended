@@ -75,8 +75,9 @@ On Debian or Ubuntu, a window also needs the packages
 
 3. Start it with `cargo run`. The first build takes several minutes.
 
-Every capability area is a Cargo feature, and none is on by default. The
-[reference](reference.md) lists the features and what each contains. If something does
+Every capability area is a Cargo feature, and none is on by default. To compile less,
+[choose single parts](choose-parts.md), such as one kind of chart. The
+[reference](reference.md) lists the areas and what each contains. If something does
 not work, see [Troubleshooting](troubleshooting.md).
 
 ## Evaluate the project

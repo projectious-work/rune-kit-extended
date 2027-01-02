@@ -177,10 +177,10 @@ pub(in crate::view) fn said<'a>(
 
 /// A description with what is said about the others behind it.
 #[cfg(any(
-    feature = "canvas",
-    feature = "data-grid",
-    feature = "planning",
-    feature = "scheduling"
+    feature = "free-canvas",
+    feature = "data-grid-base",
+    feature = "planning-base",
+    feature = "scheduling-base"
 ))]
 pub(in crate::view) fn described(description: String, said: Option<String>) -> String {
     match said {
@@ -240,7 +240,7 @@ pub(in crate::view) fn over<'a>(
 
 /// A small place whose text begins above, such as an appointment, with the others at it: its own
 /// edge takes the color, and the signs stand at its lower right corner.
-#[cfg(feature = "scheduling")]
+#[cfg(feature = "scheduling-base")]
 pub(in crate::view) fn small_place<'a>(
     kit: &Kit,
     place: El,
@@ -265,14 +265,14 @@ pub(in crate::view) fn inline<'a>(
 }
 
 /// The width that [`beside`] takes, in points.
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 pub(in crate::view) fn margin(kit: &Kit) -> f32 {
     small(kit) * 1.5 + measures(kit).space.control
 }
 
 /// The signs of the others in the margin beside a text: one or two, half over each other. The first
 /// is who writes there.
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 pub(in crate::view) fn beside<'a>(
     kit: &Kit,
     who: impl Iterator<Item = (&'a Person, &'a Spot)>,
@@ -299,7 +299,7 @@ pub(in crate::view) fn beside<'a>(
 
 /// Like [`over`], for a place whose text ends at the right edge, such as a number: the signs stand
 /// at the left if `left`.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) fn over_cell(kit: &Kit, who: &[(&Person, &Spot)], left: bool) -> Option<El> {
     Some(frame(kit, who, 0.0, left)?.a11y_hidden())
 }

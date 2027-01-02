@@ -5,7 +5,7 @@
 //! its own, with a title, buttons and export; the host keeps its [`ChemistryState`].
 
 mod drawing;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
 mod notation;
 #[cfg(feature = "stories")]

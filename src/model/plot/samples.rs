@@ -3,7 +3,7 @@
 //! that the reach of any stretch is found without reading it whole (`LIV-006`).
 
 // Without charts nothing appends.
-#![cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+#![cfg_attr(not(feature = "charts-base"), allow(dead_code))]
 
 use std::collections::BTreeSet;
 use std::fmt;

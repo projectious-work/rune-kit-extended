@@ -105,7 +105,7 @@ impl CalendarHeatmapState {
         self.days.day(self.frame.current?)
     }
 
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn title(&self) -> &str {
         &self.frame.title
     }
@@ -566,7 +566,7 @@ impl<S: 'static> CalendarHeatmap<S> {
     }
 
     /// A chart whose state the closures find, such as one inside another state.
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     pub(super) fn found(
         get: Rc<dyn Fn(&S) -> &CalendarHeatmapState>,
         get_mut: Rc<dyn Fn(&mut S) -> &mut CalendarHeatmapState>,

@@ -305,7 +305,7 @@ impl Structure {
     }
 
     /// The atoms and bonds as rows: number, label, charge, hydrogen; then the bonds.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(crate) fn parts(&self) -> (Vec<AtomRow>, Vec<BondRow>) {
         let atoms = self.atoms.iter().map(|a| AtomRow {
             label: match &a.written {
@@ -344,12 +344,12 @@ impl Structure {
     }
 }
 
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub(crate) struct AtomRow {
     pub label: String,
     pub charge: i8,
     pub hydrogens: u8,
 }
 
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub(crate) type BondRow = ([usize; 2], u8);

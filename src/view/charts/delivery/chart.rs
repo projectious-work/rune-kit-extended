@@ -12,7 +12,7 @@ use crate::model::base::Loadable;
 use crate::model::chart::FlowDay;
 use crate::model::plot::{PaintRole, PlotInput, Primitive};
 use crate::model::time::Date;
-use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
+use crate::view::charts::head::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::head::{Bar, Tool, head, tool};
 use crate::view::charts::parts::{beside, card, start_of_plot, titled};
 use crate::view::charts::table::{Sheet, scroll_table};

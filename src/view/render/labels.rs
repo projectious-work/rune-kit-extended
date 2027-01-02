@@ -9,7 +9,7 @@ use jiff::{Timestamp, civil};
 use rune_kit::Kit;
 
 use crate::model::plot::Axis;
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 use crate::model::time::Date;
 use crate::view::messages::Written;
 
@@ -123,14 +123,14 @@ impl Numbers {
     }
 
     /// A day of the calendar.
-    #[cfg(feature = "charts-statistical")]
+    #[cfg(feature = "charts-statistical-base")]
     pub(crate) fn day(&self, day: Date) -> String {
         civil::Date::new(day.year(), day.month(), day.day())
             .map_or_else(|_| day.to_string(), |d| self.day_by(d, DAY, false))
     }
 
     /// A day as a label of an axis of days, which says the year only if the label before does not.
-    #[cfg(feature = "charts-statistical")]
+    #[cfg(feature = "charts-statistical-base")]
     pub(crate) fn next_day(&self, day: Date, before: Option<Date>) -> String {
         let known = before.is_some_and(|b| b.year() == day.year());
         civil::Date::new(day.year(), day.month(), day.day())
@@ -139,7 +139,7 @@ impl Numbers {
 
     /// An instant in UTC: its day, with the time of day as far as it has one. `None` outside the
     /// years 1 to 9999.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn instant(&self, value: f64) -> Option<String> {
         let at = utc(value)?;
         let day = self.day_by(at.date(), DAY, false);
@@ -154,14 +154,14 @@ impl Numbers {
 
     /// A value that the host gave, with all digits that tell it from another (`CHT-008`,
     /// `RKA-033`); with an exponent only if it is very large or very small.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn number(&self, value: f64) -> String {
         self.local(number_text(value))
     }
 
     /// A value that the library computed, without the noise of binary fractions: 12 significant
     /// digits, but never fewer than two decimals, and a whole number as it is.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn computed(&self, value: f64) -> String {
         if value.fract() == 0.0 && value.abs() <= LARGEST_WHOLE {
             return self.number(value);
@@ -172,13 +172,13 @@ impl Numbers {
     }
 
     /// A count of things.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(crate) fn count(&self, count: usize) -> String {
         self.local(count.to_string())
     }
 
     /// The value of a tick, short rather than complete.
-    #[cfg(feature = "charts-statistical")]
+    #[cfg(feature = "charts-statistical-base")]
     pub(crate) fn tick(&self, value: f64) -> String {
         // A logarithm has no zero, so `log_text` writes it with an exponent.
         if value == 0.0 {
@@ -217,10 +217,10 @@ fn log_text(value: f64) -> String {
 }
 
 /// The largest number up to which every whole number has its own 64-bit value.
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 const LARGEST_WHOLE: f64 = 9_007_199_254_740_992.0;
 
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 fn number_text(value: f64) -> String {
     let size = value.abs();
     if value == 0.0 {

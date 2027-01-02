@@ -10,11 +10,11 @@ mod current;
 mod cut;
 #[cfg_attr(
     not(any(
-        feature = "charts-core",
-        feature = "node-editor",
-        feature = "planning",
-        feature = "special-inputs",
-        feature = "viewers"
+        feature = "charts-base",
+        feature = "node-editor-base",
+        feature = "planning-base",
+        feature = "special-inputs-base",
+        feature = "viewers-base"
     )),
     allow(dead_code)
 )]
@@ -32,7 +32,7 @@ mod samples;
 mod scale;
 mod scene;
 mod select;
-#[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+#[cfg_attr(not(feature = "charts-base"), allow(dead_code))]
 mod spread;
 mod state;
 mod types;
@@ -42,42 +42,42 @@ mod tests;
 
 pub use current::Step;
 #[cfg(any(
-    feature = "charts-core",
-    feature = "node-editor",
-    feature = "planning",
-    feature = "special-inputs",
-    feature = "viewers"
+    feature = "charts-base",
+    feature = "node-editor-base",
+    feature = "planning-base",
+    feature = "special-inputs-base",
+    feature = "viewers-base"
 ))]
 pub(crate) use dash::{Anchors, broken, dot};
 pub use hit::{Hit, HitValue};
 pub use input::{DragMode, IntervalProposal, PlotEvent, PlotInput};
 pub use layer::Layer;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub(crate) use marks::series_look;
 #[cfg(any(
-    feature = "charts-core",
-    feature = "node-editor",
-    feature = "planning",
-    feature = "special-inputs",
-    feature = "viewers"
+    feature = "charts-base",
+    feature = "node-editor-base",
+    feature = "planning-base",
+    feature = "special-inputs-base",
+    feature = "viewers-base"
 ))]
 pub(crate) use primitive::AXIS;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub(crate) use primitive::LINE;
-#[cfg(all(test, feature = "charts-core"))]
+#[cfg(all(test, feature = "charts-base"))]
 pub(crate) use primitive::MARKER;
 pub use primitive::{MarkerShape, PaintRole, Primitive, StrokePattern};
 pub use reduce::reduce_line;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub(crate) use samples::Put;
 pub use samples::Samples;
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 pub(crate) use scale::SHORT_LABEL;
 pub use scale::{Scale, Ticks};
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub(crate) use scene::Upright;
 pub use scene::{EngineStats, Scene};
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub(crate) use spread::{Bubbles, Range, Ribbon, Spans};
 pub use state::PlotState;
 pub use types::{Along, Axis, Candle, IntervalItem, Sample, Span, Viewport, Window};

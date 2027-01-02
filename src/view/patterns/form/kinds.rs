@@ -63,7 +63,7 @@ pub(super) fn show_date(state: &mut DateFieldState, value: &str) {
 
 /// The first day of the week in the calendar.
 fn first_day(locale: &Locale) -> Weekday {
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     {
         use crate::model::time::Weekday as Day;
         match locale.first_day_of_week {
@@ -77,7 +77,7 @@ fn first_day(locale: &Locale) -> Weekday {
         }
     }
     // `Locale` knows the first day only where the planning views need it.
-    #[cfg(not(feature = "planning"))]
+    #[cfg(not(feature = "planning-base"))]
     {
         let _ = locale;
         Weekday::Monday

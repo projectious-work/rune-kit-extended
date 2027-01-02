@@ -16,3 +16,4 @@ accepted record is not rewritten; a later record supersedes it and says so.
 | [0009](0009-projectious-theme-dependency.md) | This crate knows the projectious.work theme, not the reverse | Proposed |
 | [0010](0010-engine-core-without-editor.md) | An engine core without an editor, drawn by a renderer of our own | Accepted |
 | [0011](0011-stability-from-1-0.md) | What stays stable from version 1.0 | Accepted |
+| [0012](0012-a-feature-for-each-part.md) | Each part is a Cargo feature, and areas are bundles | Proposed |

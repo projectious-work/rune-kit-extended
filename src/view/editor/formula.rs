@@ -6,8 +6,11 @@ use std::rc::Rc;
 use rune::{El, Tx, col, row};
 use rune_kit::{Button, ButtonVariant, Kit, Popover, SegmentedControl};
 
+#[cfg(feature = "markdown-editor")]
 use super::source;
+#[cfg(feature = "markdown-editor")]
 use super::state::MarkdownEditorState;
+#[cfg(feature = "markdown-editor")]
 use super::view::Link;
 use crate::model::editor::{BlockDocument, BlockKind, RichText, TextChange, insert_block};
 use crate::model::math::{MathPart, MathStyle, math_parts};
@@ -205,6 +208,7 @@ fn content<S: 'static>(
 
 // --- Markdown ---
 
+#[cfg(feature = "markdown-editor")]
 /// Opens the box for the formula at the caret, the selected words, or a new one.
 pub(super) fn open(state: &mut MarkdownEditorState, tx: &mut Tx) {
     let selection = state.selection();
@@ -293,6 +297,7 @@ fn at(text: &str, selection: &Range<usize>) -> Option<(Range<usize>, String, Mat
     None
 }
 
+#[cfg(feature = "markdown-editor")]
 /// Puts the formula in the text and closes the box.
 pub(super) fn insert<S: 'static>(link: &Link<S>, s: &mut S, tx: &mut Tx) {
     let state = (link.state_mut)(s);

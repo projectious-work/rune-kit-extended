@@ -287,7 +287,7 @@ pub(super) fn shape(primitives: &[Primitive], anchors: Option<Anchors>, paints: 
 }
 
 /// Rectangles in the given colors.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 pub(super) fn filled(rects: &[([f32; 4], Color)]) -> Shape {
     rects.iter().fold(
         Shape::with_capacity(rects.len()),

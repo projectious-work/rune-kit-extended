@@ -3,7 +3,7 @@
 use rune::{Color, El, TextStyle};
 use rune_kit::Kit;
 
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 mod set {
     use super::{Color, El, Kit, TextStyle};
     use crate::view::math::{math_line, math_line_reach, math_line_words};
@@ -21,7 +21,7 @@ mod set {
     }
 }
 
-#[cfg(not(feature = "math"))]
+#[cfg(not(feature = "formulas"))]
 mod set {
     use super::{Color, El, Kit, TextStyle};
     use crate::view::render::text_size;

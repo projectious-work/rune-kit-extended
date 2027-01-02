@@ -34,46 +34,7 @@ undocumented_unsafe_blocks = "deny"
 # Every capability area, as the example `gallery` of the root needs it.
 [dependencies.rune-kit-extended]
 path = "../.."
-features = [
-    "patterns",
-    "workbench",
-    "data-grid",
-    "charts-core",
-    "charts-financial",
-    "charts-statistical",
-    "charts-network",
-    "planning",
-    "document-view",
-    "diagrams",
-    "embeds",
-    "export",
-    "charts-special",
-    "special-inputs",
-    "mobile",
-    "node-editor",
-    "drawings",
-    "math",
-    "algorithms",
-    "bibliography",
-    "maps",
-    "chess",
-    "chemistry",
-    "chords",
-    "scheduling",
-    "exchange",
-    "print",
-    "editors",
-    "viewers",
-    "notices",
-    "assistant",
-    "operations",
-    "biology",
-    "canvas",
-    "stories",
-    "theme-projectious",
-    "themes",
-    "serde",
-]
+features = ["full"]
 
 # The Rune revision and the features of the root's development dependencies, with the share sheet.
 [dependencies]

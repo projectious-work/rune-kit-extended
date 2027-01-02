@@ -5,100 +5,100 @@
 
 use rune_kit::Kit;
 
-#[cfg(feature = "algorithms")]
+#[cfg(feature = "pseudocode")]
 use super::AlgorithmMessages;
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 use super::AssistantMessages;
-#[cfg(feature = "bibliography")]
+#[cfg(feature = "citations")]
 use super::BibliographyMessages;
-#[cfg(feature = "biology")]
+#[cfg(feature = "biology-base")]
 use super::BiologyMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasCreateMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasLibraryMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasLookMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasMindMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasNoteMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasPokerMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasPresenceMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasRecordsMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasRemarkMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasSlidesMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasTableMessages;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 use super::CanvasVoteMessages;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 use super::ChartMessages;
-#[cfg(feature = "chemistry")]
+#[cfg(feature = "chemical-formulas")]
 use super::ChemistryMessages;
-#[cfg(feature = "chess")]
+#[cfg(feature = "chess-board")]
 use super::ChessMessages;
-#[cfg(feature = "chords")]
+#[cfg(feature = "chord-sheets")]
 use super::ChordMessages;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "free-canvas", feature = "editors-base"))]
 use super::CommentMessages;
-#[cfg(feature = "drawings")]
+#[cfg(feature = "drawings-base")]
 use super::DrawingMessages;
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 use super::EditorMessages;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 use super::ExportMessages;
-#[cfg(feature = "node-editor")]
+#[cfg(feature = "node-editor-base")]
 use super::GraphMessages;
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 use super::GridTexts;
-#[cfg(any(feature = "patterns", feature = "planning"))]
+#[cfg(any(feature = "patterns-base", feature = "planning-base"))]
 use super::Locale;
-#[cfg(feature = "maps")]
+#[cfg(feature = "map-view")]
 use super::MapMessages;
 use super::Messages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use super::MobileMessages;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 use super::MoveMessages;
-#[cfg(feature = "operations")]
+#[cfg(feature = "operations-base")]
 use super::OperationsMessages;
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 use super::PrintMessages;
-#[cfg(any(feature = "document-view", feature = "print"))]
+#[cfg(any(feature = "document-reader", feature = "print-view"))]
 use super::ReferenceMessages;
-#[cfg(feature = "scheduling")]
+#[cfg(feature = "scheduling-base")]
 use super::ScheduleMessages;
-#[cfg(feature = "workbench")]
+#[cfg(feature = "workbench-base")]
 use super::WorkbenchMessages;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use super::{DateStyle, InputMessages};
-#[cfg(feature = "viewers")]
+#[cfg(feature = "viewers-base")]
 use super::{FileManagerMessages, ViewerMessages};
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 use super::{FunctionMessages, SpecialMessages};
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 use super::{
     GanttDetailMessages, NetworkEditMessages, PlanEditMessages, PlanWorkMessages,
     PortfolioEditMessages, PortfolioMessages,
 };
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 use super::{MathInputMessages, MathMessages};
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 use super::{NotationMessages, PeopleMessages, SourceMessages, SwimlaneMessages};
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 use super::{NoticeMessages, TourMessages};
 
 /// Gives types of texts a function with the German ones. It lists each field and has no default to
 /// fall back to, so the compiler names each field that has no German text yet.
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 macro_rules! german_texts {
     ($name:ident { $($field:ident: $text:literal,)+ }) => {
         impl $name {
@@ -112,87 +112,87 @@ macro_rules! german_texts {
     };
 }
 
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 mod assistant;
-#[cfg(feature = "bibliography")]
+#[cfg(feature = "citations")]
 mod bibliography;
-#[cfg(feature = "biology")]
+#[cfg(feature = "biology-base")]
 mod biology;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod board;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_create;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_library;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_look;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_mind;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_notes;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_poker;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_presence;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_records;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_remarks;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_slides;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_table;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 mod canvas_votes;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 mod charts;
-#[cfg(feature = "chemistry")]
+#[cfg(feature = "chemical-formulas")]
 mod chemistry;
-#[cfg(feature = "chess")]
+#[cfg(feature = "chess-board")]
 mod chess;
-#[cfg(feature = "chords")]
+#[cfg(feature = "chord-sheets")]
 mod chords;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "free-canvas", feature = "editors-base"))]
 mod comments;
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 mod editor;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 mod export;
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 mod grid;
 mod labels;
 mod library;
-#[cfg(feature = "maps")]
+#[cfg(feature = "map-view")]
 mod map;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 mod math_input;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod mobile;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 mod moves;
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 mod notices;
-#[cfg(feature = "operations")]
+#[cfg(feature = "operations-base")]
 mod operations;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod people;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 mod planning;
-#[cfg(any(feature = "document-view", feature = "print"))]
+#[cfg(any(feature = "document-reader", feature = "print-view"))]
 mod references;
-#[cfg(feature = "scheduling")]
+#[cfg(feature = "scheduling-base")]
 mod schedule;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 mod source;
-#[cfg(feature = "charts-special")]
+#[cfg(feature = "charts-special-base")]
 mod special;
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 mod tour;
-#[cfg(feature = "viewers")]
+#[cfg(feature = "viewers-base")]
 mod viewers;
-#[cfg(feature = "workbench")]
+#[cfg(feature = "workbench-base")]
 mod workbench;
 
 pub use labels::german_label;
@@ -204,7 +204,7 @@ impl Messages {
     }
 }
 
-#[cfg(any(feature = "patterns", feature = "planning"))]
+#[cfg(any(feature = "patterns-base", feature = "planning-base"))]
 impl Locale {
     /// The conventions of German: `1.234,50`, and weeks from Monday.
     pub fn german() -> Locale {
@@ -228,28 +228,28 @@ impl Locale {
 #[must_use]
 pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(Messages::german());
-    #[cfg(any(feature = "patterns", feature = "planning"))]
+    #[cfg(any(feature = "patterns-base", feature = "planning-base"))]
     let kit = kit.with_ext(Locale::german());
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     let kit = kit
         .with_ext(InputMessages::german())
         .with_ext(DateStyle::german());
-    #[cfg(feature = "workbench")]
+    #[cfg(feature = "workbench-base")]
     let kit = kit.with_ext(WorkbenchMessages::german());
-    #[cfg(feature = "canvas")]
+    #[cfg(feature = "free-canvas")]
     let kit = kit.with_ext(CanvasLookMessages::german());
-    #[cfg(feature = "assistant")]
+    #[cfg(feature = "ai-conversation")]
     let kit = kit.with_ext(AssistantMessages::german());
-    #[cfg(feature = "patterns")]
+    #[cfg(feature = "patterns-base")]
     let kit = kit
         .with_ext(PeopleMessages::german())
         .with_ext(SourceMessages::german())
         .with_ext(NotationMessages::german())
         .with_ext(SwimlaneMessages::german())
         .with_ext(MobileMessages::german());
-    #[cfg(feature = "biology")]
+    #[cfg(feature = "biology-base")]
     let kit = kit.with_ext(BiologyMessages::german());
-    #[cfg(feature = "canvas")]
+    #[cfg(feature = "free-canvas")]
     let kit = kit
         .with_ext(CanvasMessages::german())
         .with_ext(CanvasTableMessages::german())
@@ -265,41 +265,41 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(CanvasLibraryMessages::german())
         .with_ext(CanvasPresenceMessages::german())
         .with_ext(crate::model::canvas::TemplateWords::german());
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     let kit = kit
         .with_ext(ChartMessages::german())
         .with_ext(MoveMessages::german());
-    #[cfg(feature = "chess")]
+    #[cfg(feature = "chess-board")]
     let kit = kit.with_ext(ChessMessages::german());
-    #[cfg(feature = "bibliography")]
+    #[cfg(feature = "citations")]
     let kit = kit.with_ext(BibliographyMessages::german());
-    #[cfg(feature = "chemistry")]
+    #[cfg(feature = "chemical-formulas")]
     let kit = kit.with_ext(ChemistryMessages::german());
-    #[cfg(feature = "editors")]
+    #[cfg(feature = "editors-base")]
     let kit = kit
         .with_ext(CommentMessages::german())
         .with_ext(EditorMessages::german());
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     let kit = kit.with_ext(ExportMessages::german());
-    #[cfg(feature = "data-grid")]
+    #[cfg(feature = "data-grid-base")]
     let kit = kit.with_ext(GridTexts::german());
-    #[cfg(feature = "maps")]
+    #[cfg(feature = "map-view")]
     let kit = kit.with_ext(MapMessages::german());
-    #[cfg(feature = "algorithms")]
+    #[cfg(feature = "pseudocode")]
     let kit = kit.with_ext(AlgorithmMessages::german());
-    #[cfg(feature = "chords")]
+    #[cfg(feature = "chord-sheets")]
     let kit = kit.with_ext(ChordMessages::german());
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     let kit = kit
         .with_ext(MathInputMessages::german())
         .with_ext(MathMessages::german());
-    #[cfg(feature = "notices")]
+    #[cfg(feature = "notices-base")]
     let kit = kit
         .with_ext(NoticeMessages::german())
         .with_ext(TourMessages::german());
-    #[cfg(feature = "operations")]
+    #[cfg(feature = "operations-base")]
     let kit = kit.with_ext(OperationsMessages::german());
-    #[cfg(feature = "planning")]
+    #[cfg(feature = "planning-base")]
     let kit = kit
         .with_ext(GanttDetailMessages::german())
         .with_ext(PlanEditMessages::german())
@@ -307,23 +307,23 @@ pub fn german(kit: Kit) -> Kit {
         .with_ext(NetworkEditMessages::german())
         .with_ext(PortfolioEditMessages::german())
         .with_ext(PortfolioMessages::german());
-    #[cfg(feature = "scheduling")]
+    #[cfg(feature = "scheduling-base")]
     let kit = kit.with_ext(ScheduleMessages::german());
-    #[cfg(feature = "charts-special")]
+    #[cfg(feature = "charts-special-base")]
     let kit = kit
         .with_ext(SpecialMessages::german())
         .with_ext(FunctionMessages::german());
-    #[cfg(feature = "viewers")]
+    #[cfg(feature = "viewers-base")]
     let kit = kit
         .with_ext(FileManagerMessages::german())
         .with_ext(ViewerMessages::german());
-    #[cfg(feature = "print")]
+    #[cfg(feature = "print-view")]
     let kit = kit.with_ext(PrintMessages::german());
-    #[cfg(any(feature = "document-view", feature = "print"))]
+    #[cfg(any(feature = "document-reader", feature = "print-view"))]
     let kit = kit.with_ext(ReferenceMessages::german());
-    #[cfg(feature = "node-editor")]
+    #[cfg(feature = "node-editor-base")]
     let kit = kit.with_ext(GraphMessages::german());
-    #[cfg(feature = "drawings")]
+    #[cfg(feature = "drawings-base")]
     let kit = kit.with_ext(DrawingMessages::german());
     kit
 }

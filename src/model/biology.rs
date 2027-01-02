@@ -6,31 +6,51 @@
 //! wrong. All input counts as foreign: it is limited, and no function calls itself.
 
 mod aid;
+#[cfg(feature = "alignments")]
 mod alignment;
+#[cfg(feature = "alignments")]
 mod columns;
+#[cfg(feature = "pedigrees")]
 mod family;
+#[cfg(feature = "pedigrees")]
 mod family_text;
+#[cfg(feature = "membrane-proteins")]
 mod membrane;
 mod motif;
+#[cfg(feature = "pedigrees")]
 mod pedigree;
+#[cfg(feature = "phylogenies")]
 mod phylogeny;
 mod residue;
+#[cfg(feature = "membrane-proteins")]
 mod snake;
 #[cfg(test)]
 mod tests;
+#[cfg(feature = "pedigrees")]
 mod ways;
+#[cfg(feature = "membrane-proteins")]
 mod wheel;
 
+#[cfg(feature = "alignments")]
 pub use alignment::{Alignment, Sequence};
+#[cfg(feature = "alignments")]
 pub use columns::{Column, Shade, Shading};
+#[cfg(feature = "pedigrees")]
 pub use family::FamilyPlaces;
+#[cfg(feature = "pedigrees")]
 pub use family_text::FamilyError;
+#[cfg(feature = "membrane-proteins")]
 pub use membrane::{Membrane, Side};
+#[cfg(feature = "pedigrees")]
 pub use pedigree::{Affection, Pedigree, Person, Sex, Twins, Union};
+#[cfg(feature = "phylogenies")]
 pub use phylogeny::{Branches, CladePlaces, Phylogeny, Taxon};
 pub use residue::{Molecule, ResidueClass};
+#[cfg(feature = "membrane-proteins")]
 pub use snake::{Bead, SnakePlaces};
+#[cfg(feature = "pedigrees")]
 pub(crate) use ways::{Level, Point};
+#[cfg(feature = "membrane-proteins")]
 pub use wheel::{Wheel, WheelPlace};
 
 /// Why a notation was refused. No text of the input is part of it.

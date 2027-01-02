@@ -48,12 +48,12 @@ pub struct Breadcrumbs<'a> {
     crumbs: &'a [Crumb],
     expanded: bool,
     emit: Option<Emit<BreadcrumbEvent>>,
-    #[cfg(feature = "viewers")]
+    #[cfg(feature = "viewers-base")]
     each: Option<Each>,
 }
 
 /// Changes the element of a place that can be chosen.
-#[cfg(feature = "viewers")]
+#[cfg(feature = "viewers-base")]
 type Each = Box<dyn Fn(El, &Id) -> El>;
 
 impl<'a> Breadcrumbs<'a> {
@@ -64,13 +64,13 @@ impl<'a> Breadcrumbs<'a> {
             crumbs,
             expanded: false,
             emit: None,
-            #[cfg(feature = "viewers")]
+            #[cfg(feature = "viewers-base")]
             each: None,
         }
     }
 
     /// Changes the element of each place that can be chosen, such as to let it take a drop.
-    #[cfg(feature = "viewers")]
+    #[cfg(feature = "viewers-base")]
     pub(in crate::view) fn each(mut self, f: impl Fn(El, &Id) -> El + 'static) -> Self {
         self.each = Some(Box::new(f));
         self
@@ -149,7 +149,7 @@ impl<'a> Breadcrumbs<'a> {
             crumb.id.key_part()
         ));
         let link = link.label(crumb.label.clone());
-        #[cfg(feature = "viewers")]
+        #[cfg(feature = "viewers-base")]
         if let Some(each) = &self.each {
             return each(link, &crumb.id);
         }

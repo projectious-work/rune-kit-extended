@@ -271,25 +271,44 @@ pub(super) const QUALITIES: [Quality; 3] = [Quality::Poor, Quality::Fair, Qualit
 
 /// The kind of these data.
 pub(super) fn of(data: &SpecialData) -> &dyn Kind {
-    match data {
-        SpecialData::Gauge(d) => d,
-        SpecialData::Goals(d) => d,
-        SpecialData::Funnel(d) => d,
-        SpecialData::Radar(d) => d,
-        SpecialData::Distribution(d) => d,
-        SpecialData::Marimekko(d) => d,
-        SpecialData::Horizon(d) => d,
-        SpecialData::Records(d) => d,
-        SpecialData::Field(d) => d,
-        SpecialData::Hexbin(d) => d,
-        SpecialData::Polar(d) => d,
-        SpecialData::Ternary(d) => d,
-        SpecialData::Smith(d) => d,
-        SpecialData::Dumbbells(d) => d,
-        SpecialData::Events(d) => d,
-        SpecialData::Xy(d) => d,
-        SpecialData::Flow(d) => d,
-        SpecialData::Tally(d) => d,
-        SpecialData::Pie(d) => d,
+    match *data {
+        #[cfg(feature = "gauge-chart")]
+        SpecialData::Gauge(ref d) => d,
+        #[cfg(feature = "gauge-chart")]
+        SpecialData::Goals(ref d) => d,
+        #[cfg(feature = "funnel-chart")]
+        SpecialData::Funnel(ref d) => d,
+        #[cfg(feature = "radar-chart")]
+        SpecialData::Radar(ref d) => d,
+        #[cfg(feature = "distribution-chart")]
+        SpecialData::Distribution(ref d) => d,
+        #[cfg(feature = "marimekko-chart")]
+        SpecialData::Marimekko(ref d) => d,
+        #[cfg(feature = "horizon-chart")]
+        SpecialData::Horizon(ref d) => d,
+        #[cfg(feature = "multivariate-chart")]
+        SpecialData::Records(ref d) => d,
+        #[cfg(feature = "field-chart")]
+        SpecialData::Field(ref d) => d,
+        #[cfg(feature = "hexbin-chart")]
+        SpecialData::Hexbin(ref d) => d,
+        #[cfg(feature = "polar-chart")]
+        SpecialData::Polar(ref d) => d,
+        #[cfg(feature = "ternary-chart")]
+        SpecialData::Ternary(ref d) => d,
+        #[cfg(feature = "smith-chart")]
+        SpecialData::Smith(ref d) => d,
+        #[cfg(feature = "dumbbell-chart")]
+        SpecialData::Dumbbells(ref d) => d,
+        #[cfg(feature = "event-chart")]
+        SpecialData::Events(ref d) => d,
+        #[cfg(feature = "xy-chart")]
+        SpecialData::Xy(ref d) => d,
+        #[cfg(feature = "vector-chart")]
+        SpecialData::Flow(ref d) => d,
+        #[cfg(feature = "tally-chart")]
+        SpecialData::Tally(ref d) => d,
+        #[cfg(feature = "pie-chart")]
+        SpecialData::Pie(ref d) => d,
     }
 }

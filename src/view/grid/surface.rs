@@ -130,7 +130,7 @@ impl<S: 'static, R: RowSource + 'static> DataGrid<S, R> {
 
     /// Offers a chart of the selected block and gives its description to the host, which draws it. Each is
     /// a chart of its own, so the host makes a new chart state for it.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub fn on_chart(
         mut self,
         f: impl Fn(&mut S, crate::model::chart::ChartSpec, &mut Tx) + 'static,

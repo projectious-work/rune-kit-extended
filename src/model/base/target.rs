@@ -24,7 +24,7 @@ fn deceives(c: char) -> bool {
 
 impl LinkTarget {
     /// Whether a target is an address that every host allows, not a place in or beside a document.
-    #[cfg(feature = "canvas")]
+    #[cfg(feature = "free-canvas")]
     pub(crate) fn is_address(target: &str) -> bool {
         let schemes = LINK_SCHEMES.map(String::from);
         matches!(

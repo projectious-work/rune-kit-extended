@@ -120,7 +120,7 @@ fn over_days(capacity: &Capacity) -> Vec<(i64, usize)> {
 
 impl CapacityState {
     /// The time zone that the view shows times in.
-    #[cfg(feature = "export")]
+    #[cfg(feature = "file-export")]
     pub(super) fn own_zone(&self) -> &Zone {
         &self.zone
     }

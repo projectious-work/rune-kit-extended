@@ -2,7 +2,15 @@
 //! the values themselves instead of texts.
 
 use super::state::SpecialState;
-use crate::model::chart::{AxisKind, EventRow, Events, Flow, Goal, Reading, Smith, SpecialData};
+#[cfg(feature = "vector-chart")]
+use crate::model::chart::Flow;
+#[cfg(feature = "gauge-chart")]
+use crate::model::chart::Goal;
+#[cfg(feature = "smith-chart")]
+use crate::model::chart::Smith;
+use crate::model::chart::{AxisKind, Reading, SpecialData};
+#[cfg(feature = "event-chart")]
+use crate::model::chart::{EventRow, Events};
 use crate::model::export::{Sheet, SheetCell, SheetColumn};
 use crate::model::time::Zone;
 use crate::view::charts::sheets::{NARROW, WIDE, time};
@@ -69,6 +77,7 @@ impl SpecialState {
             }
         });
         let mut columns: Vec<SheetColumn> = columns.collect();
+        #[cfg(feature = "multivariate-chart")]
         if let SpecialData::Records(records) = spec.data() {
             // Each variable has a unit of its own.
             columns.extend(records.variables().iter().map(|v| SheetColumn {
@@ -101,8 +110,11 @@ impl<'a> Export<'a> {
     fn of(&self, data: &'a SpecialData) -> (Vec<Column<'a>>, Rows) {
         let t = self.texts;
         match data {
+            #[cfg(feature = "gauge-chart")]
             SpecialData::Gauge(d) => self.goals(std::slice::from_ref(d.goal())),
+            #[cfg(feature = "gauge-chart")]
             SpecialData::Goals(d) => self.goals(d.goals()),
+            #[cfg(feature = "funnel-chart")]
             SpecialData::Funnel(d) => {
                 let rows = d.stages().iter().zip(d.figures()).map(|(stage, f)| {
                     vec![
@@ -120,6 +132,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "pie-chart")]
             SpecialData::Pie(d) => {
                 let several = d.all_rings().len() > 1;
                 let mut rows = Vec::new();
@@ -144,6 +157,7 @@ impl<'a> Export<'a> {
                 }
                 (columns, rows)
             }
+            #[cfg(feature = "tally-chart")]
             SpecialData::Tally(d) => {
                 let rows = d.groups().iter().enumerate().map(|(at, group)| {
                     vec![
@@ -159,6 +173,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "dumbbell-chart")]
             SpecialData::Dumbbells(d) => {
                 let rows = d.rows().iter().map(|row| {
                     vec![
@@ -177,6 +192,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "radar-chart")]
             SpecialData::Radar(d) => {
                 let rows = d.series().iter().flat_map(|s| {
                     let axes = d.axes().iter().zip(s.values.iter());
@@ -189,16 +205,11 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
-            SpecialData::Distribution(_)
-            | SpecialData::Marimekko(_)
-            | SpecialData::Horizon(_)
-            | SpecialData::Events(_)
-            | SpecialData::Records(_)
-            | SpecialData::Ternary(_) => self.groups(data),
-            _ => self.places(data),
+            _ => self.groups(data),
         }
     }
 
+    #[cfg(feature = "gauge-chart")]
     fn goals(&self, goals: &[Goal]) -> (Vec<Column<'a>>, Rows) {
         let t = self.texts;
         let row = |goal: &Goal| {
@@ -229,6 +240,7 @@ impl<'a> Export<'a> {
     fn groups(&self, data: &'a SpecialData) -> (Vec<Column<'a>>, Rows) {
         let t = self.texts;
         match data {
+            #[cfg(feature = "distribution-chart")]
             SpecialData::Distribution(d) => {
                 let rows = d.groups().iter().map(|group| {
                     let spread = group.figures.spread;
@@ -255,6 +267,7 @@ impl<'a> Export<'a> {
                 columns.extend(values.map(|title| (title.as_str(), NARROW, true)));
                 (columns, rows.collect())
             }
+            #[cfg(feature = "marimekko-chart")]
             SpecialData::Marimekko(d) => {
                 let series = d.series();
                 let rows = d.cells().iter().enumerate().map(|(at, cell)| {
@@ -276,6 +289,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "horizon-chart")]
             SpecialData::Horizon(d) => {
                 let place = |x: f64| match d.kind() {
                     AxisKind::Time => time(x, self.zone),
@@ -292,7 +306,9 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "event-chart")]
             SpecialData::Events(d) => self.events(d),
+            #[cfg(feature = "multivariate-chart")]
             SpecialData::Records(d) => {
                 let rows = d.records().iter().map(|record| {
                     let group = d.groups().get(record.group).map(|g| text(g));
@@ -304,6 +320,7 @@ impl<'a> Export<'a> {
                 columns.extend((!d.groups().is_empty()).then_some((t.group.as_str(), WIDE, false)));
                 (columns, rows.collect())
             }
+            #[cfg(feature = "ternary-chart")]
             SpecialData::Ternary(d) => {
                 let rows = d.points().iter().map(|point| {
                     let group = d.groups().get(point.group).map(|g| text(g));
@@ -316,10 +333,11 @@ impl<'a> Export<'a> {
                 columns.extend(d.parts().iter().map(|p| (p.as_str(), NARROW, true)));
                 (columns, rows.collect())
             }
-            _ => (Vec::new(), Vec::new()),
+            _ => self.places(data),
         }
     }
 
+    #[cfg(feature = "event-chart")]
     fn events(&self, d: &'a Events) -> (Vec<Column<'a>>, Rows) {
         let t = self.texts;
         let timed = matches!(d.kind(), AxisKind::Time);
@@ -342,6 +360,7 @@ impl<'a> Export<'a> {
     fn places(&self, data: &'a SpecialData) -> (Vec<Column<'a>>, Rows) {
         let t = self.texts;
         match data {
+            #[cfg(feature = "field-chart")]
             SpecialData::Field(d) => {
                 let cells = d.y().iter().enumerate();
                 let cells = cells.flat_map(|(row, &y)| {
@@ -363,6 +382,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "hexbin-chart")]
             SpecialData::Hexbin(d) => {
                 let rows = d.cells().iter().map(|cell| {
                     let [x, y] = cell.middle.map(SheetCell::Float);
@@ -375,6 +395,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "polar-chart")]
             SpecialData::Polar(d) => {
                 let rows = d.series().iter().flat_map(|s| {
                     let points = s.points.iter();
@@ -389,7 +410,9 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "smith-chart")]
             SpecialData::Smith(d) => self.smith(d),
+            #[cfg(feature = "xy-chart")]
             SpecialData::Xy(d) => {
                 let rows = d.series().iter().enumerate().flat_map(|(s, series)| {
                     let points = d.listed(s).iter();
@@ -405,6 +428,7 @@ impl<'a> Export<'a> {
                 ];
                 (columns, rows.collect())
             }
+            #[cfg(feature = "vector-chart")]
             SpecialData::Flow(d) => {
                 let places = d.y().iter().enumerate();
                 let places = places.flat_map(|(row, &y)| {
@@ -433,6 +457,7 @@ impl<'a> Export<'a> {
         }
     }
 
+    #[cfg(feature = "smith-chart")]
     fn smith(&self, d: &Smith) -> (Vec<Column<'a>>, Rows) {
         let t = self.texts;
         let rows = d.series().iter().flat_map(|s| {

@@ -6,7 +6,7 @@
 use rune::{Color, El, el, row, text};
 use rune_kit::Kit;
 
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 use super::chart::ChartTokens;
 use super::design::{blend, contrast};
 
@@ -52,20 +52,20 @@ pub(in crate::view) fn ink_on(kit: &Kit, ground: Color) -> Color {
 
 /// The least contrast of the numbers in the cells of a heatmap. More than for other texts: on a
 /// color of middle brightness black and white both reach 4.5 and both are tiring to read.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 const ON_CELLS: f32 = 6.0;
 
 /// How much less contrast than the card a cell may have at least: with text that is readable on
 /// it, and in a theme whose text is hardly readable on the card.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 const APART: [f32; 2] = [1.5, 1.2];
 
 /// How far the beginning of a scale, or its middle if it has two sides, goes toward the ground.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 const NEAR: f32 = 0.6;
 
 /// The nearest color that a screen shows.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 fn within(color: Color) -> Color {
     let [r, g, b] = [color.r, color.g, color.b].map(|c| c.clamp(0.0, 1.0));
     Color { r, g, b, ..color }
@@ -73,7 +73,7 @@ fn within(color: Color) -> Color {
 
 /// The same scales of colors, lighter or in a dark appearance deeper, so that the color of text is
 /// easily read on all of them and all numbers have one ink.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 pub(in crate::view) fn under_words(kit: &Kit, tokens: &ChartTokens) -> ChartTokens {
     let c = &kit.c;
     let card = blend(c.bg_base, c.white);
@@ -145,7 +145,7 @@ fn around(words: El, ground: Color, write: impl Fn(Color) -> El) -> El {
 }
 
 /// What is wrong with the colors below the numbers of a heatmap in this `Kit`; each theme asks.
-#[cfg(all(test, feature = "charts-statistical"))]
+#[cfg(all(test, feature = "charts-statistical-base"))]
 pub(in crate::view) fn cells_hard_to_read(kit: &Kit) -> Vec<String> {
     let own = kit.ext::<ChartTokens>();
     let t = under_words(kit, &own);
@@ -204,7 +204,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "charts-statistical")]
+    #[cfg(feature = "charts-statistical-base")]
     #[test]
     fn sta033_the_ink_of_text_is_easily_read_on_every_cell() {
         for kit in [Kit::neutral(false), Kit::neutral(true)] {

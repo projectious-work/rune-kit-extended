@@ -60,11 +60,11 @@ impl Scene {
 
     /// The primitives, shared, for a view that keeps them beyond the borrow of the plot.
     #[cfg(any(
-        feature = "charts-core",
-        feature = "node-editor",
-        feature = "planning",
-        feature = "special-inputs",
-        feature = "viewers"
+        feature = "charts-base",
+        feature = "node-editor-base",
+        feature = "planning-base",
+        feature = "special-inputs-base",
+        feature = "viewers-base"
     ))]
     pub(crate) fn shared_primitives(&self) -> Arc<[Primitive]> {
         Arc::clone(&self.primitives)
@@ -72,11 +72,11 @@ impl Scene {
 
     /// Where the patterns of its broken lines are tied to the data.
     #[cfg(any(
-        feature = "charts-core",
-        feature = "node-editor",
-        feature = "planning",
-        feature = "special-inputs",
-        feature = "viewers"
+        feature = "charts-base",
+        feature = "node-editor-base",
+        feature = "planning-base",
+        feature = "special-inputs-base",
+        feature = "viewers-base"
     ))]
     pub(crate) fn anchors(&self) -> Option<Anchors> {
         self.anchors
@@ -84,11 +84,11 @@ impl Scene {
 
     /// The tick steps of the x and the y axis.
     #[cfg(any(
-        feature = "charts-core",
-        feature = "node-editor",
-        feature = "planning",
-        feature = "special-inputs",
-        feature = "viewers"
+        feature = "charts-base",
+        feature = "node-editor-base",
+        feature = "planning-base",
+        feature = "special-inputs-base",
+        feature = "viewers-base"
     ))]
     pub(crate) fn steps(&self) -> (f64, f64) {
         (self.x_step, self.y_step)
@@ -97,11 +97,11 @@ impl Scene {
     /// A number that differs when the primitives do, so that a view can tell without keeping the
     /// old ones.
     #[cfg(any(
-        feature = "charts-core",
-        feature = "node-editor",
-        feature = "planning",
-        feature = "special-inputs",
-        feature = "viewers"
+        feature = "charts-base",
+        feature = "node-editor-base",
+        feature = "planning-base",
+        feature = "special-inputs-base",
+        feature = "viewers-base"
     ))]
     pub(crate) fn fingerprint(&self) -> u64 {
         self.fingerprint
@@ -149,10 +149,10 @@ pub(crate) enum Upright {
     #[default]
     Left,
     /// At the right, for values that run from right to left.
-    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    #[cfg_attr(not(feature = "charts-base"), allow(dead_code))]
     Right,
     /// At both edges, for a second value axis.
-    #[cfg_attr(not(feature = "charts-core"), allow(dead_code))]
+    #[cfg_attr(not(feature = "charts-base"), allow(dead_code))]
     Both,
 }
 

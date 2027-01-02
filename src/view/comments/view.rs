@@ -251,7 +251,7 @@ impl<S: 'static> Comments<S> {
     }
 
     /// The conversations as a picture.
-    #[cfg(all(feature = "editors", feature = "stories"))]
+    #[cfg(all(feature = "editors-base", feature = "stories"))]
     pub(super) fn still(mut self) -> Comments<S> {
         self.link.still = true;
         self

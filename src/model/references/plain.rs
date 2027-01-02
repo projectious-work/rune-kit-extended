@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use super::marks::{caption_label, caption_lead, tail_label, theorem_sign};
 use super::{Numbering, ReferenceKind, ReferenceRules, head_words};
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 use super::{References, mentions};
 
 /// What a text is.
@@ -101,7 +101,7 @@ pub(crate) fn text_signs(
     out
 }
 
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 impl References {
     /// A text with the words in place of its signs and references.
     pub(crate) fn plain(

@@ -20,7 +20,7 @@ use crate::model::plot::{
     Along, LINE, MarkerShape, PaintRole, Primitive, Scale, StrokePattern, series_look,
 };
 use crate::view::messages::{ChartMessages, Messages, fill};
-#[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+#[cfg(any(feature = "financial-chart", feature = "charts-statistical-base"))]
 use crate::view::render::right_room;
 use crate::view::render::{clipped, measure, swatch, text_width, top_room};
 use crate::view::tokens::{Design, caption, edged_as, measures};
@@ -410,7 +410,7 @@ pub(super) fn left_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32, right: f32)
 }
 
 /// Where the plot stands in its box.
-#[cfg(any(feature = "charts-financial", feature = "charts-statistical"))]
+#[cfg(any(feature = "financial-chart", feature = "charts-statistical-base"))]
 pub(super) fn start_of_plot(kit: &Kit, box_wide: f32, plot_wide: f32) -> [f32; 2] {
     start_beside(kit, box_wide, plot_wide, right_room(kit))
 }
@@ -778,7 +778,7 @@ pub(super) fn legend<S: 'static>(link: &Link<S>, state: &ChartState, kit: &Kit, 
 /// A plot between the titles of its axes, each near the labels of its axis: the one at the side
 /// above the plot, the one below in the middle of the plot, which is `wide`,
 /// or of everything where that is not known and zero.
-#[cfg(feature = "charts-statistical")]
+#[cfg(feature = "charts-statistical-base")]
 pub(super) fn titled(kit: &Kit, [beside, below]: [&str; 2], plot: El, wide: f32) -> El {
     titled_both(kit, [beside, "", below], plot, wide, right_room(kit))
 }

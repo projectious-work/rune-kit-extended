@@ -93,7 +93,7 @@ fn without_theme(copy: &Path) {
         !l.starts_with("rune-theme-projectious = ") && !l.starts_with("theme-projectious = ")
     });
     let kept: String = lines.flat_map(|l| [l, "\n"]).collect();
-    write(&manifest, &kept.replace("    \"theme-projectious\",\n", ""));
+    write(&manifest, &kept.replace("\"theme-projectious\", ", ""));
     // The example of a companion package shows the theme.
     for path in companion_manifests(copy) {
         write(&path, &read(&path).replace(", \"theme-projectious\"", ""));

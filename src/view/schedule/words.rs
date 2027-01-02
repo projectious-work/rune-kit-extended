@@ -176,7 +176,7 @@ impl Words {
         // That a time is taken is what everyone expects of an appointment.
         parts.extend(match item.busy_kind() {
             Busy::Busy => None,
-            busy => Some(super::menu::busy_text(own, busy).clone()),
+            busy => Some(busy_text(own, busy).clone()),
         });
         parts.extend(item.own_answer().map(|answer| {
             let said = match answer {
@@ -272,4 +272,14 @@ pub fn rule_text(rule: &Rule, kit: &Kit, date: impl Fn(Date) -> String + 'static
 pub(super) fn name_of<'a>(list: &'a [crate::model::schedule::Bookable], id: &'a Id) -> &'a str {
     let found = list.iter().find(|b| b.id() == id);
     found.map_or(id.as_str(), |b| b.name())
+}
+
+pub(super) fn busy_text(own: &ScheduleMessages, busy: Busy) -> &String {
+    match busy {
+        Busy::Free => &own.free,
+        Busy::Elsewhere => &own.elsewhere,
+        Busy::Tentative => &own.tentative,
+        Busy::Busy => &own.busy,
+        Busy::Away => &own.away,
+    }
 }

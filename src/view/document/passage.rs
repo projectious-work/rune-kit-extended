@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use rune::{El, Tx};
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 use rune_kit::MarkdownRenderers;
 use rune_kit::{Kit, Markdown, MissingImage};
 
@@ -37,12 +37,12 @@ pub(in crate::view) fn passage<S: 'static>(
                 open(s, target, tx);
             }
         });
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     let text = state
         .formulas
         .draw(text, MarkdownRenderers::new(), &state.key, kit);
     let text = text.build(kit);
-    #[cfg(feature = "math")]
+    #[cfg(feature = "formulas")]
     let text = state.formulas.watch(text);
     text
 }

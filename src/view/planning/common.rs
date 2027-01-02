@@ -13,6 +13,7 @@ use rune_kit::{
 
 use super::edit::PlanProposal;
 use super::parts::{button, month_name, words};
+#[cfg(feature = "portfolio")]
 use super::portfolio_edit::PortfolioProposal;
 use super::staff::WorkProposal;
 use super::text::{Dates, written, written_short};
@@ -117,6 +118,7 @@ pub(super) struct Link<S, T, E> {
     pub(super) emit: Option<Emit<S, E>>,
     /// How a network hands its proposals to the host.
     pub(super) plans: Option<Emit<S, PlanProposal>>,
+    #[cfg(feature = "portfolio")]
     /// How a portfolio hands its proposals to the host.
     pub(super) trips: Option<Emit<S, PortfolioProposal>>,
     /// How the views of the work hand their proposals to the host.
@@ -158,6 +160,7 @@ impl<S, T, E> Clone for Link<S, T, E> {
             asks: self.asks.clone(),
             plans: self.plans.clone(),
             net: self.net.clone(),
+            #[cfg(feature = "portfolio")]
             trips: self.trips.clone(),
             folio: self.folio.clone(),
             today: self.today,
@@ -189,6 +192,7 @@ impl<S, T, E> Link<S, T, E> {
             asks: None,
             plans: None,
             net: Rc::default(),
+            #[cfg(feature = "portfolio")]
             trips: None,
             folio: Rc::default(),
             today: None,

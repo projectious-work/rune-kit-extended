@@ -8,7 +8,7 @@ use super::link::Link;
 use super::state::DataGridState;
 use crate::model::grid::RowSource;
 
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 use {
     super::state::Notice,
     crate::model::base::Id,
@@ -22,7 +22,7 @@ use {
 };
 
 /// The chart of a block: bars for each row and column of numbers.
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 fn spec(chart: CellChart, texts: &GridTexts) -> ChartSpec {
     let titles: Vec<&str> = chart.series.iter().map(|s| s.title.as_str()).collect();
     let titles = titles.join(", ");
@@ -60,7 +60,7 @@ fn spec(chart: CellChart, texts: &GridTexts) -> ChartSpec {
 
 impl<S: 'static, R: RowSource + 'static> Link<S, R> {
     /// The button that asks for a chart, where the library has charts and the host hears of it.
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     pub(super) fn chart_button(&self, state: &DataGridState, kit: &Kit) -> Option<El> {
         self.charts.as_ref()?;
         let link = self.clone();
@@ -73,12 +73,12 @@ impl<S: 'static, R: RowSource + 'static> Link<S, R> {
         Some(button)
     }
 
-    #[cfg(not(feature = "charts-core"))]
+    #[cfg(not(feature = "charts-base"))]
     pub(super) fn chart_button(&self, _: &DataGridState, _: &Kit) -> Option<El> {
         None
     }
 
-    #[cfg(feature = "charts-core")]
+    #[cfg(feature = "charts-base")]
     fn chart(&self, s: &mut S, tx: &mut Tx) {
         let texts = &self.texts;
         let chart = self.with(s, |state, source| {

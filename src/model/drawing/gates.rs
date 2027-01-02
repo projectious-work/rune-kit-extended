@@ -4,6 +4,7 @@
 //! The host names the parts and which signal each input takes. Places and wires follow from that, so
 //! that a circuit needs no coordinates.
 
+use super::norms::Norm;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::model::base::{Id, ModelError};
@@ -323,16 +324,6 @@ impl LogicPart {
             LogicKind::Input | LogicKind::Gate(_) => 1,
         }
     }
-}
-
-/// How gates look.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum Norm {
-    /// Rectangles with a sign, after IEC 60617.
-    #[default]
-    Iec,
-    /// The curved shapes that are usual in the United States.
-    Us,
 }
 
 /// A logic diagram.

@@ -2,7 +2,11 @@
 
 // Each view uses its part of the line; with these three features all parts are in use.
 #![cfg_attr(
-    not(all(feature = "diagrams", feature = "planning", feature = "viewers")),
+    not(all(
+        feature = "diagrams-base",
+        feature = "planning-base",
+        feature = "viewers-base"
+    )),
     allow(dead_code)
 )]
 

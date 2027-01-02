@@ -11,7 +11,7 @@ use rune::{
 use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::Report;
-use super::center::quiet;
+use super::quiet;
 use crate::view::messages::{TourMessages, fill};
 use crate::view::patterns::Motion;
 use crate::view::tokens::{Design, caption, measures, text_roles};

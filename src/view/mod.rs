@@ -1,73 +1,73 @@
 //! Rune components, design tokens and rendering. Only `view::render` uses Rune's drawing and input
 //! interfaces (`RKA-006`).
 
-#[cfg(feature = "algorithms")]
+#[cfg(feature = "pseudocode")]
 pub mod algorithm;
-#[cfg(feature = "assistant")]
+#[cfg(feature = "ai-conversation")]
 pub mod assistant;
-#[cfg(feature = "bibliography")]
+#[cfg(feature = "citations")]
 pub mod bibliography;
-#[cfg(feature = "biology")]
+#[cfg(feature = "biology-base")]
 pub mod biology;
-#[cfg(feature = "canvas")]
+#[cfg(feature = "free-canvas")]
 pub mod canvas;
-#[cfg(feature = "charts-core")]
+#[cfg(feature = "charts-base")]
 pub mod charts;
-#[cfg(feature = "chemistry")]
+#[cfg(feature = "chemical-formulas")]
 pub mod chemistry;
-#[cfg(feature = "chess")]
+#[cfg(feature = "chess-board")]
 pub mod chess;
-#[cfg(feature = "chords")]
+#[cfg(feature = "chord-sheets")]
 pub mod chords;
-#[cfg(any(feature = "canvas", feature = "editors"))]
+#[cfg(any(feature = "editors-base", feature = "free-canvas"))]
 pub mod comments;
-#[cfg(feature = "document-view")]
+#[cfg(feature = "document-reader")]
 pub mod document;
-#[cfg(feature = "editors")]
+#[cfg(feature = "editors-base")]
 pub mod editor;
-#[cfg(feature = "embeds")]
+#[cfg(feature = "document-embeds")]
 pub mod embed;
-#[cfg(feature = "export")]
+#[cfg(feature = "file-export")]
 pub mod export;
-#[cfg(feature = "viewers")]
+#[cfg(feature = "file-manager")]
 pub mod files;
-#[cfg(feature = "diagrams")]
+#[cfg(feature = "diagrams-base")]
 pub mod graph;
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub mod grid;
-#[cfg(feature = "maps")]
+#[cfg(feature = "map-view")]
 pub mod map;
-#[cfg(feature = "math")]
+#[cfg(feature = "formulas")]
 pub mod math;
 pub mod messages;
-#[cfg(feature = "mobile")]
+#[cfg(feature = "mobile-shell")]
 pub mod mobile;
-#[cfg(feature = "notices")]
+#[cfg(feature = "notices-base")]
 pub mod notices;
-#[cfg(feature = "operations")]
+#[cfg(feature = "operations-base")]
 pub mod operations;
-#[cfg(feature = "patterns")]
+#[cfg(feature = "patterns-base")]
 pub mod patterns;
-#[cfg(feature = "planning")]
+#[cfg(feature = "planning-base")]
 pub mod planning;
-#[cfg(feature = "print")]
+#[cfg(feature = "print-view")]
 pub mod print;
 #[cfg(any(
-    feature = "canvas",
-    feature = "charts-core",
-    feature = "chemistry",
-    feature = "chess",
-    feature = "chords",
-    feature = "diagrams",
-    feature = "export",
-    feature = "math",
-    feature = "planning",
-    feature = "print",
-    feature = "special-inputs",
-    feature = "viewers"
+    feature = "charts-base",
+    feature = "chemical-formulas",
+    feature = "chess-board",
+    feature = "chord-sheets",
+    feature = "diagrams-base",
+    feature = "file-export",
+    feature = "formulas",
+    feature = "free-canvas",
+    feature = "planning-base",
+    feature = "print-view",
+    feature = "special-inputs-base",
+    feature = "viewers-base"
 ))]
 pub mod render;
-#[cfg(feature = "scheduling")]
+#[cfg(feature = "scheduling-base")]
 pub mod schedule;
 #[cfg(feature = "stories")]
 pub mod stories;
@@ -76,7 +76,7 @@ pub mod theme_projectious;
 #[cfg(feature = "themes")]
 pub mod themes;
 pub mod tokens;
-#[cfg(feature = "viewers")]
+#[cfg(feature = "viewers-base")]
 pub mod viewers;
-#[cfg(feature = "workbench")]
+#[cfg(feature = "workbench-base")]
 pub mod workbench;

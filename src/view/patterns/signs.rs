@@ -31,7 +31,7 @@ pub(in crate::view) static HELP: Icon = Icon {
 };
 
 /// An arrow upwards, to go one place up.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static UP: Icon = Icon {
     name: "arrow-up",
     view: 16.0,
@@ -39,7 +39,7 @@ pub(in crate::view) static UP: Icon = Icon {
 };
 
 /// An arrow downwards, to go one place down.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static DOWN: Icon = Icon {
     name: "arrow-down",
     view: 16.0,
@@ -47,7 +47,7 @@ pub(in crate::view) static DOWN: Icon = Icon {
 };
 
 /// An arrow to the left.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static LEFT: Icon = Icon {
     name: "arrow-left",
     view: 16.0,
@@ -55,7 +55,7 @@ pub(in crate::view) static LEFT: Icon = Icon {
 };
 
 /// An arrow to the right.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static RIGHT: Icon = Icon {
     name: "arrow-right",
     view: 16.0,
@@ -63,7 +63,7 @@ pub(in crate::view) static RIGHT: Icon = Icon {
 };
 
 /// Lines that get longer: the order goes up.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static ASCENDING: Icon = Icon {
     name: "sort-ascending",
     view: 16.0,
@@ -71,7 +71,7 @@ pub(in crate::view) static ASCENDING: Icon = Icon {
 };
 
 /// Lines that get shorter: the order goes down.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static DESCENDING: Icon = Icon {
     name: "sort-descending",
     view: 16.0,
@@ -79,7 +79,7 @@ pub(in crate::view) static DESCENDING: Icon = Icon {
 };
 
 /// Two arrows: there is no order yet.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static UNSORTED: Icon = Icon {
     name: "sort-none",
     view: 16.0,
@@ -87,7 +87,7 @@ pub(in crate::view) static UNSORTED: Icon = Icon {
 };
 
 /// Six dots: this can be carried to another place.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static GRIP: Icon = Icon {
     name: "grip",
     view: 16.0,
@@ -95,7 +95,7 @@ pub(in crate::view) static GRIP: Icon = Icon {
 };
 
 /// Three dots: there is more to choose.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static MORE: Icon = Icon {
     name: "more",
     view: 16.0,
@@ -103,7 +103,7 @@ pub(in crate::view) static MORE: Icon = Icon {
 };
 
 /// A window with a column at its right.
-#[cfg(feature = "data-grid")]
+#[cfg(feature = "data-grid-base")]
 pub(in crate::view) static SIDE_PANEL: Icon = Icon {
     name: "side-panel",
     view: 16.0,
