@@ -15,7 +15,7 @@ Rust is older than 1.99.1. Run `rustup update` and check with `cargo --version`.
 
 The compiler reports that two types with the same name differ. Two revisions of Rune are in
 your build. Use the revision that
-[`compatibility.toml`](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.1/compatibility.toml)
+[`compatibility.toml`](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.2/compatibility.toml)
 names, or use Rune through `rune_kit_extended::rune` and `rune_kit_extended::rune_kit`.
 `cargo tree -d` lists packages that occur twice.
 
@@ -31,7 +31,7 @@ codegen-units = 16
 ```
 
 On Linux, linking with `lld` also saves much time. The repository does it with
-[`scripts/cc-lld.sh`](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.1/scripts/cc-lld.sh).
+[`scripts/cc-lld.sh`](https://github.com/projectious-work/rune-kit-extended/blob/v0.2.2/scripts/cc-lld.sh).
 
 ## No window opens on Linux
 

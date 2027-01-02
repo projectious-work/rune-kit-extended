@@ -2,7 +2,7 @@
 
 > Native UI components for data-intensive applications in Rust: data grids, charts, planning, documents and diagrams, built on the Rune UI framework.
 
-Version: v0.2.1
+Version: v0.2.2
 
 
 ## Documentation
@@ -23,6 +23,7 @@ What rune-kit-extended is meant to become, and how it is designed.
 
 Release history of rune-kit-extended.
 
+- [v0.2.2: Fixes for documents and charts with texts of others](https://projectious-work.github.io/rune-kit-extended/changelog/release-v0-2-2/): Documents that could stop the window are refused, and very long names in charts are shortened.
 - [v0.2.1: Pivot tables, diagrams, capacity and themes](https://projectious-work.github.io/rune-kit-extended/changelog/release-v0-2-1/): New views for data, charts, plans and diagrams, themes to choose from, and a reworked design.
 - [v0.1.0: Data grids, charts and plans for Rune](https://projectious-work.github.io/rune-kit-extended/changelog/release-v0-1-0/): The first release: data grids, charts, planning views, forms, dashboard layouts and a document viewer.
 
