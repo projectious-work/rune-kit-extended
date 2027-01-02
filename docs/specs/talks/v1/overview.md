@@ -53,7 +53,9 @@ forum in the page; a search in old messages.
 
 ## Open points
 
-- The concept has no requirement for conversations between people yet. The capability matrix names them beside the nearest one.
+| Point | Who decides | By when |
+|---|---|---|
+| The concept has no requirement for conversations between people yet; the capability matrix names them beside the nearest one | The owner of the product | With the next version of the concept |
 
 ## Release and rollback
 

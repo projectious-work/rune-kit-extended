@@ -17,11 +17,7 @@ shows questions with answers and votes. The application sends and stores the mes
 
 ![A talk with its thread](design/talk-light.png)
 
-![A name is suggested](design/mention-light.png)
-
 ![A talk on a phone](design/talk-phone-dark.png)
-
-![A question with its answers](design/question-light.png)
 
 ![The way of a message](diagrams/message.toml)
 
@@ -51,22 +47,6 @@ The view for an AI service learns everything that people need.
 | Messages are plain text | Addresses and mentions stand out, but there is no bold or italic text in this version. |
 | Reactions are drawn icons | There are six, without the colored emoji of other programs. An application can add its own. |
 | Names stand on the left, without bubbles | Long texts and files read better so. |
-
-## Terms and idea explained
-
-- **Mention:** a name behind the sign @. The person behind it can be told by the application.
-- **Thread:** answers to one message that stand apart from the channel.
-
-An example: Ann asks in the channel "Kassel" whether the offer is out. Bob answers in the thread of her message. Mira sees a 1 beside the
-channel, reads, and gives the thumbs up.
-
-## Status
-
-| Step | State | Deviation |
-|---|---|---|
-| Views, field, list and question | done | None |
-| Security test together with the other new parts | not started | None |
-| Trial on a phone | not started | None |
 
 ## Promises
 

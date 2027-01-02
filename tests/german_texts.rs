@@ -432,6 +432,7 @@ const OWN_DATA: &[(&str, &[&str])] = &[
     ("charts.calendar.days", &["Orders per day"]),
     ("charts.financial.candles", &["Average of 3"]),
     ("charts.special.polar", &["Hours of wind"]),
+    ("talks.channels.unread", &["Board"]),
     ("viewers.json-tree.open", &["Order"]),
     ("diagram.view.flowchart", &["Order", "yes", "no"]),
     (
