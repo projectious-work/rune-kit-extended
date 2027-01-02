@@ -18,6 +18,7 @@ mod quantum;
 mod relations;
 mod sets;
 mod syntax;
+mod tikz;
 mod timing;
 
 use std::collections::BTreeMap;
@@ -28,7 +29,7 @@ use rune_kit::{Kit, KitExt};
 type Texts = &'static [(&'static str, &'static str)];
 
 /// The German texts of all kinds.
-const GERMAN: [Texts; 18] = [
+const GERMAN: [Texts; 19] = [
     arrows_diagram::GERMAN,
     automaton::GERMAN,
     chain::GERMAN,
@@ -46,6 +47,7 @@ const GERMAN: [Texts; 18] = [
     relations::GERMAN,
     sets::GERMAN,
     syntax::GERMAN,
+    tikz::GERMAN,
     timing::GERMAN,
 ];
 
