@@ -399,7 +399,7 @@ pub fn matching() -> Made {
 const HALF: &str = "Half are faster";
 const NEARLY_ALL: &str = "95 of 100 are faster";
 
-fn faster() -> [String; 2] {
+pub(super) fn faster() -> [String; 2] {
     [HALF, NEARLY_ALL].map(String::from)
 }
 
@@ -429,7 +429,7 @@ pub fn reading(at: usize) -> Made {
         ("Never the same", [1_000.0, 1_900.0]),
     ][at.min(3)];
     let row = Dumbbell::new("example", "", Some(half), Some(nearly));
-    let made = Dumbbells::new(vec![row], [String::new(), String::new()])?;
+    let made = Dumbbells::new(vec![row], faster())?;
     let made = made.scale(0.0, 2_000.0)?.axis(false);
     Ok(SpecialSpec::new(title, made).unit("ms"))
 }

@@ -212,7 +212,7 @@ pub fn reading(rows: &Read<'_>) -> Made<[(SpecialSpec, String); ROWS]> {
             return Err(row.fault(words).into());
         }
         let one = Dumbbell::new("example", "", Some(half), Some(nearly));
-        let made = Dumbbells::new(vec![one], [String::new(), String::new()])?;
+        let made = Dumbbells::new(vec![one], data::faster())?;
         let made = made.scale(0.0, LONGEST)?.axis(false);
         Ok((
             SpecialSpec::new(name(row, 0), made).unit("ms"),

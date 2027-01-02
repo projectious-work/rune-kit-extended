@@ -119,6 +119,9 @@ impl Words<'_> {
     }
 
     pub(super) fn pair(&self, name: &str, value: &str) -> String {
+        if name.trim().is_empty() {
+            return value.to_owned();
+        }
         fill(
             &self.texts.pair,
             &[("name", &effort::name(name)), ("value", value)],
