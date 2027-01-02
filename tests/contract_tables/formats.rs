@@ -115,16 +115,15 @@ fn grf003_looks_are_finite() {
             },
             FormatStyle::Bar,
         ] {
-            let formats = measured(style, values);
+            let formats = measured(style.clone(), values);
             for value in values {
-                let Some(look) = formats.look(&id("x"), value) else {
-                    continue;
-                };
-                assert!(look.scale.is_none_or(f64::is_finite), "{value:?}");
-                let finite = look
-                    .bar
-                    .is_none_or(|one| one.from.is_finite() && one.to.is_finite());
-                assert!(finite, "{value:?}");
+                let look = look(&formats, value);
+                if matches!(style, FormatStyle::Bar) {
+                    let bar = look.bar.expect("a bar");
+                    assert!(bar.from.is_finite() && bar.to.is_finite(), "{value:?}");
+                } else {
+                    assert!(look.scale.expect("a place").is_finite(), "{value:?}");
+                }
             }
             let none = formats.look(&id("x"), &CellValue::Missing);
             assert!(none.is_none_or(|one| {
@@ -214,6 +213,33 @@ fn grf010_bars_stand_behind_the_values() {
         let ground = picture.ground(rect);
         assert!(picture.strongest(rect, ground) > 80, "{value} is readable");
     }
+}
+
+/// `GRF-002`: in the window a bar below zero goes the other way in another color.
+///
+/// From -20 to 20 zero is in the middle: the bar of -20 fills the first half, that of 20 the second.
+#[test]
+fn grf002_a_bar_below_zero_has_another_color() {
+    let open = |rules: Vec<FormatRule>| {
+        let mut rows = orders();
+        rows.all[0].1[2] = dec("-20.00");
+        let mut app = App::new(DataGridState::new("grid", order_columns()), rows);
+        app.grid.set_formats(rules);
+        app.refresh();
+        open(app)
+    };
+    let ground = |window: &mut Window<Rows>, row: &str, part: f32| {
+        let [left, top, width, height] = inner(window, row, "Amount");
+        let part = [left + width * part, top, width * 0.3, height];
+        window.picture().ground(part)
+    };
+    let mut plain = open(Vec::new());
+    let mut window = open(vec![rule("amount", FormatStyle::Bar)]);
+    let (empty, other) = (ground(&mut plain, "a", 0.1), ground(&mut plain, "e", 0.1));
+    let (below, above) = (ground(&mut window, "a", 0.1), ground(&mut window, "e", 0.6));
+    assert!(below != empty && above != other, "both are drawn");
+    assert_ne!(below, above);
+    assert_eq!(ground(&mut window, "e", 0.1), other, "the other way");
 }
 
 /// `GRF-001`, `GRF-010`, J1.1: the largest count has the strongest color; with a middle both sides

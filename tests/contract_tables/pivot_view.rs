@@ -2,11 +2,11 @@
 //! in `table-columns@v1`.
 
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::grid::{CellValue, Filter, GroupPath, PivotAggregate};
+use rune_kit_extended::model::grid::{CellValue, Filter, GroupPath, PivotAggregate, PivotAxis};
 use rune_kit_extended::rune::{Key, Mods};
 use rune_kit_extended::view::grid::{PivotEvent, PivotTarget};
 
-use crate::fixture::{Rows, dec, filter, id, ids, int, middle, says, text};
+use crate::fixture::{Rows, dec, filter, id, ids, int, middle, reads, says, text};
 use crate::pivot_window::{PivotApp, PivotWindow, by, drills, folds, open_pivot, sales};
 use crate::support::{node, settle};
 
@@ -472,29 +472,47 @@ fn pvt029_long_members_show_their_beginning() {
     let all = window.elements();
     for start in ["က", "plain"] {
         let shown = all.iter().filter_map(|one| one.text.as_deref());
-        let shown: Vec<_> = shown.filter(|one| one.starts_with(start)).collect();
-        assert!(!shown.is_empty(), "{start}");
+        let mut shown = shown.filter(|one| one.starts_with(start));
+        assert!(shown.any(|one| one.ends_with('…')), "{start}");
     }
     for one in &all {
         let count = one.text.as_deref().map_or(0, |one| one.chars().count());
         // The ellipsis and a few words beside the text of a filter.
         assert!(count <= 1_060, "{count}");
     }
-    let row = window
-        .app()
-        .pivot
-        .pivot()
-        .node(rune_kit_extended::model::grid::PivotAxis::Rows, 1);
-    assert!(row.is_some());
-    let members = window
-        .app()
-        .pivot
-        .pivot()
-        .path(rune_kit_extended::model::grid::PivotAxis::Rows, 1);
-    assert!(members.iter().all(|(_, value)| match value {
-        CellValue::Text(name) => *name == slow || *name == plain || name.len() < 10,
-        _ => false,
-    }));
+    let pivot = window.app().pivot.pivot();
+    let lines = pivot.lines(PivotAxis::Rows, &std::collections::BTreeSet::new());
+    let members: Vec<_> = lines
+        .into_iter()
+        .flat_map(|line| pivot.path(PivotAxis::Rows, line))
+        .map(|(_, value)| value)
+        .collect();
+    assert!(members.contains(&text(&slow)) && members.contains(&text(&plain)));
+}
+
+/// `PVT-012`: a pivot is computed when its data or layout change, never while it is drawn: drawing
+/// does not read the rows again. That time and memory grow as stated is shown by analysis.
+#[test]
+fn pvt012_drawing_does_not_compute() {
+    let mut rows = sales();
+    let seven = rows.all.clone();
+    rows.all = (0..50)
+        .flat_map(|at| {
+            let all = seven.clone().into_iter();
+            all.map(move |(row, cells)| (id(&format!("{}-{at}", row.as_str())), cells))
+        })
+        .collect();
+    let count = rows.all.len();
+    let mut window = open_pivot(PivotApp::new(by(&["region"], &["year"], &SUM), rows));
+    reads();
+    for step in 0..10_u8 {
+        window
+            .rt
+            .pointer_move(40.0 + 30.0 * f32::from(step), 30.0 + 10.0 * f32::from(step));
+        settle(&mut window.rt);
+    }
+    let read = reads();
+    assert!(read < count, "{read} values of {count} rows");
 }
 
 /// `PVT-038`: the header of a measure shows its column and below it, smaller, the function; as a

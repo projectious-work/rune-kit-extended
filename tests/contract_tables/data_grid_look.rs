@@ -2,15 +2,16 @@
 
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::grid::{
-    Aggregate, CellValue, ColumnSpec, Editor, RowSource, ViewConfig,
+    Aggregate, CellValue, ColumnSpec, Condition, ConditionGroup, Editor, Filter, RowSource,
+    ViewConfig,
 };
 use rune_kit_extended::rune::Key;
 use rune_kit_extended::view::grid::DataGridState;
 use rune_kit_extended::view::tokens::GridTokens;
 
 use crate::fixture::{
-    App, Rows, Window, change, column, day, dec, edits, id, ids, int, middle, open, open_orders,
-    order_columns, orders, says, text,
+    App, Rows, Window, change, column, day, dec, edits, filter, id, ids, int, middle, open,
+    open_orders, order_columns, orders, says, text,
 };
 
 /// `DGR-044`, J5.6: numbers stand at the end of their cell, also in a column without an editor;
@@ -112,6 +113,29 @@ fn dgr046_sums_have_groups_from_four_digits_on() {
     let mut window = open(App::new(DataGridState::new("grid", columns), rows));
     assert_eq!(window.written("b", "Pieces"), "2026");
     assert!(window.tells("{any}2,026{any}"), "the sum");
+}
+
+/// `DGR-046`: counts and means get groups from four digits on too.
+#[test]
+fn dgr046_counts_and_means_have_groups_from_four_digits_on() {
+    let mut count = column("count", "Count", 200.0, None);
+    count.aggregate = Some(Aggregate::Count);
+    let mut mean = column("mean", "Mean", 200.0, None);
+    mean.aggregate = Some(Aggregate::Mean);
+    let rows = Rows {
+        columns: ids(&["count", "mean"]),
+        all: (0..1_200)
+            .map(|at| (id(&format!("r{at}")), vec![text("x"), int(3_456)]))
+            .collect(),
+        above: Vec::new(),
+    };
+    let mut window = open(App::new(
+        DataGridState::new("grid", vec![count, mean]),
+        rows,
+    ));
+    assert_eq!(window.written("r0", "Mean"), "3456");
+    assert!(window.tells("{any}1,200{any}"), "the count");
+    assert!(window.tells("{any}3,456{any}"), "the mean");
 }
 
 /// `DGR-046`, J5.7: the editor, the copy, the paste, the export and the search keep the exact text.
@@ -272,6 +296,29 @@ fn dgr048_totals_and_groups_have_a_light_ground() {
     }
 }
 
+/// `DGR-048`, J5.9: a line parts the totals from the rows, in light and dark.
+#[test]
+fn dgr048_a_line_parts_the_totals() {
+    for dark in [false, true] {
+        let mut app = App::new(DataGridState::new("grid", order_columns()), orders());
+        app.dark = dark;
+        let mut window = open(app);
+        let all = window.elements();
+        let total = all
+            .iter()
+            .find(|one| one.path.contains("grid/total/amount"));
+        let [left, top, _, height] = total.expect("the total of Amount").rect;
+        let picture = window.picture();
+        let below = picture.ground([left + 2.0, top + 4.0, 8.0, height - 8.0]);
+        let above = picture.ground([left + 2.0, top - 12.0, 8.0, 8.0]);
+        let edge = picture.colors([left + 2.0, top - 3.0, 8.0, 6.0]);
+        assert!(
+            edge.iter().any(|one| *one != below && *one != above),
+            "dark {dark}: {edge:?}"
+        );
+    }
+}
+
 fn widths(window: &Window<Rows>) -> [f32; 4] {
     ["City", "Note", "Amount", "Count"].map(|title| window.head(title).rect[2])
 }
@@ -384,6 +431,40 @@ fn dgr043_a_slow_text_is_shown_in_part() {
     assert_eq!(window.copied().trim_end(), slow, "the value stays whole");
 }
 
+/// `DGR-043`, J5.4: 300 cells in view with 2,000 joined signs each exceed the measure only together.
+/// One such cell alone is whole.
+///
+/// Together they have 600,000 signs of a script with many marks; about 20,000 fit, ten cells.
+#[test]
+fn dgr043_slow_texts_count_together() {
+    let slow = "क्".repeat(1_000);
+    let mut alone = open_texts(600.0, std::slice::from_ref(&slow));
+    assert_eq!(name_of(&mut alone, "क्"), slow);
+    let names: Vec<_> = (0..10).map(|at| format!("c{at}")).collect();
+    let columns = names.iter().map(|one| column(one, one, 60.0, None));
+    let rows = Rows {
+        columns: names.iter().map(|one| id(one)).collect(),
+        all: (0..30)
+            .map(|at| (id(&format!("r{at}")), vec![text(&slow); 10]))
+            .collect(),
+        above: Vec::new(),
+    };
+    let mut app = App::new(DataGridState::new("grid", columns.collect()), rows);
+    app.size = (600.0, 1_500.0);
+    let window = open(app);
+    let all = window.elements();
+    let shown: Vec<_> = all
+        .iter()
+        .filter_map(|one| one.text.as_deref())
+        .filter(|one| one.starts_with('क'))
+        .collect();
+    assert!(shown.len() >= 300, "all are in view: {}", shown.len());
+    let parts = shown.iter().filter(|one| one.ends_with('…'));
+    let parts: Vec<_> = parts.collect();
+    assert!(parts.len() >= 150, "{} of {}", parts.len(), shown.len());
+    assert!(parts.iter().all(|one| one.chars().count() <= 1_001));
+}
+
 /// `DGR-043` and `DGR-049`: an ordinary text of the same length is not shortened for assistive
 /// technology; it looks as if the cell held it all. Its hint has at most 1,000 characters.
 #[test]
@@ -408,7 +489,41 @@ fn dgr049_a_long_everyday_text_keeps_its_name() {
     assert_eq!(picture.ink(inner(top)), picture.ink(inner(below)));
 }
 
-/// `DGR-049`: a filter, the head of a group and a total show at most 1,000 characters.
+/// `DGR-049`: a filter shows at most 1,000 characters of a value: in the list of the filter bar and
+/// in the sentence of the conditions.
+#[test]
+fn dgr049_filters_show_a_part() {
+    let long = format!("Zug {}", "long words ".repeat(300));
+    let rows = Rows::new(&["city"], vec![("a", vec![text(&long)])]);
+    let columns = vec![column("city", "City", 400.0, None)];
+    let mut app = App::new(DataGridState::new("grid", columns), rows);
+    app.parts.bar = true;
+    app.parts.builder = true;
+    let test = Condition::Test(filter("city", Filter::Is(vec![text(&long)])));
+    let config = ViewConfig {
+        condition: ConditionGroup::all([test]),
+        ..ViewConfig::default()
+    };
+    app.grid.set_config(config).unwrap();
+    app.refresh();
+    let window = open(app);
+    let all = window.elements().into_iter();
+    let mut shown: Vec<_> = all
+        .filter(|one| one.path.contains("grid/filter/city"))
+        .filter_map(|one| one.text)
+        .filter(|one| one.contains("Zug"))
+        .collect();
+    assert!(!shown.is_empty(), "the list shows the value");
+    let words = window.words_in(crate::support::rect(&window.rt, "grid/conditions/words"));
+    assert!(words.contains("Zug"), "the sentence shows the value");
+    shown.push(words);
+    for one in shown {
+        // A few words may stand beside the value.
+        assert!(one.chars().count() <= 1_060, "{}", one.chars().count());
+    }
+}
+
+/// `DGR-049`: the head of a group and a total show at most 1,000 characters.
 #[test]
 fn dgr049_heads_of_groups_show_a_part() {
     let long = format!("Zug {}", "long words ".repeat(300));

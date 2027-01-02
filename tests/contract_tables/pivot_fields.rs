@@ -6,7 +6,8 @@ use rune_kit_extended::model::grid::{
 use rune_kit_extended::rune::{ElementInfo, Key};
 use rune_kit_extended::view::grid::{PivotEvent, PivotState};
 
-use crate::fixture::{filter, id, middle, says, text};
+use crate::fixture::{filter, has_state, id, middle, says, text};
+use crate::picture::Picture;
 use crate::pivot_window::{
     PivotApp, PivotWindow, by, layouts, measure, open_pivot, sale_columns, sales,
 };
@@ -233,7 +234,7 @@ fn pvt035_the_menu_of_functions_marks_the_present_one() {
                 .as_str()
                 .is_some_and(|role| role.starts_with("menu-item"))
         })
-        .filter(|one| one["checked"] == true || one["checked"] == "true")
+        .filter(|one| has_state(one, "checked"))
         .collect();
     assert_eq!(marked.len(), 1, "{marked:#?}");
     let name = marked[0]["name"].as_str().unwrap().to_lowercase();
@@ -286,7 +287,7 @@ fn pvt036_the_menu_of_orders_marks_the_present_one() {
                 .as_str()
                 .is_some_and(|role| role.starts_with("menu-item"))
         })
-        .filter(|one| one["checked"] == true || one["checked"] == "true");
+        .filter(|one| has_state(one, "checked"));
     assert_eq!(marked.count(), 1);
     let down = window.choice("0/descending");
     window.press(&down);
@@ -493,4 +494,49 @@ fn pvt031_a_column_is_dropped_on_the_measures() {
     window.choose("p/fields/field/year/add", "values");
     let chosen: Vec<Measure> = one_layout(&mut window).measures;
     assert!(dropped == chosen, "{dropped:?} {chosen:?}");
+}
+
+/// `PVT-031`, J4.1: a measure is dragged within its list and back to the other columns, with the
+/// same result as by the menu.
+#[test]
+fn pvt031_a_measure_is_dragged() {
+    let two = [PivotAggregate::Sum, PivotAggregate::Max];
+    let open = || open_fields(by(&["region"], &[], &two));
+    let window = open();
+    let [left, top, width, height] = window.at("p/fields/value/0/handle").rect;
+    let first = (left + width / 2.0 + 20.0, top + height * 0.25);
+    let others = middle(window.at("p/fields/unused").rect);
+    for (to, choice, left) in [(first, "earlier", 2), (others, "remove", 1)] {
+        let mut window = open();
+        hold(&mut window, "p/fields/value/1/handle", to);
+        assert!(layouts(&window.events()).is_empty());
+        let_go(&mut window, to);
+        let dropped = one_layout(&mut window).measures;
+        let mut window = open();
+        window.choose("p/fields/value/1/more", choice);
+        let chosen = one_layout(&mut window).measures;
+        assert!(dropped == chosen, "{dropped:?} {chosen:?}");
+        assert_eq!(dropped.len(), left, "{choice}");
+    }
+}
+
+/// `PVT-039`: of the lists that can take a field, the one below the pointer stands out most.
+#[test]
+fn pvt039_the_list_below_the_pointer_stands_out_most() {
+    let mut window = open_fields(by(&["region"], &["year"], &SUM));
+    let picture = |window: &mut PivotWindow| Picture::of(&mut window.rt, crate::pivot_window::ROOM);
+    // The upper edge of the rows: neither the bar of a gap nor the card stands there.
+    let [left, top, width, _] = window.at("p/fields/rows").rect;
+    let edge = [left - 1.0, top - 1.0, width / 2.0, 5.0];
+    let quiet = picture(&mut window);
+    let elsewhere = middle(window.at("p/fields/unused").rect);
+    hold(&mut window, "p/fields/field/year/handle", elsewhere);
+    let other = picture(&mut window).change(&quiet, edge);
+    let to = line(&window, "region", 0.75);
+    window.rt.pointer_move(to.0, to.1);
+    for _ in 0..30 {
+        window.rt.frame(1.0 / 60.0);
+    }
+    let below = picture(&mut window).change(&quiet, edge);
+    assert!(below > other && other > 0, "{below} {other}");
 }

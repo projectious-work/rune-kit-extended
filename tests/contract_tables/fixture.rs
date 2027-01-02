@@ -2,6 +2,8 @@
 //! what a user reads in it. It names no key that the contracts do not name.
 #![allow(dead_code)]
 
+use std::cell::Cell;
+
 use rune_kit_extended::model::base::{Id, Loadable, ModelError, RequestId};
 use rune_kit_extended::model::chart::ChartSpec;
 use rune_kit_extended::model::export::{Delimiter, WriteOptions};
@@ -111,6 +113,7 @@ impl RowSource for Rows {
         &self.all[row].0
     }
     fn value(&self, row: usize, column: &Id) -> CellValue {
+        READS.set(READS.get() + 1);
         let at = self.columns.iter().position(|one| one == column);
         at.map_or(CellValue::Missing, |at| self.all[row].1[at].clone())
     }
@@ -184,6 +187,8 @@ pub struct App<R: 'static> {
     pub view_events: Vec<SavedViewEvent>,
     pub plan: fn(&R, &Id, &[Id]) -> BulkPlan,
     pub confirmed: Vec<BulkPlan>,
+    /// Whether *Set to zero* is an action that does harm.
+    pub harm: bool,
     pub failures: Vec<LoadFailure>,
     pub retried: Vec<usize>,
     pub charts: Vec<ChartSpec>,
@@ -220,6 +225,7 @@ impl<R: RowSource + 'static> App<R> {
             view_events: Vec::new(),
             plan: no_plan,
             confirmed: Vec::new(),
+            harm: false,
             failures: Vec::new(),
             retried: Vec::new(),
             charts: Vec::new(),
@@ -324,9 +330,10 @@ fn controls<R: RowSource + 'static>(s: &App<R>, kit: &Kit, layer: &mut Vec<El>) 
             |s: &App<R>, action, rows| (s.plan)(&s.rows, action, rows),
             |s: &mut App<R>, plan, _| s.confirmed.push(plan),
         );
+        let zero = BulkAction::new("zero", "Set to zero");
         let bar = bar
             .actions([
-                BulkAction::new("zero", "Set to zero"),
+                if s.harm { zero.danger() } else { zero },
                 BulkAction::new("delete", "Delete").danger(),
             ])
             .on_event(|s: &mut App<R>, event, _| s.hear(event));
@@ -953,6 +960,27 @@ pub fn limit<T: std::fmt::Debug>(result: Result<T, ModelError>) -> &'static str 
         ModelError::LimitExceeded { limit } => limit,
         other => panic!("{other:?}"),
     }
+}
+
+/// Whether a node of the accessibility tree has this state, such as `checked` or `selected`.
+pub fn has_state(node: &serde_json::Value, state: &str) -> bool {
+    let all = node["states"].as_array();
+    all.is_some_and(|all| all.iter().any(|one| one == state))
+}
+
+/// What a box or a switch of the accessibility tree says: `checked`, `unchecked` or `mixed`.
+pub fn ticked(node: &serde_json::Value) -> Option<&'static str> {
+    let all = ["checked", "unchecked", "mixed"];
+    all.into_iter().find(|one| has_state(node, one))
+}
+
+thread_local! {
+    static READS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// How many values of `Rows` this test has read since the last call.
+pub fn reads() -> usize {
+    READS.take()
 }
 
 pub const PLAIN: WriteOptions = WriteOptions {

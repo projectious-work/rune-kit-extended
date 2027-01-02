@@ -6,7 +6,8 @@ use rune_kit_extended::rune::{ElementInfo, Key, Mods};
 use rune_kit_extended::view::grid::DataGridState;
 
 use crate::fixture::{
-    App, Rows, Window, change, chosen, dec, filter, id, ids, int, open, order_columns, orders, text,
+    App, Rows, Window, change, chosen, dec, filter, id, ids, int, open, order_columns, orders,
+    text, ticked,
 };
 
 /// Orders where *c* and *e* have no amount.
@@ -116,16 +117,16 @@ fn bka010_boxes_tick_rows() {
 }
 
 /// What the box above says of itself.
-fn above(window: &mut Window<Rows>) -> String {
+fn above(window: &mut Window<Rows>) -> &'static str {
     let name = window.texts().tick_all;
     let all = crate::support::nodes(&mut window.rt);
     let found = all.iter().find(|one| {
         one["name"]
             .as_str()
             .is_some_and(|said| crate::fixture::says(&name, said))
-            && !one["checked"].is_null()
+            && ticked(one).is_some()
     });
-    found.expect("a box above")["checked"].to_string()
+    found.and_then(ticked).expect("a box above")
 }
 
 /// `BKA-011`, J1.2: the box above ticks every shown row or none, and shows when only some are.
@@ -213,26 +214,48 @@ fn bka020_an_action_shows_what_it_does() {
     );
 }
 
-/// `BKA-020`: rows that go are counted, and an action that does harm looks different.
+/// `BKA-020`: an action that does harm looks different from the same one that does none.
 #[test]
 fn bka020_an_action_that_does_harm_looks_so() {
+    let [(plain, _), (harm, rect)] = [false, true].map(|harm| {
+        let mut window = open_boxes();
+        window.host(|app| app.harm = harm);
+        tick(&mut window, "a");
+        let rect = crate::support::rect(&window.rt, "grid/bulk/action/zero");
+        (window.picture(), rect)
+    });
+    assert!(harm.differs(&plain, rect) > 0.0);
+}
+
+/// `BKA-020`: the preview shows the new values beside the old ones.
+#[test]
+fn bka020_the_preview_shows_the_new_value() {
+    let mut window = open_boxes();
+    window.app().plan = |rows, action, chosen| {
+        let mut plan = BulkPlan::new(action.clone(), chosen.to_vec());
+        for row in chosen {
+            let before = rows.at(row.as_str(), "amount");
+            let change = change(row.as_str(), "amount", before, dec("77.25"));
+            plan.changes.push(change);
+        }
+        plan
+    };
+    tick(&mut window, "a");
+    preview(&mut window, "zero");
+    let words = previewed(&window);
+    assert!(
+        words.contains("10.00") && words.contains("77.25"),
+        "{words}"
+    );
+}
+
+/// `BKA-020`: rows that go are counted.
+#[test]
+fn bka020_rows_that_go_are_counted() {
     let mut window = open_boxes();
     let texts = window.texts();
     tick(&mut window, "a");
     tick(&mut window, "b");
-    let mut look = |key: &str| {
-        let rect = crate::support::rect(&window.rt, key);
-        let picture = window.picture();
-        let ground = picture.ground(rect);
-        let [left, top, width, height] = rect;
-        let inner = [left + 4.0, top + 4.0, width - 8.0, height - 8.0];
-        (ground, picture.strongest_color(inner, ground))
-    };
-    let (plain, harm) = (
-        look("grid/bulk/action/zero"),
-        look("grid/bulk/action/delete"),
-    );
-    assert_ne!(plain, harm);
     preview(&mut window, "delete");
     let removed = window.told(&texts.bulk_removed).expect("how many go");
     assert!(removed.contains('2'), "{removed}");

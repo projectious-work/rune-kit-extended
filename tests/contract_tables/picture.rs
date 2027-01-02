@@ -93,16 +93,16 @@ impl Picture {
         all.max().unwrap_or(0)
     }
 
-    /// The color that differs most from `ground`.
-    pub fn strongest_color(&self, rect: [f32; 4], ground: [u8; 3]) -> [u8; 3] {
-        let all = self.places(rect).map(|(x, y)| self.at(x, y));
-        all.max_by_key(|color| (distance(*color, ground), *color))
-            .unwrap_or(ground)
-    }
-
     /// All colors of this rectangle.
     pub fn colors(&self, rect: [f32; 4]) -> BTreeSet<[u8; 3]> {
         self.places(rect).map(|(x, y)| self.at(x, y)).collect()
+    }
+
+    /// How much this rectangle differs from `other`, added up over its pixels.
+    pub fn change(&self, other: &Self, rect: [f32; 4]) -> u32 {
+        let all = self.places(rect);
+        all.map(|(x, y)| u32::from(distance(self.at(x, y), other.at(x, y))))
+            .sum()
     }
 
     /// The part of the pixels, from 0 to 1, that differ from `other` in this rectangle.

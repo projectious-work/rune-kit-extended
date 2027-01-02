@@ -11,7 +11,7 @@ use rune_kit_extended::view::workbench::{
     Dashboard, DashboardEvent, DashboardLayout, DashboardState,
 };
 
-use crate::fixture::{id, ids, middle, says};
+use crate::fixture::{has_state, id, ids, middle, says, ticked};
 use crate::support::settle;
 
 fn press<A: 'static>(rt: &mut Runtime<A>, (x, y): (f32, f32)) {
@@ -485,7 +485,10 @@ fn nar022_items_of_the_menu_work_like_buttons() {
                     .as_str()
                     .is_some_and(|name| name.starts_with("Grid lines"))
         });
-        found.expect("the switch in the menu")["checked"].to_string()
+        found
+            .as_ref()
+            .and_then(ticked)
+            .expect("the switch in the menu")
     };
     open_menu(&mut rt);
     let off = state(&mut rt);
@@ -545,31 +548,40 @@ fn nar023_some_tools_stand_in_the_menu() {
     assert!(shown, "its keys stand beside it");
 }
 
+const NOTES: [&str; 2] = ["Three changes are not saved", "Everything is saved"];
+
+/// Whether a node that tells its changes has this text in it.
+fn live(rt: &Runtime<Tools>, words: &str) -> bool {
+    fn find(node: &serde_json::Value, words: &str) -> bool {
+        let here = has_state(node, "live-polite") || has_state(node, "live-assertive");
+        if here && node.to_string().contains(words) {
+            return true;
+        }
+        let below = node["children"].as_array();
+        below.is_some_and(|all| all.iter().any(|one| find(one, words)))
+    }
+    let tree = rt.accessibility_json().to_string();
+    find(&serde_json::from_str(&tree).unwrap(), words)
+}
+
 /// `NAR-023`: a note shows its text in the line, tells changes to assistive technology and is left
 /// out where it has no room.
 #[test]
 fn nar023_a_note_is_told_and_left_out() {
-    let items = |_: &Tools| {
-        vec![
-            action("Cut"),
-            action("Copy"),
-            ToolItem::note(id("note"), "Three changes are not saved"),
-        ]
+    let items = |s: &Tools| {
+        let note = ToolItem::note(id("note"), NOTES[usize::from(s.grid)]);
+        vec![action("Cut"), action("Copy"), note]
     };
     let mut rt = open_tools(items, 600.0);
     let note = |rt: &Runtime<Tools>| {
         let all = elements(rt).into_iter();
-        all.into_iter().any(|one| {
-            one.text.as_deref() == Some("Three changes are not saved") && one.visible[2] > 0.0
-        })
+        all.into_iter()
+            .any(|one| one.text.as_deref() == Some(NOTES[0]) && one.visible[2] > 0.0)
     };
-    assert!(note(&rt));
-    let all = crate::support::nodes(&mut rt);
-    assert!(
-        all.iter()
-            .any(|one| one["live"].as_str().is_some_and(|live| live != "off")),
-        "changes are told"
-    );
+    assert!(note(&rt) && live(&rt, NOTES[0]));
+    rt.state.grid = true;
+    settle(&mut rt);
+    assert!(live(&rt, NOTES[1]) && !live(&rt, NOTES[0]), "it is told");
     let mut rt = open_tools(items, 180.0);
     assert!(!note(&rt));
     if let Some(button) = more(&rt, &["Cut", "Copy"]) {

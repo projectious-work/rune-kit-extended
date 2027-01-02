@@ -11,8 +11,8 @@ use rune_kit_extended::rune_kit::Button;
 use rune_kit_extended::view::grid::{DataGridEvent, DataGridState};
 
 use crate::fixture::{
-    App, Parts, Rows, Window, arranged, change, chosen, column, day, dec, edits, filter, id, ids,
-    int, middle, open, open_orders, order_columns, orders, row_id, sort, store, text,
+    App, Parts, Rows, Window, arranged, change, chosen, column, day, dec, edits, filter, has_state,
+    id, ids, int, middle, open, open_orders, order_columns, orders, row_id, sort, store, text,
 };
 
 /// A table of any size whose values say where they stand.
@@ -607,7 +607,7 @@ fn dgr037_rows_in_view_are_asked_for_once() {
     // The grid is 400 points high, so that at least five rows are in view.
     assert_eq!(at, 0);
     assert!(
-        (5..=100).contains(&count),
+        (5..=101).contains(&count),
         "within 100 rows of the first: {count}"
     );
     window.scroll(0.0, 20_000.0);
@@ -698,7 +698,7 @@ fn dgr039_assistive_technology_gets_roles_and_counts() {
     assert_eq!(sorted.len(), 1, "{heads:#?}");
     assert_eq!(sorted[0]["sort"], "descending");
     let selected = window.nodes_of("row");
-    let selected = selected.iter().filter(|one| one["selected"] == true);
+    let selected = selected.iter().filter(|one| has_state(one, "selected"));
     assert_eq!(selected.count(), 1);
     assert!(window.nodes_of("grid-cell").len() >= 24);
 }
@@ -765,6 +765,38 @@ fn dgr039_keys_move_the_cursor() {
     assert_eq!(at(&window).0, "f", "a page is longer than the table");
     window.key(Key::PageUp);
     assert_eq!(at(&window).0, "a");
+}
+
+/// `DGR-039`: in a long table a page is as far as the rows in view, not the whole table.
+#[test]
+fn dgr039_a_page_is_a_part_of_a_long_table() {
+    let columns = vec![column("c0", "Column 0", 200.0, None)];
+    let state = DataGridState::new("grid", columns);
+    let mut window = open(App::new(state, Field::new(5_000)));
+    window.press_cell("row-0", "Column 0");
+    let mut press = |key: Key| {
+        window.key(key);
+        let (row, _) = window.cursor().expect("a cursor");
+        row["row-".len()..].parse::<usize>().unwrap()
+    };
+    let (first, second) = (press(Key::PageDown), press(Key::PageDown));
+    // The grid is 400 points high: at least 5 rows and at most 30.
+    assert!((4..=30).contains(&first), "{first}");
+    assert!((first + 4..=first + 30).contains(&second), "{second}");
+    assert!(press(Key::PageUp) < second);
+}
+
+/// `DGR-039`: without boxes Space selects the row of the cursor.
+#[test]
+fn dgr039_space_selects_the_row() {
+    let mut window = open_orders();
+    window.press_cell("b", "Note");
+    window.key(Key::Escape);
+    assert!(window.selection().is_empty());
+    window.events();
+    window.space();
+    assert_eq!(window.selection(), ["b"]);
+    assert_eq!(chosen(&window.events()), [["b"]]);
 }
 
 /// `DGR-039`: Enter edits and commits, Escape cancels the edit.

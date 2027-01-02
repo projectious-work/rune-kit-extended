@@ -34,7 +34,7 @@ use rune_kit_extended::view::planning::{
 };
 use rune_kit_extended::view::schedule::{BookingState, BookingView};
 
-use crate::fixture::{App, id, middle, open, order_columns, orders, says};
+use crate::fixture::{App, has_state, id, middle, open, order_columns, orders, says};
 use crate::picture::Picture;
 use crate::support::{nodes, settle, swipe};
 
@@ -579,12 +579,52 @@ fn tcw013_the_edge_is_a_named_separator() {
         })
         .collect();
     assert_eq!(found.len(), 1, "{all:#?}");
-    let said = found[0].to_string();
-    let numbers = ["value", "numericValue", "valueNow"];
-    assert!(
-        numbers.iter().any(|one| !found[0][*one].is_null()),
-        "its width: {said}"
-    );
+    let [now, least, most] = range(found[0]);
+    assert!(least < now && now < most, "{now} {least} {most}");
+}
+
+/// The width of a separator, the least and the largest one, as assistive technology gets them.
+fn range(node: &serde_json::Value) -> [f64; 3] {
+    [0, 1, 2].map(|at| {
+        let number = node["range"][at].as_f64();
+        number.unwrap_or_else(|| panic!("its width and range: {node}"))
+    })
+}
+
+/// The range of the edge that has the focus.
+fn focused_range(rt: &mut Runtime<Shown>) -> [f64; 3] {
+    let all = nodes(rt);
+    let found = all
+        .iter()
+        .find(|one| one["role"] == "splitter" && has_state(one, "focused"));
+    range(found.unwrap_or_else(|| panic!("no edge has the focus: {all:#?}")))
+}
+
+/// Catalog `range`: 40 to 2,000 points; names beside an axis from 60, names of files from 120 and
+/// the other columns of their list from 56.
+#[test]
+fn tcw012_widths_stay_in_their_range() {
+    for (which, part, least) in [
+        (Which::Chart, "v/table/edge/", 40.0),
+        (Which::Resources, "v/edge", 60.0),
+        (Which::Files, "v/edge/name", 120.0),
+        (Which::Files, "v/edge/size", 56.0),
+    ] {
+        let mut rt = open_shown(shown(which));
+        reach(&mut rt, part);
+        press(&mut rt, Key::Home, Mods::NONE);
+        press(&mut rt, Key::Left, Mods::NONE);
+        let [now, lowest, _] = focused_range(&mut rt);
+        assert!((now - least).abs() < 0.6, "{part}: {now}");
+        assert!((lowest - least).abs() < 0.6, "{part}: {lowest}");
+    }
+    let mut rt = open_shown(shown(Which::Chart));
+    reach(&mut rt, "v/table/edge/");
+    for _ in 0..34 {
+        press(&mut rt, Key::Right, Mods::SHIFT);
+    }
+    let [now, _, highest] = focused_range(&mut rt);
+    assert!((now - 2_000.0).abs() < 0.6 && (highest - 2_000.0).abs() < 0.6);
 }
 
 /// `TCW-014`, RJ1.3: while one column changes, the others keep their widths.

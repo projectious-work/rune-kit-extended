@@ -334,7 +334,8 @@ fn trt011_the_cursor_goes_to_the_closed_row() {
     let mut window = open_tasks();
     window.press_cell("measure", "Task");
     assert_eq!(window.selection(), ["measure"]);
-    press_sign(&mut window, "plan");
+    // By the host: a press in the row of *plan* could choose it by itself.
+    window.host(|app| app.grid.set_closed_rows([id("plan")]));
     assert_eq!(window.cursor().map(|one| one.0).as_deref(), Some("plan"));
     assert_eq!(window.selection(), ["plan"]);
 }

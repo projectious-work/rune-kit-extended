@@ -634,3 +634,35 @@ fn nar008_events_are_those_of_the_wide_table() {
     };
     assert_eq!(play(shared(true, 360.0)), play(shared(true, WIDE)));
 }
+
+/// `NAR-030`: *Edit*, *Done* and the order of the cards work by keyboard.
+#[test]
+fn nar030_cards_are_used_by_keyboard() {
+    let mut app = people_app(true, NARROW);
+    app.touch = true;
+    let mut window = open(app);
+    let texts = window.texts();
+    let edit = buttons(&window, &texts.card_edit).swap_remove(0);
+    window.reach(&edit);
+    window.key(Key::Enter);
+    let done = buttons(&window, &texts.card_done);
+    assert_eq!(done.len(), 1);
+    window.reach(&done[0]);
+    window.key(Key::Enter);
+    assert!(buttons(&window, &texts.card_done).is_empty());
+    window.events();
+    for steps in 1..=4 {
+        let button = order_button(&window);
+        window.reach(&button);
+        window.key(Key::Enter);
+        for _ in 0..steps {
+            window.key(Key::Down);
+        }
+        window.key(Key::Enter);
+        if !window.app().grid.config().sort.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(window.app().grid.config().sort.len(), 1);
+    assert_eq!(arranged(&window.events()), 1);
+}

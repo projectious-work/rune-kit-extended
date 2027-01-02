@@ -1,12 +1,15 @@
 //! `grid-data-providers@v1`: the blocks of a remote table, without a window.
 
-use rune_kit_extended::model::base::{Applied, ModelError, RequestId};
+use std::cell::Cell;
+
+use rune_kit_extended::model::base::{Applied, Id, ModelError, RequestId};
 use rune_kit_extended::model::grid::{
     Block, BlockError, BlockRequest, Capabilities, CellValue, FailureReason, Filter, RemoteLimits,
     RemoteRow, RemoteRows, RowSource, ViewConfig,
 };
+use rune_kit_extended::view::grid::DataGridState;
 
-use crate::fixture::{change, filter, id, ids, int, sort};
+use crate::fixture::{change, column, filter, id, ids, int, sort};
 
 const LIMITS: RemoteLimits = RemoteLimits {
     block: 50,
@@ -515,4 +518,55 @@ fn gdp053_only_loaded_positions_are_named() {
     places.sort_unstable();
     assert_eq!(places, (0..100).chain(50_000..50_100).collect::<Vec<_>>());
     assert_eq!(rows.len(), 100_000);
+}
+
+/// A table of 100,000 rows of which the first 100 are loaded. It counts what is read.
+struct Large {
+    ids: Vec<Id>,
+    reads: Cell<usize>,
+}
+
+impl Large {
+    fn read(&self) {
+        self.reads.set(self.reads.get() + 1);
+    }
+}
+
+impl RowSource for Large {
+    fn len(&self) -> usize {
+        self.ids.len()
+    }
+    fn id(&self, row: usize) -> &Id {
+        self.read();
+        &self.ids[row]
+    }
+    fn value(&self, row: usize, _: &Id) -> CellValue {
+        self.read();
+        assert!(row < 100, "row {row} is not loaded");
+        int(1)
+    }
+    fn is_loaded(&self, row: usize) -> bool {
+        self.read();
+        row < 100
+    }
+    fn loaded_positions(&self) -> Vec<usize> {
+        (0..100).collect()
+    }
+}
+
+/// `GDP-053`: taking over an answer reads the rows that are loaded, not the whole table.
+#[test]
+fn gdp053_an_answer_does_not_read_the_whole_table() {
+    let source = Large {
+        ids: (0..100_000).map(|at| id(&format!("n{at}"))).collect(),
+        reads: Cell::new(0),
+    };
+    let columns = vec![column("n", "Number", 100.0, None)];
+    let mut state = DataGridState::new("grid", columns).provided_with(Capabilities::ALL);
+    for _ in 0..3 {
+        state.reload(&source).unwrap();
+    }
+    let reads = source.reads.get();
+    // Three times 100 rows, each asked for a handful of things.
+    assert!(reads < 10_000, "{reads}");
 }

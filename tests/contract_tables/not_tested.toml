@@ -1,9 +1,8 @@
 # Requirements of these contracts that no test here covers, each with the reason (`SDD-035`).
 
 ["pivot-tables@v3"]
-PVT-012 = "the order of time and memory is shown by analysis, and a test without time measuring cannot show it; the refused combinations before any cell is made are in the tests of the limits"
 PVT-027 = "texts, colors and distances from tokens are shown by inspection; that a value is taken from a token and not written down cannot be read from the window"
 
 ["table-columns@v1"]
-TCW-016 = "pictures, stories and exports hold no state, so there is no handler that a test could send an event to"
+TCW-016 = "the proof is an inspection (journeys, Verification): pictures, stories and exports hold no state, so there is no handler that a test could send an event to"
 TCW-022 = "the pages of the gallery are another package, which these tests do not build with"

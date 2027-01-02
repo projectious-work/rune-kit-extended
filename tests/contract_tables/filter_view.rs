@@ -407,6 +407,46 @@ fn flg021_a_filter_is_built_by_keyboard() {
     assert_eq!(window.shown().len(), 6);
 }
 
+/// Takes another choice of a control with the keys alone; it is one change.
+fn key_choice(window: &mut Window<Rows>, part: &str) {
+    let before = condition(window);
+    for steps in 1..=4 {
+        let found = parts(window, part).swap_remove(0);
+        window.reach(&found);
+        window.events();
+        window.key(Key::Enter);
+        for _ in 0..steps {
+            window.key(Key::Down);
+        }
+        window.key(Key::Enter);
+        if condition(window) != before {
+            assert_eq!(arranged(&window.events()), 1, "{part}");
+            assert!(focus_in_controls(window), "the focus stays after {part}");
+            return;
+        }
+    }
+    panic!("the keys choose nothing at {part}");
+}
+
+/// `FLG-021`, J1.4: the column, the comparison and the word between conditions are chosen by keyboard.
+#[test]
+fn flg021_choices_are_made_by_keyboard() {
+    for part in ["column", "operator", "join"] {
+        let mut window = open_with(ConditionGroup::all([
+            test("amount", Filter::AtLeast(dec("5"))),
+            test("city", Filter::Present),
+        ]));
+        key_choice(&mut window, part);
+        let now = condition(&mut window);
+        let first = now.tests().first().map(|one| (*one).clone());
+        match part {
+            "join" => assert_eq!(now.join, Join::Any),
+            "column" => assert!(first.is_none_or(|one| one.column != id("amount"))),
+            _ => assert!(first.is_none_or(|one| one.filter != Filter::AtLeast(dec("5")))),
+        }
+    }
+}
+
 /// `FLG-021`: the same by pointer; a group inside is removed as a whole.
 #[test]
 fn flg021_groups_go_by_pointer() {

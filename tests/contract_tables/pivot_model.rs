@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use rune_kit_extended::model::export::WriteOptions;
 use rune_kit_extended::model::grid::{
-    Aggregate, CellValue, Filter, FilterSpec, GroupPath, Measure, Pivot, PivotAggregate, PivotAxis,
-    PivotField, PivotLayout, PivotLimits, PivotOrder, PivotPlace, PivotWords,
+    Aggregate, CellValue, Filter, FilterSpec, Finite, GroupPath, Measure, Pivot, PivotAggregate,
+    PivotAxis, PivotField, PivotLayout, PivotLimits, PivotOrder, PivotPlace, PivotWords,
 };
 use rune_kit_extended::view::grid::PivotState;
 use serde_json::{Value, json};
@@ -133,6 +133,24 @@ fn pvt005_aggregates_leave_missing_values_out() {
         Some(CellValue::Missing),
         "the sum of words"
     );
+}
+
+/// `PVT-005`: the sum of an Integer and a Float has no meaning.
+#[test]
+fn pvt005_different_sorts_of_numbers_have_no_sum() {
+    let mut rows = sales();
+    rows.all.truncate(2);
+    rows.all[0].1[3] = int(10);
+    rows.all[1].1[3] = CellValue::Float(Finite::new(4.5).unwrap());
+    let layout = by(
+        &["region"],
+        &[],
+        &[PivotAggregate::Sum, PivotAggregate::Count],
+    );
+    let pivot = pivot(&rows, &layout);
+    let north = |measure| cell(&pivot, &[text("North")], &[], measure);
+    assert_eq!(north(0), CellValue::Missing);
+    assert_eq!(number(&north(1)), 2.0);
 }
 
 /// `PVT-007`: a distinct count counts each value once, also over several members.
@@ -371,13 +389,15 @@ fn pvt009_order_holds_within_the_parent() {
         measure: Some(0),
         descending: false,
     };
-    let pivot = pivot(&sales(), &layout);
+    let mut rows = sales();
+    rows.all[1].1[3] = dec("20.00");
+    let pivot = pivot(&rows, &layout);
     let below = |region: &str| {
         let at = node(&pivot, PivotAxis::Rows, &[text(region)]);
         members(&pivot, PivotAxis::Rows, at)
     };
-    // North: ink 4.60, pens 10.00. South: ink 2.90, pens 12.50.
-    assert_eq!(below("North"), [text("Ink"), text("Pen")]);
+    // North: pens 10.00, ink 20.00. South: ink 2.90, pens 12.50. All: ink 22.90, pens 23.50.
+    assert_eq!(below("North"), [text("Pen"), text("Ink")]);
     assert_eq!(below("South"), [text("Ink"), text("Pen")]);
     assert_eq!(pivot.node(PivotAxis::Rows, 0).unwrap().depth, 0);
 }

@@ -163,6 +163,17 @@ fn cfc010_the_host_gets_a_chart() {
     assert!(series.iter().all(|one| matches!(one.mark, Mark::Bars)));
     let names: Vec<_> = series.iter().map(|one| one.title.as_str()).collect();
     assert_eq!(names, ["Amount", "Count"]);
+    // c has no amount: a place without a value, or none at all, but not zero.
+    let values =
+        |at: usize| -> Vec<_> { series[at].samples.iter().filter_map(|one| one.y).collect() };
+    assert_eq!(values(0), [10.0, 4.6, 5.0]);
+    assert_eq!(values(1), [3.0, 1.0, 2.0, 5.0]);
+    let places = |at: usize| -> Vec<_> {
+        let all = series[at].samples.iter().filter(|one| one.y.is_some());
+        all.map(|one| one.x).collect()
+    };
+    let all = places(1);
+    assert_eq!(places(0), [all[0], all[1], all[3]], "each above its name");
     let AxisKind::Categories(names) = &spec.x().kind else {
         panic!("the rows are named");
     };

@@ -376,3 +376,19 @@ fn j4_an_edit_waits_for_its_answer() {
     assert_eq!(held(&mut window), Some(CellValue::Integer(99)));
     assert!(window.app().rows.pending().is_empty());
 }
+
+/// `GDP-023`: while an editor is open, the grid keeps its row, however far the user scrolls.
+#[test]
+fn gdp023_the_grid_keeps_the_row_of_its_editor() {
+    let mut window = open_with(Capabilities::ALL);
+    serve(&mut window, 10_000);
+    window.edit_cell("n1", "Number");
+    assert!(window.editor().is_some());
+    for _ in 0..10 {
+        window.scroll(0.0, 5_000.0);
+        serve(&mut window, 10_000);
+    }
+    let rows = &window.app().rows;
+    assert!(rows.pending().is_empty(), "nothing is changed yet");
+    assert!(rows.is_loaded(1) && !rows.is_loaded(60));
+}
