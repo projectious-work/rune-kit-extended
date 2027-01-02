@@ -128,6 +128,7 @@ impl QuestionState {
         let all = all.chain(self.answers.iter_mut().map(|answer| &mut answer.message));
         self.weights = all
             .map(|message| {
+                message.tidy();
                 let long = clip(&mut message.text, most);
                 if long && !cut.contains(&message.id) {
                     cut.push(message.id.clone());

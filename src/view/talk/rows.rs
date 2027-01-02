@@ -209,9 +209,16 @@ pub(super) fn list<S: 'static>(link: &Link<S>, s: &S, kit: &Kit, messages: &Talk
     if link.still {
         return list;
     }
-    list.on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
+    let list = list.on_scroll_offset_state(move |s: &mut S, at: ScrollPos, tx| {
         if !(scrolls.get_mut)(s).scrolled(at, near) {
             tx.live_only();
         }
-    })
+    });
+    // Other messages are another list, which begins at its end wherever the user read before.
+    col()
+        .key(format!("{}/page/{}", state.key, state.page))
+        .grow(1.0)
+        .min_h(0.0)
+        .self_stretch()
+        .child(list)
 }

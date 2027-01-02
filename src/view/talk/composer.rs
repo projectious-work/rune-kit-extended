@@ -168,10 +168,10 @@ impl<S: 'static> Pen<S> {
     }
 
     fn files(&self, draft: &TalkDraft, kit: &Kit, room: &Room) -> Option<El> {
-        if draft.files().is_empty() {
+        if draft.shown_files().is_empty() {
             return None;
         }
-        let mut strip = AttachmentStrip::new(format!("{}/draft", self.key), draft.files())
+        let mut strip = AttachmentStrip::new(format!("{}/draft", self.key), draft.shown_files())
             .retries(true)
             .removes(true);
         if !self.still {

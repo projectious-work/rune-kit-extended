@@ -3,6 +3,7 @@
 use rune::{ScrollPos, Tx};
 
 use super::draft::TalkDraft;
+use super::rows::scroll_key;
 use super::weights::{Weight, settle};
 use crate::model::base::{Id, ModelError, Person};
 use crate::model::talk::{Row, TalkMessage, TalkText, clip, rows};
@@ -12,7 +13,8 @@ use crate::model::time::{Instant, Zone};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct TalkLimits {
-    /// Messages. When a new one comes, the oldest goes and can be loaded again.
+    /// Messages. When a new one comes, the oldest goes and can be loaded again. The pages that the user
+    /// loads by scrolling up may be as many again; they go when the user is back at the end.
     pub messages: usize,
     /// Bytes of one message. What is above them is not shown, and the view says so.
     pub text_bytes: usize,
@@ -95,8 +97,8 @@ pub struct TalkState {
     pub(super) typing: Vec<Person>,
     pub(super) reads: Vec<TalkRead>,
     pub(super) draft: TalkDraft,
-    /// What stood in the field before the user began to change a message.
-    kept: Option<TalkDraft>,
+    /// What stood in the field before the user began to change a message, and what it answered.
+    kept: Option<(TalkDraft, Option<Id>)>,
     pub(super) reply: Option<Id>,
     pub(super) editing: Option<Id>,
     /// Whether the end is in view, so that a new message stays there.
@@ -111,6 +113,11 @@ pub struct TalkState {
     pub(super) shown: Option<Shown>,
     /// The message to which the view went last.
     pub(super) marked: Option<Id>,
+    /// Counts the times that other messages came in the place of all. Each has a list of its own, which
+    /// begins at its end.
+    pub(super) page: usize,
+    /// Whether the messages of this page were not drawn yet.
+    fresh: bool,
 }
 
 impl TalkState {
@@ -142,6 +149,8 @@ impl TalkState {
             menu: None,
             shown: None,
             marked: None,
+            page: 0,
+            fresh: true,
         }
     }
 
@@ -187,6 +196,7 @@ impl TalkState {
     /// Takes the words above the limit off a message and measures the rest.
     fn take_in(&mut self, message: &mut TalkMessage) -> Weight {
         self.cut.retain(|id| *id != message.id);
+        message.tidy();
         if clip(&mut message.text, self.limits.text_bytes) {
             self.cut.push(message.id.clone());
         }
@@ -197,11 +207,16 @@ impl TalkState {
         self.cut.contains(id)
     }
 
-    /// Checks that no identity comes twice.
-    fn check(&self, new: &[TalkMessage], with_old: bool) -> Result<(), ModelError> {
+    /// The most messages while the user reads above, with the pages that they loaded.
+    fn most(&self) -> usize {
+        self.limits.messages.saturating_mul(2)
+    }
+
+    /// Checks that no identity comes twice and that there are not more than `most`.
+    fn check(&self, new: &[TalkMessage], with_old: bool, most: usize) -> Result<(), ModelError> {
         let old = self.messages.iter().filter(|_| with_old);
         let count = new.len() + old.clone().count();
-        if count > self.limits.messages {
+        if count > most {
             return Err(ModelError::LimitExceeded { limit: "messages" });
         }
         let mut known = std::collections::HashSet::with_capacity(count);
@@ -215,7 +230,9 @@ impl TalkState {
     }
 
     /// Shows these messages, from the oldest to the newest, instead of those before. `more` says
-    /// whether the host has older ones. The view goes to the end, and the draft stays.
+    /// whether the host has older ones. The view goes to the end, and the draft stays. To begin at
+    /// another message, such as the first unread one, call [`show`](Self::show) at once after this: then
+    /// those below are not reported as seen.
     ///
     /// # Errors
     ///
@@ -226,13 +243,14 @@ impl TalkState {
         mut messages: Vec<TalkMessage>,
         more: bool,
     ) -> Result<(), ModelError> {
-        self.check(&messages, false)?;
+        self.check(&messages, false, self.limits.messages)?;
         self.cut.clear();
         self.weights = messages.iter_mut().map(|m| self.take_in(m)).collect();
         self.messages = messages;
         self.older = if more { Older::More } else { Older::None };
         (self.following, self.unseen, self.seen) = (true, 0, None);
         (self.menu, self.shown, self.marked) = (None, None, None);
+        (self.page, self.fresh) = (self.page.wrapping_add(1), true);
         self.arrange();
         Ok(())
     }
@@ -253,11 +271,17 @@ impl TalkState {
         let weight = self.take_in(&mut message);
         self.messages.push(message);
         self.weights.push(weight);
-        let above = self.messages.len().saturating_sub(self.limits.messages);
+        // What the user reads above stays as long as it can.
+        let most = if self.following {
+            self.limits.messages
+        } else {
+            self.most()
+        };
+        let above = self.messages.len().saturating_sub(most);
         if above > 0 {
             self.messages.drain(..above);
             self.weights.drain(..above);
-            self.seen = self.seen.map(|seen| seen.saturating_sub(above));
+            self.seen = self.seen.and_then(|seen| seen.checked_sub(above));
             if self.older == Older::None {
                 self.older = Older::More;
             }
@@ -282,7 +306,9 @@ impl TalkState {
         }
         self.cut.retain(|cut| cut != id);
         self.weights[at] = self.take_in(&mut message);
-        for known in [&mut self.reply, &mut self.editing, &mut self.marked] {
+        let kept = self.kept.as_mut().map(|(_, reply)| reply);
+        let known = [&mut self.reply, &mut self.editing, &mut self.marked];
+        for known in known.into_iter().chain(kept) {
             if known.as_ref() == Some(id) {
                 *known = Some(message.id.clone());
             }
@@ -301,10 +327,8 @@ impl TalkState {
         self.messages.remove(at);
         self.weights.remove(at);
         self.cut.retain(|cut| cut != id);
-        self.seen = self.seen.filter(|_| !self.messages.is_empty());
-        self.seen = self
-            .seen
-            .map(|seen| seen.saturating_sub(usize::from(seen >= at)));
+        let moved = |seen: usize| seen.checked_sub(usize::from(seen >= at));
+        self.seen = self.seen.and_then(moved);
         self.arrange();
     }
 
@@ -313,13 +337,20 @@ impl TalkState {
     ///
     /// # Errors
     ///
-    /// Those of [`set_messages`](Self::set_messages). Nothing changes then.
+    /// [`ModelError::LimitExceeded`] for more than twice [`TalkLimits::messages`]; then the view offers
+    /// no older ones until the user is back at the end. [`ModelError::DuplicateId`] for an identity that
+    /// comes twice; the host says [`older_failed`](Self::older_failed) then. No message changes.
     pub fn prepend(
         &mut self,
         mut messages: Vec<TalkMessage>,
         more: bool,
     ) -> Result<(), ModelError> {
-        self.check(&messages, true)?;
+        let checked = self.check(&messages, true, self.most());
+        if matches!(checked, Err(ModelError::LimitExceeded { .. })) {
+            self.older = Older::None;
+            self.arrange();
+        }
+        checked?;
         let count = messages.len();
         let mut weights: Vec<Weight> = messages.iter_mut().map(|m| self.take_in(m)).collect();
         messages.append(&mut self.messages);
@@ -387,23 +418,31 @@ impl TalkState {
         }
     }
 
-    /// Puts the words of a message into the field to change them. The draft comes back afterwards.
+    /// Puts the words of a message into the field to change them. The draft comes back afterwards. A
+    /// message of which the view shows only the beginning cannot be changed here.
     pub fn edit(&mut self, id: &Id) {
-        let message = self.message(id).filter(|m| m.editable && !m.deleted);
+        let message = self.message(id).filter(|m| self.can_edit(m));
         let Some(text) = message.map(|message| message.text.clone()) else {
             return;
         };
         self.leave_edit();
-        let mut draft = TalkDraft::new(self.limits.letters);
-        draft.set(text);
-        self.kept = Some(std::mem::replace(&mut self.draft, draft));
-        (self.editing, self.reply) = (Some(id.clone()), None);
+        if let Some(before) = self.draft.change(text) {
+            self.kept = Some((before, self.reply.take()));
+            self.editing = Some(id.clone());
+        }
+    }
+
+    /// Whether the user may change the words of a message, and all of them are there.
+    pub(super) fn can_edit(&self, message: &TalkMessage) -> bool {
+        message.editable && !message.deleted && !self.is_cut(&message.id)
     }
 
     /// Ends the change of a message and brings the draft back. Whether one was changed.
     pub(super) fn leave_edit(&mut self) -> bool {
-        if let Some(kept) = self.kept.take() {
-            self.draft = kept;
+        if let Some((before, reply)) = self.kept.take() {
+            self.draft.restore(before);
+            let there = |id: &Id| self.message(id).is_some_and(|message| !message.deleted);
+            self.reply = reply.filter(there);
         }
         self.editing.take().is_some()
     }
@@ -423,7 +462,7 @@ impl TalkState {
     pub(super) fn last_own(&self) -> Option<Id> {
         let mut own = self.messages.iter().rev();
         let own = own.find(|m| *m.author.id() == self.me && !m.deleted)?;
-        own.editable.then(|| own.id.clone())
+        self.can_edit(own).then(|| own.id.clone())
     }
 
     /// The place of the last message of the user, which says how far it came.
@@ -436,7 +475,15 @@ impl TalkState {
         let there = self.at(id).is_some();
         if there {
             self.marked = Some(id.clone());
-            tx.scroll_center(self.message_key(id));
+            let (list, row) = (
+                scroll_key(&self.key),
+                format!("{}/row", self.message_key(id)),
+            );
+            if self.fresh {
+                tx.scroll_center_in_instant(list, row);
+            } else {
+                tx.scroll_center_in(list, row);
+            }
         }
         there
     }
@@ -454,6 +501,7 @@ impl TalkState {
     pub(super) fn scrolled(&mut self, at: ScrollPos, near: f32) -> bool {
         let end = at.max[1] - at.offset[1] <= near;
         let changed = end != self.following || (end && self.unseen > 0);
+        self.fresh = false;
         self.following = end;
         if end {
             self.unseen = 0;
@@ -471,6 +519,7 @@ impl TalkState {
         let Some(at) = self.at(id) else {
             return false;
         };
+        self.fresh = false;
         let new = self.is_new(at);
         if new {
             self.seen = Some(at);
@@ -549,7 +598,18 @@ mod tests {
         assert!(state.push(message(3, "bob")).is_ok());
         assert_eq!(ids(&state), ["m1", "m2", "m3"]);
         assert_eq!(state.older, Older::More, "it can be loaded again");
-        assert!(state.prepend(vec![message(0, "ann")], false).is_err());
+        // The pages that the user loads may be as many again, until they are back at the end.
+        state.following = false;
+        assert!(state.prepend(vec![message(0, "ann")], true).is_ok());
+        assert!(state.push(message(4, "bob")).is_ok() && state.messages().len() == 5);
+        let page = || vec![message(10, "ann"), message(11, "ann")];
+        state.older = Older::Loading;
+        assert!(state.prepend(page(), true).is_err());
+        assert_eq!(state.older, Older::None, "nothing is on its way");
+        state.following = true;
+        assert!(state.push(message(5, "bob")).is_ok());
+        assert_eq!(ids(&state), ["m3", "m4", "m5"]);
+        assert_eq!(state.older, Older::More);
     }
 
     #[test]
@@ -581,6 +641,11 @@ mod tests {
         assert!(!state.saw(&id(3)) && state.saw(&id(4)));
         assert!(state.push(message(5, "me")).is_ok());
         assert!(!state.saw(&id(5)), "the user wrote it");
+        // Without the only one that was seen, the next one is new.
+        let mut state = self::state(0..1);
+        assert!(state.saw(&id(0)) && state.push(message(1, "ann")).is_ok());
+        state.remove(&id(0));
+        assert!(state.saw(&id(1)));
     }
 
     #[test]
@@ -602,6 +667,27 @@ mod tests {
     }
 
     #[test]
+    fn tlk042_an_answer_and_its_files_wait_for_the_end_of_a_change() {
+        use crate::model::form::{Attachment, AttachmentState};
+        let mut state = state(0..2);
+        assert!(state.push(message(2, "me").editable(true)).is_ok());
+        let file = Attachment::new("f", "offer.pdf");
+        state.reply_to(&Id::new("m1"));
+        state.draft_mut().set("here");
+        let running = file.clone().state(AttachmentState::Running(None));
+        state.draft_mut().attach(running);
+        state.edit(&Id::new("m2"));
+        assert!(state.reply.is_none() && state.draft.shown_files().is_empty());
+        state.draft_mut().attach(file);
+        let changed = state.draft.take();
+        assert!(changed.is_some_and(|(_, files)| files.is_empty()));
+        assert!(state.leave_edit());
+        assert_eq!(state.reply, Some(Id::new("m1")));
+        let sent = state.draft.take();
+        assert!(sent.is_some_and(|(text, files)| text.text == "here" && files[0].is_ready()));
+    }
+
+    #[test]
     fn tlk060_a_long_message_is_cut_and_says_so() {
         let mut state = state(0..1);
         state.limits.text_bytes = 10;
@@ -610,6 +696,11 @@ mod tests {
         assert!(state.push(long).is_ok());
         assert_eq!(state.messages()[1].text.text, "Größe üb"[..10].to_owned());
         assert!(state.is_cut(&Id::new("m1")) && !state.is_cut(&Id::new("m0")));
+        let mut own = message(2, "me").editable(true);
+        own.text = "Größe über Maß".into();
+        assert!(state.push(own).is_ok() && state.last_own().is_none());
+        state.edit(&Id::new("m2"));
+        assert_eq!(state.editing, None, "the rest would be lost");
         assert!(state.replace(&Id::new("m1"), message(1, "ann")).is_ok());
         assert!(!state.is_cut(&Id::new("m1")));
     }

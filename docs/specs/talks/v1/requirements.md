@@ -8,7 +8,8 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
   SHALL be refused, and nothing SHALL change then.
 - **TLK-002** The host SHALL be able to replace a message, also by one with another identity, and to remove it. A draft that answers or
   changes the message SHALL follow the new identity and SHALL end when the message is removed.
-- **TLK-003** When there are more than `messages` messages, the oldest ones SHALL go, and the view SHALL offer to load them again.
+- **TLK-003** When there are more than `messages` messages, the oldest ones SHALL go, and the view SHALL offer to load them again. While
+  the user reads above, as many again SHALL have room. Beyond that, the view SHALL offer no older ones and SHALL NOT wait for any.
 
 - **TLK-010** Messages of one person within five minutes and one day SHALL be joined below one name. A message with a quote and a deleted
   one SHALL stand alone. A line with the day SHALL stand before the first message of each day, and a line before the first message that the
@@ -27,11 +28,13 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 - **TLK-015** When the end of a message that someone else wrote comes into view for the first time, the view SHALL report `Seen` once. Those
   before it count as read.
 - **TLK-016** The messages SHALL scroll by the keys for lines, pages, start and end while they have the focus.
+- **TLK-017** Messages that the host gives in the place of all others SHALL begin at their end. Where the host shows one of them at once, they
+  SHALL begin there, and the view SHALL NOT report those below as seen.
 
 ## Answers and reactions
 
 - **TLK-020** The user SHALL be able to answer a message. The field SHALL name whom they answer, and the answer SHALL carry the identity. A
-  press on a quote SHALL bring its message into view, or SHALL report `Show` where it is not loaded.
+  press on a quote SHALL bring its message into view, however far away it is, or SHALL report `Show` where it is not loaded.
 - **TLK-021** A message with answers SHALL show their number, how many are unread, and the time of the last one, and SHALL report `Thread`
   when that is pressed. Where the host offers threads, each message SHALL offer one. A thread SHALL be shown by the same view.
 - **TLK-022** Each reaction SHALL show its sign and how many gave it, and SHALL say who, as far as the host knows. One of the user SHALL
@@ -41,7 +44,7 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 ## Mentions
 
 - **TLK-030** A mention SHALL stand out, and one of the user SHALL stand out more. One that lies outside the text, overlaps another one or
-  cuts a letter SHALL be plain text.
+  cuts a letter SHALL be plain text. Of one text, the first 200 mentions count.
 - **TLK-031** When the user types a sign of `suggests` at the start of a word, the view SHALL report `Suggest` with what follows, and SHALL
   offer what the host answers, to choose by pointer or keys. An answer to older letters SHALL be passed over.
 - **TLK-032** A mention in the draft SHALL hold only as long as its label stands unchanged.
@@ -52,7 +55,8 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
   reason with a button to send it again and one to discard it, wherever it stands.
 - **TLK-041** A changed message SHALL say so. A deleted one SHALL show a line in place of its words, files and reactions.
 - **TLK-042** Where the host allows it, the user SHALL be able to change a message in the field, also by the up arrow in the empty field for
-  their last one. Escape SHALL end that, and the draft from before SHALL come back.
+  their last one. Escape SHALL end that, and the draft from before SHALL come back with its files and what it answered. A
+  message of which the view shows only the beginning SHALL NOT be changed in the field.
 - **TLK-043** The view SHALL ask before it reports `Delete`, with the focus on the answer that keeps the message.
 - **TLK-044** The view SHALL name up to three people who are typing, and SHALL show at a message who has read up to there.
 
@@ -63,7 +67,7 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
   SHALL wait, and the view SHALL say so.
 - **TLK-052** An empty message and one above `letters` SHALL NOT be sent. The second SHALL stay in the field, and the view SHALL say by how
   many characters it is too long.
-- **TLK-053** A text that is pasted, dropped or typed and would hold the window for longer than the measure under "Quality" SHALL be taken
+- **TLK-053** A text that is pasted, dropped, typed or chosen from the suggestions and would hold the window for longer than the measure under "Quality" SHALL be taken
   back, and the view SHALL say so.
 
 ## Texts of strangers

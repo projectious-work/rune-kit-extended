@@ -397,6 +397,88 @@ fn tlk020_an_answer_names_its_message_and_a_quote_leads_to_it() {
     assert_eq!(last(&rt), TalkEvent::Show(id("2")));
 }
 
+/// The messages of `many` that are in view.
+fn in_view(rt: &mut Runtime<App>) -> Vec<usize> {
+    let [_, top, _, height] = rect(rt, "t/messages");
+    let all = (0..400).filter(|n| {
+        let key = format!("t/message/m{n}");
+        let found = rt.find(&key).map(|_| rect(rt, &key));
+        found.is_some_and(|[_, y, _, high]| y + high > top && y < top + height)
+    });
+    all.collect()
+}
+
+fn seen(rt: &Runtime<App>) -> Vec<String> {
+    let all = rt.state.events.iter().filter_map(|event| match event {
+        TalkEvent::Seen(id) => Some(id.to_string()),
+        _ => None,
+    });
+    all.collect()
+}
+
+#[test]
+fn tlk020_a_message_far_away_comes_into_view() {
+    let mut app = long_app();
+    let quote = TalkQuote::new(id("m105"), "Bob Kim", "Message 105.");
+    let answer = TalkMessage::new("q", person("ann"), at("02T08:20"), "Yes.").quote(quote);
+    app.talk.push(answer).unwrap();
+    let mut rt = run(app);
+    assert!(rt.find("t/message/m105").is_none());
+    tap(&mut rt, "t/message/q/quote");
+    assert!(in_view(&mut rt).contains(&105) && wishes(&rt).is_empty());
+    assert!(!rt.state.talk.is_following());
+    rt.update(|app: &mut App, tx| assert!(app.talk.show(&id("m150"), tx)));
+    settle(&mut rt);
+    assert!(in_view(&mut rt).contains(&150));
+}
+
+#[test]
+fn tlk017_other_messages_begin_at_their_end_or_where_the_host_says() {
+    let mut rt = run(long_app());
+    roll(&mut rt, 900.0);
+    rt.state.events.clear();
+    rt.state.talk.set_messages(many(200, 280), true).unwrap();
+    settle(&mut rt);
+    assert!(rt.state.talk.is_following() && in_view(&mut rt).contains(&279));
+    assert_eq!(seen(&rt).last().map(String::as_str), Some("m279"));
+    rt.state.events.clear();
+    rt.update(|app: &mut App, tx| {
+        app.talk.set_messages(many(300, 380), true).unwrap();
+        app.talk.set_unread(Some(id("m310")));
+        assert!(app.talk.show(&id("m310"), tx));
+    });
+    settle(&mut rt);
+    let view = in_view(&mut rt);
+    assert!(view.contains(&310) && !view.contains(&379), "{view:?}");
+    assert!(has(&mut rt, "New messages"));
+    let last = format!("m{}", view.last().unwrap());
+    let before = format!("m{}", view[view.len() - 2]);
+    let seen = seen(&rt).pop().unwrap();
+    assert!(seen == last || seen == before, "{seen} in {view:?}");
+}
+
+#[test]
+fn tlk003_nothing_waits_for_messages_that_are_too_many() {
+    let mut app = long_app();
+    let mut limits = TalkLimits::default();
+    limits.messages = 60;
+    app.talk = TalkState::new("t", id("me"), Zone::utc(), limits);
+    app.talk.set_messages(many(100, 160), true).unwrap();
+    let mut rt = run(app);
+    for page in [50..100, 0..50] {
+        for _ in 0..40 {
+            roll(&mut rt, 400.0);
+        }
+        assert!(has(&mut rt, "Loading older messages"));
+        let fits = page.start == 50;
+        let got = rt.state.talk.prepend(many(page.start, page.end), true);
+        assert_eq!(got.is_ok(), fits);
+        settle(&mut rt);
+    }
+    assert!(!has(&mut rt, "Loading older messages"));
+    assert!(rt.find("t/older-load").is_none() && in_view(&mut rt).contains(&50));
+}
+
 #[test]
 fn tlk021_a_thread_opens_from_its_answers_and_from_the_menu() {
     let mut app = app();

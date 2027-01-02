@@ -17,4 +17,4 @@ pub use topics::{Talk, TalkKind, TalkSection};
 
 pub(crate) use forum::in_order;
 pub(crate) use rows::{Row, day, rows};
-pub(crate) use text::{Piece, clip, meets};
+pub(crate) use text::{PIECES, Piece, clip, meets};

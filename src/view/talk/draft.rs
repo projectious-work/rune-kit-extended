@@ -6,11 +6,11 @@ use std::ops::Range;
 use rune::TextEdit;
 
 use crate::model::base::effort::slow_field;
-use crate::model::base::unseen::revealed_name;
 use crate::model::base::{Id, Person};
 use crate::model::form::Attachment;
-use crate::model::talk::{TalkMention, TalkText, meets};
+use crate::model::talk::{PIECES, TalkMention, TalkText, meets};
 use crate::view::patterns::AttachmentEvent;
+use crate::view::talk::parts::named;
 
 /// The most bytes that the field takes at all.
 const BYTES: usize = 262_144;
@@ -118,6 +118,8 @@ pub struct TalkDraft {
     /// again still means the same.
     known: Vec<(String, Id)>,
     files: Vec<Attachment>,
+    /// Whether the words are those of a message that was sent. The files wait for the next message then.
+    changes: bool,
     /// The most characters of a message.
     pub(super) letters: usize,
     /// Whether the last paste into the field was taken back.
@@ -133,6 +135,7 @@ impl TalkDraft {
             mentions: Vec::new(),
             known: Vec::new(),
             files: Vec::new(),
+            changes: false,
             letters,
             refused: false,
             choice: None,
@@ -159,7 +162,8 @@ impl TalkDraft {
                 .get(m.range.clone())
                 .is_some_and(|t| !t.is_empty())
         };
-        self.mentions = text.mentions.iter().filter(|m| there(m)).cloned().collect();
+        let named = text.mentions.iter().filter(|m| there(m)).take(PIECES);
+        self.mentions = named.cloned().collect();
         let known = self.mentions.iter().filter_map(|mention| {
             let label = text.text.get(mention.range.clone())?;
             Some((label.to_owned(), mention.target.clone()))
@@ -172,7 +176,33 @@ impl TalkDraft {
         self.choice = None;
     }
 
-    /// The files that go with the message.
+    /// A field with the words of a message to change them. The files of `self` stay, so that what the
+    /// host says of them while the user changes a message reaches them. Without a field for such a
+    /// text nothing changes, and the view says so.
+    pub(super) fn change(&mut self, text: TalkText) -> Option<TalkDraft> {
+        let mut draft = TalkDraft::new(self.letters);
+        draft.set(text);
+        self.refused = draft.refused;
+        if self.refused {
+            return None;
+        }
+        draft.changes = true;
+        draft.files = std::mem::take(&mut self.files);
+        Some(std::mem::replace(self, draft))
+    }
+
+    /// Brings back what stood in the field before the change.
+    pub(super) fn restore(&mut self, mut before: TalkDraft) {
+        before.files = std::mem::take(&mut self.files);
+        *self = before;
+    }
+
+    /// The files that the view shows.
+    pub(super) fn shown_files(&self) -> &[Attachment] {
+        if self.changes { &[] } else { &self.files }
+    }
+
+    /// The files that go with the next new message.
     pub fn files(&self) -> &[Attachment] {
         &self.files
     }
@@ -232,7 +262,8 @@ impl TalkDraft {
         true
     }
 
-    /// Puts a suggestion into the text. Whether there is one at this place of the list.
+    /// Puts a suggestion into the text, if the field can show it. Whether there is one at this place of
+    /// the list.
     pub(super) fn choose(&mut self, at: usize) -> bool {
         let Some(target) = self.suggested().get(at).map(|target| (*target).clone()) else {
             return false;
@@ -240,11 +271,15 @@ impl TalkDraft {
         let Some(Choice { range, sign, .. }) = self.choice.take() else {
             return false;
         };
-        let name = revealed_name(&target.label).replace(['\n', '\t'], " ");
+        let name = named(&target.label, false).replace(['\n', '\t'], " ");
         let label = format!("{sign}{name}");
         self.edit.set_selection(range.start, range.end);
         self.edit.insert(&format!("{label} "));
+        self.check();
         self.follow();
+        if self.refused {
+            return true;
+        }
         let place = range.start..range.start + label.len();
         if self.edit.text.get(place.clone()) == Some(label.as_str()) {
             self.mentions.retain(|m| !meets(&m.range, &place));
@@ -260,12 +295,17 @@ impl TalkDraft {
     /// Reads what the user typed, pasted or dropped, and takes it back if it is too much. `signs` are
     /// those behind which names are suggested. It says what the host is to suggest now.
     pub(super) fn typed(&mut self, signs: &[char]) -> Option<DraftEvent> {
+        self.check();
+        self.follow();
+        self.look(signs)
+    }
+
+    /// Takes back what the field cannot show.
+    fn check(&mut self) {
         self.refused = self.edit.text.len() > BYTES || slow_field(&self.edit.text);
         if self.refused {
             self.edit.undo();
         }
-        self.follow();
-        self.look(signs)
     }
 
     /// Moves the mentions with the words. One whose own words changed is none any more.
@@ -314,6 +354,10 @@ impl TalkDraft {
                 continue;
             }
             for (at, _) in new.match_indices(label.as_str()) {
+                // No view shows more of them.
+                if self.mentions.len() >= PIECES {
+                    break;
+                }
                 let range = at..at + label.len();
                 let more = new[range.end..].chars().next();
                 let whole = !more.is_some_and(char::is_alphanumeric);
@@ -370,12 +414,12 @@ impl TalkDraft {
 
     /// Whether files are still on their way or failed.
     pub(super) fn waits(&self) -> bool {
-        self.files.iter().any(|file| !file.is_ready())
+        self.shown_files().iter().any(|file| !file.is_ready())
     }
 
     /// Whether nothing is written and no file waits.
     pub fn is_empty(&self) -> bool {
-        self.edit.text.trim().is_empty() && self.files.is_empty()
+        self.edit.text.trim().is_empty() && self.shown_files().is_empty()
     }
 
     /// Whether it can be sent now.
@@ -388,13 +432,22 @@ impl TalkDraft {
         if !self.can_send() {
             return None;
         }
-        let all = std::mem::replace(self, TalkDraft::new(self.letters));
+        let mut all = std::mem::replace(self, TalkDraft::new(self.letters));
+        if all.changes {
+            self.files = std::mem::take(&mut all.files);
+        }
         let inner = all.edit.text.trim_start();
         let start = all.edit.text.len() - inner.len();
         let mut text = TalkText::new(inner.trim_end());
-        let moved = all.mentions.into_iter().map(|mut mention| {
-            mention.range = mention.range.start - start..mention.range.end - start;
-            mention
+        // The white space may belong to a mention.
+        let end = text.text.len();
+        let moved = all.mentions.into_iter().filter_map(|mut mention| {
+            let Range {
+                start: from,
+                end: to,
+            } = mention.range;
+            mention.range = from.saturating_sub(start)..to.saturating_sub(start).min(end);
+            (!mention.range.is_empty()).then_some(mention)
         });
         text.mentions = moved.collect();
         Some((text, all.files))
@@ -501,6 +554,42 @@ mod tests {
         assert_eq!(ids(&draft), ["other"]);
         type_at(&mut draft, 2..3, "m");
         assert!(ids(&draft).is_empty());
+    }
+
+    #[test]
+    fn tlk032_white_space_around_a_mention_goes_with_it() {
+        for (words, range, named) in [("  @Ann hi", 0..6, 0..4), ("hi @Ann  ", 3..9, 3..7)] {
+            let mut text = TalkText::new(words);
+            text.mentions.push(TalkMention::new(range, Id::new("ann")));
+            let mut draft = TalkDraft::new(100);
+            draft.set(text);
+            let sent = draft.take().map(|(text, _)| text.mentions);
+            assert_eq!(sent, Some(vec![TalkMention::new(named, Id::new("ann"))]));
+        }
+    }
+
+    #[test]
+    fn tlk053_a_chosen_name_is_as_long_as_one_line() {
+        let mut draft = draft("@");
+        let long = TalkTarget::new("long", "క్ష్మ్యై".repeat(2_000));
+        draft.suggest('@', "", vec![long]);
+        assert!(draft.choose(0));
+        assert!(draft.edit.text.len() < 4_000 && !slow_field(&draft.edit.text));
+        assert_eq!(named(&draft).len(), 1);
+        // What is there already counts with it.
+        let mut full = super::tests::draft(&"a".repeat(BYTES - 2));
+        type_at(&mut full, BYTES - 2..BYTES - 2, " @");
+        full.suggest('@', "", vec![ann()]);
+        assert!(full.choose(0) && full.refused);
+        assert!(full.edit.text.ends_with("a @") && named(&full).is_empty());
+    }
+
+    #[test]
+    fn tlk032_so_many_mentions_are_followed_as_are_shown() {
+        let mut draft = TalkDraft::new(100);
+        draft.set(TalkText::new("@Ann ").mention("@Ann", "ann"));
+        type_at(&mut draft, 5..5, &"@Ann ".repeat(PIECES + 50));
+        assert_eq!(named(&draft).len(), PIECES);
     }
 
     #[test]

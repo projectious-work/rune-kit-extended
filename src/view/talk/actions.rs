@@ -185,10 +185,11 @@ fn actions<S: 'static>(
         tx.copy(words.clone());
         tx.announce(said.clone(), rune::LiveRegion::Polite);
     }));
-    if message.editable || message.deletable {
+    let editable = state.can_edit(message);
+    if editable || message.deletable {
         menu = menu.separator();
     }
-    if message.editable {
+    if editable {
         let to = id();
         menu = menu.item(entries.entry("edit", &messages.edit, move |link, s, tx| {
             let state = (link.get_mut)(s);

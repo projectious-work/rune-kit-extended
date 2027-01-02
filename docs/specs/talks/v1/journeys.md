@@ -26,7 +26,7 @@
 | Requirements | Method | Proof |
 |---|---|---|
 | `TLK-001`, `TLK-002`, `TLK-003`, `TLK-060`, `TLK-062` | test | `src/view/talk/state.rs` |
-| `TLK-010`, `TLK-011`, `TLK-012`, `TLK-013`, `TLK-014`, `TLK-015`, `TLK-016` | test | `tests/talks.rs`, `src/model/talk/rows.rs` |
+| `TLK-010`, `TLK-011`, `TLK-012`, `TLK-013`, `TLK-014`, `TLK-015`, `TLK-016`, `TLK-017` | test | `tests/talks.rs`, `src/model/talk/rows.rs` |
 | `TLK-020`, `TLK-021`, `TLK-022`, `TLK-023` | test | `tests/talks.rs` |
 | `TLK-030`, `TLK-031`, `TLK-032` | test | `src/model/talk/text.rs`, `src/view/talk/draft.rs`, `tests/talks.rs` |
 | `TLK-040`, `TLK-041`, `TLK-042`, `TLK-043`, `TLK-044` | test | `tests/talks.rs` |

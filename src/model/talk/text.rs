@@ -6,7 +6,7 @@ use crate::model::base::Id;
 use crate::model::base::unseen::is_unseen;
 
 /// The most addresses and mentions of one text that can be pressed.
-const PIECES: usize = 200;
+pub(crate) const PIECES: usize = 200;
 
 /// A person or a thing that a text names.
 #[derive(Clone, Debug, PartialEq, Eq)]

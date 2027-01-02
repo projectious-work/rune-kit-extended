@@ -1,5 +1,7 @@
 //! One message of a conversation between people.
 
+use std::collections::HashSet;
+
 use super::text::TalkText;
 use crate::model::base::{Id, Person};
 use crate::model::form::Attachment;
@@ -146,9 +148,9 @@ pub struct TalkMessage {
     pub deleted: bool,
     /// The message that it answers.
     pub quote: Option<TalkQuote>,
-    /// The signs that people gave it.
+    /// The signs that people gave it. Of two with one identity the first counts.
     pub reactions: Vec<Reaction>,
-    /// The files that came with it.
+    /// The files that came with it. Of two with one identity the first counts.
     pub files: Vec<Attachment>,
     /// The thread that began with it.
     pub replies: Option<TalkReplies>,
@@ -181,6 +183,14 @@ impl TalkMessage {
             editable: false,
             deletable: false,
         }
+    }
+
+    /// Takes away what has an identity that stands in it already.
+    pub(crate) fn tidy(&mut self) {
+        let mut known = HashSet::new();
+        self.reactions.retain(|one| known.insert(one.sign.clone()));
+        known.clear();
+        self.files.retain(|file| known.insert(file.id.clone()));
     }
 
     /// How far it came.

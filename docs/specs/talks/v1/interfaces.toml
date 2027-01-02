@@ -22,11 +22,12 @@ question = "QuestionState::new(key, me: Id, Zone, Question, TalkLimits); set_now
 # A limit whose value is exceeded; an equal value passes.
 [limits]
 type = "TalkLimits { messages, text_bytes, letters }"
-messages = 10000
+messages = 10000 # twice as many while the user reads above
 text_bytes = 65536 # of one message
 letters = 8000 # of a message that the user writes
 talks = 10000 # in the list, fixed
 suggestions = 20 # fixed
+mentions = 200 # of one text, fixed
 
 [message]
 type = "TalkMessage { id, author: Person, sent: Instant, text: TalkText, state, edited, deleted, quote, reactions, files, replies, editable, deletable }"

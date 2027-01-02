@@ -7,7 +7,7 @@ use rune::{El, GrowthSpec, ScrollSpec, Tx, TxHandler, col, icon, row, text};
 use rune_kit::{ButtonVariant, Kit, SegmentedControl, glyphs};
 
 use super::act::{Picture, Press, Pressed};
-use super::composer::{Labels, Pen};
+use super::composer::{Labels, Pen, field_key};
 use super::draft::DraftEvent;
 use super::message::{Tools, content};
 use super::parts::{Clock, named, portrait, quiet, sign_button, word_button};
@@ -299,7 +299,9 @@ impl<S: 'static> QuestionPage<S> {
                 let Some(emit) = &sends.emit else {
                     return;
                 };
-                if let Some((text, files)) = (sends.get_mut)(s).draft.take() {
+                let state = (sends.get_mut)(s);
+                if let Some((text, files)) = state.draft.take() {
+                    tx.focus(field_key(&state.key), false);
                     emit(s, QuestionEvent::Answer { text, files }, tx);
                 }
             }),
