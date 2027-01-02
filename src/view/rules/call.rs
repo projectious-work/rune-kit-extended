@@ -250,7 +250,7 @@ impl<S: 'static> Link<S> {
             return (entry, wrong);
         }
         let menu = self.value_menu(draw, owner, field, &shown, fits);
-        let gap = measures(kit).space.hairline;
+        let gap = measures(kit).space.related;
         let entry = col()
             .w_full()
             .gap(gap)
