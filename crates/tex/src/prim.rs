@@ -213,6 +213,24 @@ pub(crate) enum Prim {
     CurrentIfLevel,
     CurrentIfType,
     CurrentIfBranch,
+    PageGoal,
+    PageTotal,
+    PageStretch,
+    PageFilStretch,
+    PageFillStretch,
+    PageFilllStretch,
+    PageShrink,
+    PageDepth,
+    DeadCycles,
+    InsertPenalties,
+    VSplit,
+    PageDiscards,
+    SplitDiscards,
+    TopMarks,
+    FirstMarks,
+    BotMarks,
+    SplitFirstMarks,
+    SplitBotMarks,
 }
 
 /// Every command with its name.
@@ -427,6 +445,24 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("currentiflevel", Prim::CurrentIfLevel),
     ("currentiftype", Prim::CurrentIfType),
     ("currentifbranch", Prim::CurrentIfBranch),
+    ("pagegoal", Prim::PageGoal),
+    ("pagetotal", Prim::PageTotal),
+    ("pagestretch", Prim::PageStretch),
+    ("pagefilstretch", Prim::PageFilStretch),
+    ("pagefillstretch", Prim::PageFillStretch),
+    ("pagefilllstretch", Prim::PageFilllStretch),
+    ("pageshrink", Prim::PageShrink),
+    ("pagedepth", Prim::PageDepth),
+    ("deadcycles", Prim::DeadCycles),
+    ("insertpenalties", Prim::InsertPenalties),
+    ("vsplit", Prim::VSplit),
+    ("pagediscards", Prim::PageDiscards),
+    ("splitdiscards", Prim::SplitDiscards),
+    ("topmarks", Prim::TopMarks),
+    ("firstmarks", Prim::FirstMarks),
+    ("botmarks", Prim::BotMarks),
+    ("splitfirstmarks", Prim::SplitFirstMarks),
+    ("splitbotmarks", Prim::SplitBotMarks),
 ];
 
 impl Prim {
@@ -460,6 +496,11 @@ impl Prim {
                     | P::BotMark
                     | P::SplitFirstMark
                     | P::SplitBotMark
+                    | P::TopMarks
+                    | P::FirstMarks
+                    | P::BotMarks
+                    | P::SplitFirstMarks
+                    | P::SplitBotMarks
                     | P::Unless
                     | P::Fi
                     | P::Else
@@ -478,7 +519,7 @@ impl Prim {
         use Prim as P;
         matches!(
             self,
-            P::BoxOf | P::Copy | P::LastBox | P::HBox | P::VBox | P::VTop
+            P::BoxOf | P::Copy | P::LastBox | P::HBox | P::VBox | P::VTop | P::VSplit
         )
     }
 
@@ -513,7 +554,17 @@ impl Prim {
     /// Whether it ends a paragraph.
     pub fn needs_vertical(self) -> bool {
         use Prim as P;
-        self.is_skip(true) || matches!(self, P::End | P::Dump | P::HRule | P::UnVBox | P::UnVCopy)
+        self.is_skip(true)
+            || matches!(
+                self,
+                P::End
+                    | P::Dump
+                    | P::HRule
+                    | P::UnVBox
+                    | P::UnVCopy
+                    | P::PageDiscards
+                    | P::SplitDiscards
+            )
     }
 
     /// The place of a list such as `\parshape`, and how many numbers each line has.

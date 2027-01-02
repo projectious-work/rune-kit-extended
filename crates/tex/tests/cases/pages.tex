@@ -1,0 +1,32 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\@=11
+\tracingonline=0 \showboxbreadth=10000 \showboxdepth=1 \newlinechar=10
+\hsize=200pt \parindent=20pt \tolerance=200 \pretolerance=100 \hbadness=10000 \vbadness=1000 \hfuzz=100pt
+\linepenalty=10 \hyphenpenalty=50 \exhyphenpenalty=50 \doublehyphendemerits=10000 \finalhyphendemerits=5000 \adjdemerits=10000
+\clubpenalty=150 \widowpenalty=150 \brokenpenalty=100 \uchyph=1 \lefthyphenmin=2 \righthyphenmin=3 \maxdepth=4pt
+\baselineskip=12pt \lineskip=1pt \parskip=0pt plus 1pt \parfillskip=0pt plus 1fil \tracinglostchars=1 \boxmaxdepth=16383.99999pt
+\def\W#1{\immediate\write16{R:#1}}
+\font\tenrm=cmr10 \font\tenit=cmti10 \tenrm
+\hyphenchar\tenrm=45 \topskip=10pt \splittopskip=10pt \splitmaxdepth=4pt \vsize=100pt \maxdeadcycles=5 \tracingpages=1 \tracingoutput=1
+\def\T{The quick brown fox jumps over the lazy dog and runs away from all the people of the town. }
+\def\S{\W{\the\pagegoal,\the\pagetotal,\the\pagestretch,\the\pagefilstretch,\the\pageshrink,\the\pagedepth,\the\insertpenalties,\the\deadcycles,\the\outputpenalty,\the\lastskip,\the\lastkern,\the\lastpenalty,\the\lastnodetype}}
+\S \mark{first} \S \vskip 3pt \S \T\mark{one}\T\par \S \showlists
+\skip100=5pt plus 1pt minus 1pt \count100=1000 \dimen100=40pt
+\T\insert100{\T}\T\T\par\mark{two}\write-1{R:page \the\count0 \firstmark}\T \write-1{R:later}\par\penalty-10000
+\S \lastbox \unskip \unkern \unpenalty
+\output={\global\advance\count0 by1 \S\W{\topmark/\firstmark/\botmark/\the\badness}\showbox255\showbox100
+ \shipout\vbox{\box255\box100}\showlists}
+\showthe\output
+\T\T\insert100{\T\T\T\T}\T\insert100{\T}\T\mark{a}\T\T\marks3{m}\par\T\T\T\vskip0pt minus 1fil\penalty-20000
+\T\par\kern3pt\vskip2pt\kern4pt\T\par\showlists
+\count100=500 \skip100=1pt minus 1fil \T\insert100{\T\T\vskip0pt minus1fill\T\T\T}\T\T\par\T\T\T\T\T\T\par
+\setbox1=\vbox{\mark{v1}\hbox{a}\mark{v2}\hbox{b}\vskip3pt\penalty7\kern3pt\hbox{c}\mark{v3}\vskip3pt minus 1fil\hbox{d}}
+\savingvdiscards=1
+\setbox2=\vsplit1 to 22pt \showbox1\showbox2 \W{\splitfirstmark,\splitbotmark,\splitfirstmarks0} \setbox3=\vbox{\splitdiscards}\showbox3
+\setbox2=\vsplit1 22pt \showbox1\showbox2 \W{\splitfirstmark,\splitbotmark,\topmarks3,\firstmarks3,\botmarks3}
+\setbox4\hbox{x}\setbox2=\vsplit4 to 3pt \setbox2=\vsplit9 to 3pt \showbox2
+\output={\S}\T\T\T\T\T\T\T\par\T\T\T\T\T\T\par
+\output={\setbox7=\box255 \unvbox7 \penalty\ifnum\outputpenalty=10000 0 \else\outputpenalty\fi \global\output={\shipout\box255 }}\T\T\T\T\T\T\T\par\T\T\T\T\T\T\par
+\output={} \setbox255=\hbox{x}\setbox100\hbox{y}\T\insert100{\T}\T\par\T\T\T\T\T\par\T\T\T\par\holdinginserts=1 \T\insert100{\T}\T\par\T\T\T\T\T\T\T\T\T\T\T\T\T\par\showlists
+\output={\shipout\box255 \setbox0\hbox{\showlists}}
+\pagegoal=70pt \T\par\T\T\T\par \pagestretch=1pt \insertpenalties=7 \deadcycles=3 \S \output={}\vfill\penalty-10000 \S
+\end

@@ -39,7 +39,7 @@ fn start(source: &str, job: &str, limits: Limits) -> Outcome {
 }
 
 /// How the lines begin that are compared.
-const BEGINNINGS: [&str; 13] = [
+const BEGINNINGS: [&str; 17] = [
     "R:",
     "!",
     ">",
@@ -53,6 +53,10 @@ const BEGINNINGS: [&str; 13] = [
     "prevdepth",
     "spacefactor",
     "Missing character",
+    "%",
+    "Completed",
+    "total height",
+    " goal height",
 ];
 
 /// The lines of a log that are compared.
@@ -86,7 +90,7 @@ macro_rules! cases {
     )*};
 }
 
-cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs);
+cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs pages);
 
 const BRACES: &str = "\\catcode`\\{=1 \\catcode`\\}=2 \\catcode`\\#=6 ";
 

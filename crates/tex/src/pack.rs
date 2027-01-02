@@ -311,6 +311,9 @@ impl Machine<'_> {
 
     /// Says in the log that a box is too full or too empty.
     fn report_box(&mut self, b: &BoxNode, trouble: &Trouble) -> Run<()> {
+        if self.quiet {
+            return Ok(());
+        }
         let kind = if b.vertical { "\\vbox" } else { "\\hbox" };
         let high = if b.vertical { "high" } else { "wide" };
         let mut text = String::from("\n");
@@ -325,6 +328,7 @@ impl Machine<'_> {
         });
         let line = self.line_number();
         text.push_str(&match self.packing {
+            _ if self.page.active => ") has occurred while \\output is active".to_string(),
             Some(from) if !b.vertical => format!(") in paragraph at lines {from}--{line}"),
             _ => format!(") detected at line {line}"),
         });

@@ -238,6 +238,9 @@ impl Machine<'_> {
                 self.error(&format!("Improper {name}"))?;
                 Value::Dimen(0)
             }
+            Prim::DeadCycles => Value::Int(self.page.dead_cycles),
+            Prim::InsertPenalties => Value::Int(self.page.insert_penalties),
+            p if self.page_size(p).is_some() => Value::Dimen(self.page_size(p).unwrap_or(0)),
             Prim::PrevGraf if self.cur.mode == Mode::None => Value::Int(0),
             Prim::PrevGraf => Value::Int(self.vertical_list().lines),
             Prim::LastSkip | Prim::LastKern | Prim::LastPenalty | Prim::LastNodeType => {
@@ -269,6 +272,15 @@ impl Machine<'_> {
 
     /// What `\lastskip` and its relatives give.
     fn last_value(&self, prim: Prim) -> Value {
+        if self.is_on_page() && self.cur.nodes.is_empty() && self.cur.mode == Mode::Vertical {
+            let last = self.page.last;
+            return match prim {
+                Prim::LastSkip => Value::Glue(last.glue.unwrap_or_default()),
+                Prim::LastKern => Value::Dimen(last.kern),
+                Prim::LastPenalty => Value::Int(last.penalty),
+                _ => Value::Int(last.number),
+            };
+        }
         let last = if self.cur.mode == Mode::None {
             None
         } else {

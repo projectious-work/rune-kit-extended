@@ -92,6 +92,7 @@ impl Machine<'_> {
             }
             Some(Group::Discretionary) => self.next_part(),
             Some(Group::Insert) => self.end_insert(),
+            Some(Group::Output) => self.end_output(),
         }
     }
 
@@ -146,7 +147,12 @@ impl Machine<'_> {
                 let n = self.scan_register()?;
                 self.values.get_box(n)
             }
+            Prim::LastBox if self.is_page_taken() => {
+                self.illegal_case()?;
+                None
+            }
             Prim::LastBox => self.last_box(),
+            Prim::VSplit => self.split_box()?,
             Prim::HBox => {
                 let moves = matches!(purpose, Purpose::Append(_));
                 let group = if moves && self.cur.mode == Mode::Vertical {
@@ -171,6 +177,11 @@ impl Machine<'_> {
             }
         };
         self.end_box(purpose, done.map(Node::Box), Vec::new())
+    }
+
+    /// Whether the last thing is on the page already, where nothing can be taken away.
+    fn is_page_taken(&self) -> bool {
+        self.is_on_page() && self.cur.nodes.is_empty()
     }
 
     /// `\lastbox`
@@ -225,7 +236,7 @@ impl Machine<'_> {
                 if self.cur.mode == Mode::Vertical {
                     self.append_to_vlist(node)?;
                     self.cur.nodes.extend(moved);
-                    return Ok(());
+                    return self.build_if_on_page();
                 }
                 self.cur.factor = 1000;
                 self.append(node)
@@ -242,8 +253,11 @@ impl Machine<'_> {
                 };
                 self.append(Node::Glue(glue, GlueKind::Leaders(kind, Box::new(node))))
             }
-            // Pages are written out by the next part of the engine.
-            Purpose::ShipOut | Purpose::Register(..) => Ok(()),
+            Purpose::ShipOut => match node {
+                Node::Box(b) => self.ship_out(&b),
+                _ => Ok(()),
+            },
+            Purpose::Register(..) => Ok(()),
         }
     }
 
@@ -328,7 +342,18 @@ impl Machine<'_> {
         if indented {
             self.append(self.indentation())?;
         }
-        self.begin_everything(at::EVERYPAR)
+        self.begin_everything(at::EVERYPAR)?;
+        if self.outer.len() == 1 {
+            self.build_page()?;
+        }
+        Ok(())
+    }
+
+    fn build_if_on_page(&mut self) -> Run<()> {
+        if self.is_on_page() {
+            self.build_page()?;
+        }
+        Ok(())
     }
 
     fn indentation(&self) -> Node {
@@ -420,11 +445,18 @@ impl Machine<'_> {
                 cost,
                 list: b.list,
             })),
-        })
+        })?;
+        self.build_if_on_page()
     }
 
     /// `\unskip`, `\unkern` and `\unpenalty`
-    pub fn remove_last(&mut self, prim: Prim) {
+    pub fn remove_last(&mut self, prim: Prim) -> Run<()> {
+        if self.is_page_taken() {
+            if prim == Prim::UnSkip && self.page.last.glue.is_none() {
+                return Ok(());
+            }
+            return self.illegal_case();
+        }
         let fits = match self.cur.nodes.last() {
             Some(Node::Glue(..)) => prim == Prim::UnSkip,
             Some(Node::Kern(..)) => prim == Prim::UnKern,
@@ -434,6 +466,7 @@ impl Machine<'_> {
         if fits {
             self.cur.nodes.pop();
         }
+        Ok(())
     }
 
     /// `\unhbox` and its relatives
@@ -650,7 +683,7 @@ impl Machine<'_> {
 
     fn list_state(&self, text: &mut String) {
         let (mode, line) = (self.mode_text(), self.cur.line);
-        text.push_str(&format!("### {mode} entered at line {line}"));
+        text.push_str(&format!("### {mode} entered at line {}", line.abs()));
         let first = self.cur.first_language;
         let usual = first.number == 0 && first.left == 2 && first.right == 3;
         if self.is_horizontal() && !self.cur.inner && !usual {
@@ -658,6 +691,19 @@ impl Machine<'_> {
                 " (language{}:hyphenmin{},{})",
                 first.number, first.left, first.right
             ));
+        }
+        if line < 0 {
+            text.push_str(" (\\output routine)");
+        }
+        if self.is_on_page() {
+            text.push('\n');
+            self.page_state(text);
+            if text.ends_with('\n') {
+                text.pop();
+            }
+            if !self.cur.nodes.is_empty() {
+                text.push_str("\n### recent contributions:");
+            }
         }
         text.push_str(&self.nodes_text(&self.cur.nodes));
         text.push('\n');
@@ -725,8 +771,10 @@ impl Machine<'_> {
             Prim::PenaltyOf => {
                 let n = self.scan_int()?;
                 self.append(Node::Penalty(n))?;
+                self.build_if_on_page()?;
             }
-            Prim::UnSkip | Prim::UnKern | Prim::UnPenalty => self.remove_last(prim),
+            Prim::UnSkip | Prim::UnKern | Prim::UnPenalty => self.remove_last(prim)?,
+            Prim::PageDiscards | Prim::SplitDiscards => self.take_discards(prim)?,
             Prim::UnHBox | Prim::UnHCopy | Prim::UnVBox | Prim::UnVCopy => self.unpack(prim)?,
             Prim::Indent | Prim::NoIndent if vertical => {
                 self.begin_paragraph(prim == Prim::Indent)?;
@@ -746,8 +794,14 @@ impl Machine<'_> {
                 let sign = self.scan_letter()?;
                 self.set_letters(sign)?;
             }
-            Prim::Par if vertical => self.normal_paragraph(),
-            Prim::Par => self.end_paragraph()?,
+            Prim::Par => {
+                if vertical {
+                    self.normal_paragraph();
+                } else {
+                    self.end_paragraph()?;
+                }
+                self.build_if_on_page()?;
+            }
             _ => return Ok(false),
         }
         Ok(true)

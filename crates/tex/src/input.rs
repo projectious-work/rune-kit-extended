@@ -55,6 +55,8 @@ pub(crate) struct List {
     at: usize,
     /// The arguments, if it is the text of a macro.
     arguments: Rc<[Tokens]>,
+    /// The text of `\output`.
+    output: bool,
 }
 
 pub(crate) enum Source {
@@ -160,9 +162,25 @@ impl Machine<'_> {
             tokens,
             at: 0,
             arguments,
+            output: false,
         };
         self.input.sources.push(Source::List(list));
         Ok(())
+    }
+
+    pub fn push_output(&mut self, tokens: Tokens) -> Run<()> {
+        self.push_list(tokens)?;
+        if let Some(Source::List(list)) = self.input.sources.last_mut() {
+            list.output = true;
+        }
+        Ok(())
+    }
+
+    /// Whether the text of `\output` is not read to its end.
+    pub fn is_output_open(&self) -> bool {
+        let is_open =
+            |s: &Source| matches!(s, Source::List(l) if l.output && l.at < l.tokens.len());
+        self.input.sources.iter().rev().any(is_open)
     }
 
     /// Puts a token back, so that it is read next.

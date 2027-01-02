@@ -105,7 +105,12 @@ impl Machine<'_> {
             Prim::Lowercase => self.change_case(Code::Lower),
             Prim::Show | Prim::ShowThe | Prim::ShowTokens => self.show(prim),
             Prim::End | Prim::Dump if self.cur.inner => self.illegal_case(),
-            Prim::End | Prim::Dump => Err(Stop::End),
+            Prim::End | Prim::Dump => {
+                if self.end_document()? {
+                    return Err(Stop::End);
+                }
+                Ok(())
+            }
             Prim::EndCsName => {
                 let escape = self.escape();
                 self.error(&format!("Extra {escape}endcsname"))
@@ -213,6 +218,16 @@ impl Machine<'_> {
                             | P::SpaceFactor
                             | P::PrevGraf
                             | P::Patterns
+                            | P::PageGoal
+                            | P::PageTotal
+                            | P::PageStretch
+                            | P::PageFilStretch
+                            | P::PageFillStretch
+                            | P::PageFilllStretch
+                            | P::PageShrink
+                            | P::PageDepth
+                            | P::DeadCycles
+                            | P::InsertPenalties
                             | P::Hyphenation
                             | P::ParShape
                             | P::InterLinePenalties
@@ -260,6 +275,16 @@ impl Machine<'_> {
             | Prim::SkewChar => self.assign_font(prim, global),
             Prim::Wd | Prim::Ht | Prim::Dp => self.assign_box_size(prim),
             Prim::PrevDepth | Prim::SpaceFactor | Prim::PrevGraf => self.assign_state(prim),
+            Prim::PageGoal
+            | Prim::PageTotal
+            | Prim::PageStretch
+            | Prim::PageFilStretch
+            | Prim::PageFillStretch
+            | Prim::PageFilllStretch
+            | Prim::PageShrink
+            | Prim::PageDepth
+            | Prim::DeadCycles
+            | Prim::InsertPenalties => self.assign_page(prim),
             Prim::Patterns => self.new_patterns(),
             Prim::Hyphenation => self.new_exceptions(),
             Prim::SetBox => {
@@ -356,19 +381,23 @@ impl Machine<'_> {
             Kind::Dimen => Value::Dimen(self.scan_dimen()?),
             Kind::Glue => Value::Glue(self.scan_glue(false)?),
             Kind::Mu => Value::Mu(self.scan_glue(true)?),
-            Kind::Toks => Value::Toks(self.scan_toks_value()?),
+            Kind::Toks => Value::Toks(self.scan_toks_value(false)?),
         })
     }
 
     fn set_register(&mut self, kind: Kind, index: u32, global: bool) -> Run<()> {
         self.optional_equals()?;
-        let value = self.scan_value(kind)?;
+        let value = if kind == Kind::Toks && index == at::OUTPUT {
+            Value::Toks(self.scan_toks_value(true)?)
+        } else {
+            self.scan_value(kind)?
+        };
         self.set_value(index, value, global);
         Ok(())
     }
 
     /// The right side of `\toks0=`: another register, or a text in braces.
-    fn scan_toks_value(&mut self) -> Run<Tokens> {
+    fn scan_toks_value(&mut self, braces: bool) -> Run<Tokens> {
         self.next_not_space_or_relax()?;
         match self.now.clone() {
             Meaning::Register(Kind::Toks, index) => {
@@ -380,7 +409,15 @@ impl Machine<'_> {
             }
             _ => self.back_input()?,
         }
-        self.scan_text(false)
+        let tokens = self.scan_text(false)?;
+        if !braces || tokens.is_empty() {
+            return Ok(tokens);
+        }
+        // The text of `\output` is a group.
+        let begin = [Token::sign(cat::BEGIN, '{')];
+        let end = [Token::sign(cat::END, '}')];
+        let all = begin.iter().chain(tokens.iter()).chain(&end);
+        Ok(all.copied().collect())
     }
 
     fn set_code(&mut self, code: Code, global: bool) -> Run<()> {

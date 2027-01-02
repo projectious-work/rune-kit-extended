@@ -113,16 +113,30 @@ impl Machine<'_> {
                 };
                 self.push_file(text.into_bytes(), false, false)
             }
-            // Marks come with the pages.
             Prim::TopMark
             | Prim::FirstMark
             | Prim::BotMark
             | Prim::SplitFirstMark
-            | Prim::SplitBotMark => Ok(()),
+            | Prim::SplitBotMark => self.push_mark(prim, 0),
+            Prim::TopMarks
+            | Prim::FirstMarks
+            | Prim::BotMarks
+            | Prim::SplitFirstMarks
+            | Prim::SplitBotMarks => {
+                let class = self.scan_register()?;
+                self.push_mark(prim, class)
+            }
             _ => {
                 let text = self.converted(prim)?;
                 self.push_list(text_tokens(&text))
             }
+        }
+    }
+
+    fn push_mark(&mut self, prim: Prim, class: u32) -> Run<()> {
+        match self.mark(prim, class) {
+            Some(tokens) => self.push_list(tokens),
+            None => Ok(()),
         }
     }
 

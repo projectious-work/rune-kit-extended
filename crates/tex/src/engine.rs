@@ -9,6 +9,7 @@ use crate::input::{Input, LongState, Status};
 use crate::list::{List, Pending};
 use crate::meaning::{Kind, Macro, Meaning};
 use crate::node::BoxNode;
+use crate::page::Page;
 use crate::param::{DIMEN_NAMES, GLUE_NAMES, INT_NAMES, MU_NAMES, REGISTERS, TOKS_NAMES, at};
 use crate::prim::{PRIMS, Prim};
 use crate::table::{Level, Table};
@@ -36,6 +37,8 @@ pub(crate) enum Group {
     AdjustedHBox,
     VBox,
     VTop,
+    /// `\output`
+    Output,
     Discretionary,
     /// `\insert` and `\vadjust`
     Insert,
@@ -52,6 +55,7 @@ impl Group {
             Group::AdjustedHBox => 3,
             Group::VBox => 4,
             Group::VTop => 5,
+            Group::Output => 8,
             Group::Discretionary => 10,
             Group::Insert => 11,
             Group::SemiSimple => 14,
@@ -307,6 +311,14 @@ impl Values {
         self.boxes.value_mut(index)?.take()
     }
 
+    /// Puts a box where one was taken away, in the same group.
+    pub fn put_box(&mut self, index: u32, value: Option<Rc<BoxNode>>) {
+        match self.boxes.value_mut(index) {
+            Some(place) => *place = value,
+            None => self.set_box(index, value, true),
+        }
+    }
+
     pub fn set_box(&mut self, index: u32, value: Option<Rc<BoxNode>>, global: bool) {
         let to = (index, value);
         change(
@@ -436,6 +448,9 @@ pub(crate) struct Machine<'h> {
     pub pending: Vec<Pending>,
     pub fonts: Vec<Font>,
     pub hyphens: Hyphens,
+    pub page: Page,
+    /// Whether boxes of the wrong size are not reported.
+    pub quiet: bool,
     /// How bad the last box was, for `\badness`.
     pub badness: i32,
     /// The line where the paragraph began that is broken now.
@@ -476,6 +491,8 @@ impl<'h> Machine<'h> {
             pending: Vec::new(),
             fonts: Vec::new(),
             hyphens: Hyphens::default(),
+            page: Page::default(),
+            quiet: false,
             badness: 0,
             packing: None,
             again: false,

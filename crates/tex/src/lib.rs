@@ -24,10 +24,12 @@ mod list;
 mod meaning;
 mod node;
 mod pack;
+mod page;
 mod paragraph;
 mod param;
 mod prim;
 mod scan;
+mod ship;
 mod show;
 mod show_box;
 mod table;
@@ -45,6 +47,8 @@ pub struct Outcome {
     pub log: String,
     /// The mistakes of the document, each with the line it was found in.
     pub errors: Vec<String>,
+    /// How many pages the document gave out.
+    pub pages: u32,
     /// Why the run ended; [`Stop::End`] if the document came to its end.
     pub stop: Stop,
 }
@@ -67,6 +71,7 @@ pub fn run(host: &mut dyn Host, source: &[u8], job: &str, clock: Clock, limits: 
     Outcome {
         log: std::mem::take(&mut machine.streams.log),
         errors: std::mem::take(&mut machine.streams.errors),
+        pages: machine.page.shipped,
         stop,
     }
 }
