@@ -16,6 +16,15 @@ An example: a script opens the page Forms, writes "Ada" into the field Name, pre
 | New pages | Nobody checked the names | A test checks every page |
 | Guide | None | One page for programs, browsers and agents |
 
+## What it looks like
+
+Nothing on the screen changes. This is a script at work:
+
+```sh
+cargo run --example gallery --all-features -- --control /tmp/gallery.sock
+rune inspect --socket /tmp/gallery.sock action --revision 4 --key tile/forms click
+```
+
 ## What you decide
 
 | Point | What it means |
