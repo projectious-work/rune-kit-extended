@@ -9,9 +9,9 @@ use rune_kit_extended_sim::{Digest, Model, Settings, Simulation, Step};
 const STEP: Duration = Duration::from_millis(10);
 
 /// Writes the tests for one module. `$at` makes a place from two numbers, `$size` a half size from
-/// two, `$turned` a quarter turn about the axis that points at the viewer.
+/// two, `$turned` a quarter turn about the axis that points at the viewer, `$endless` a turn without an end.
 macro_rules! tests_of {
-    ($name:ident, $at:expr, $size:expr, $turned:expr) => {
+    ($name:ident, $at:expr, $size:expr, $turned:expr, $endless:expr) => {
         mod $name {
             use super::*;
             use rune_kit_extended_sim::physics::$name::{Body, Point, Shape, UPRIGHT, World};
@@ -338,7 +338,9 @@ macro_rules! tests_of {
                 world.insert("ball", Body::dynamic(ball(0.5))).unwrap();
                 world.step();
                 let before = fingerprint(&world);
-                for bad in [f32::NAN, f32::INFINITY, -f32::INFINITY, MAX_NUMBER * 1.01] {
+                // The last one is the next number above the largest.
+                let above = MAX_NUMBER.next_up();
+                for bad in [f32::NAN, f32::INFINITY, -f32::INFINITY, above] {
                     let good = || Body::dynamic(ball(0.5));
                     for body in [
                         good().at(at(bad, 0.0)),
@@ -362,17 +364,31 @@ macro_rules! tests_of {
                         assert_eq!(result.unwrap_err().code(), "invalid_number", "{bad}");
                     }
                 }
+                let endless = Body::dynamic(ball(0.5)).turned($endless);
+                let refused = world.insert("new", endless).unwrap_err();
+                assert_eq!(refused.code(), "invalid_number", "a turn without an end");
                 assert_eq!(world.len(), 1);
                 assert_eq!(fingerprint(&world), before);
             }
 
-            /// `PHY-020`: a ball without radius and a box without height are refused; the largest
+            /// `PHY-020`: a ball or a capsule without radius and a box without height are refused; the largest
             /// number of `[limits]` is not.
             #[test]
             fn phy020_shapes_without_size_are_refused() {
                 assert!((MAX_NUMBER - 1_000_000.0).abs() < f32::EPSILON);
                 let mut world = world(0.0);
-                for shape in [ball(0.0), ball(-1.0), block(1.0, 0.0), block(-1.0, 1.0)] {
+                let capsule = |radius| Shape::Capsule {
+                    half_height: 1.0,
+                    radius,
+                };
+                for shape in [
+                    ball(0.0),
+                    ball(-1.0),
+                    block(1.0, 0.0),
+                    block(-1.0, 1.0),
+                    capsule(0.0),
+                    capsule(-1.0),
+                ] {
                     assert!(world.insert("flat", Body::fixed(shape)).is_err());
                 }
                 assert!(world.is_empty());
@@ -456,7 +472,8 @@ tests_of!(
     d2,
     |x, y| [x, y],
     |x, y| [x, y],
-    std::f32::consts::FRAC_PI_2
+    std::f32::consts::FRAC_PI_2,
+    f32::INFINITY
 );
 tests_of!(
     d3,
@@ -467,5 +484,6 @@ tests_of!(
         0.0,
         std::f32::consts::FRAC_1_SQRT_2,
         std::f32::consts::FRAC_1_SQRT_2
-    ]
+    ],
+    [0.0, 0.0, 0.0, f32::INFINITY]
 );

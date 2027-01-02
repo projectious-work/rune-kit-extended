@@ -274,6 +274,41 @@ fn rle013_bundle_refuses_an_old_version_and_a_theme_without_its_tag() {
     assert!(theme.difference(&old).next().is_some(), "{theme:?}");
 }
 
+/// `RLE-013`, J2.3: a wrong version in `Cargo.toml` alone and in `compatibility.toml` alone. Each has a
+/// reason of its own, and both stand there when both are wrong.
+#[test]
+fn rle013_each_place_of_the_version_is_compared() {
+    let (copy, version) = committed("evidence-places");
+    let tag = format!("v{version}");
+    let refuse = |manifest: bool, record: bool| {
+        let (cargo, compatibility) = (copy.read("Cargo.toml"), copy.read("compatibility.toml"));
+        if manifest {
+            let mut table: toml::Table = cargo.parse().unwrap();
+            table["package"]["version"] = "0.0.9".into();
+            copy.write("Cargo.toml", &table.to_string());
+        }
+        if record {
+            let mut table: toml::Table = compatibility.parse().unwrap();
+            table["version"] = "0.0.8".into();
+            copy.write("compatibility.toml", &table.to_string());
+        }
+        git(&copy, &["commit", "--quiet", "--all", "-m", "chore: go on"]);
+        git(&copy, &["tag", "--force", &tag]);
+        let reasons = refused(&copy, &tag);
+        copy.write("Cargo.toml", &cargo);
+        copy.write("compatibility.toml", &compatibility);
+        reasons
+    };
+    let manifest = refuse(true, false);
+    let record = refuse(false, true);
+    assert!(manifest.difference(&record).next().is_some());
+    assert!(record.difference(&manifest).next().is_some());
+    let both = refuse(true, true);
+    let names = |what: &str| both.iter().any(|line| line.contains(what));
+    assert!(names("0.0.9") || both.is_superset(&manifest), "{both:?}");
+    assert!(names("0.0.8") || both.is_superset(&record), "{both:?}");
+}
+
 fn files(folder: &Path) -> BTreeMap<String, Vec<u8>> {
     let all = fs::read_dir(folder).unwrap().map(|entry| entry.unwrap());
     all.map(|entry| {
@@ -313,6 +348,12 @@ fn rle010_rle011_rle012_rle014_a_trial_writes_the_same_files_twice() {
     }
     let all = files(&first);
     assert_eq!(all, files(&second));
+    // The folder has to be empty: a third run into the first one changes nothing.
+    let args = ["bundle", &tag, "--out", first.to_str().unwrap(), "--trial"];
+    let again = script(&copy, &args);
+    assert_eq!(again.code, 1, "{}", again.out);
+    assert!(!again.err.trim().is_empty());
+    assert_eq!(files(&first), all);
 
     let mut wanted: BTreeSet<String> = packages(&copy)
         .iter()
@@ -407,15 +448,46 @@ fn description(copy: &Copy, bytes: &[u8], tag: &str, commit: &str) {
         assert_eq!(found, at(&record, path).as_str(), "{key}");
     }
     assert!(release.pointer("/toolchain/rust").is_some());
-    let platforms = release["platforms"].as_array().unwrap();
-    assert_eq!(
-        platforms.len(),
-        at(&record, "platform").as_array().unwrap().len()
-    );
-    let listed = release["contracts"].to_string();
+    let platforms = entries(&release["platforms"]);
+    let wanted = at(&record, "platform").as_array().unwrap();
+    assert_eq!(platforms.len(), wanted.len());
+    for platform in wanted {
+        let keys = ["target", "graphics", "tier", "level", "result"];
+        let values = keys.map(|key| Value::from(platform[key].as_str().unwrap()).to_string());
+        let has = |entry: &&String| values.iter().all(|value| entry.contains(value));
+        assert!(platforms.iter().any(|entry| has(&entry)), "{values:?}");
+    }
+    let listed = entries(&release["contracts"]);
     for contract in contracts(copy) {
-        let slug = contract.split('@').next().unwrap();
-        assert!(listed.contains(slug), "{contract}");
+        let (slug, version) = contract.split_once('@').unwrap();
+        let number = version.trim_start_matches('v');
+        let same = |entry: &&String| {
+            let mut words = entry.split(|c: char| !(c.is_alphanumeric() || c == '-'));
+            let mut rest = entry.split(|c: char| !(c.is_alphanumeric() || c == '-'));
+            words.any(|w| w == slug) && rest.any(|w| w == version || w == number)
+        };
+        assert!(listed.iter().any(|entry| same(&entry)), "{contract}");
+    }
+    let listed = entries(&release["packages"]);
+    for (name, version) in packages(copy) {
+        let same = |entry: &String| {
+            let mut words = entry.split(|c: char| !(c.is_alphanumeric() || "-_".contains(c)));
+            words.any(|word| word == name) && entry.contains(&version)
+        };
+        assert!(listed.iter().any(same), "{name} {version}");
+    }
+}
+
+/// The entries of a list, or of a table with their names, as text. The contract leaves the form open.
+fn entries(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(all) => all.iter().map(Value::to_string).collect(),
+        Value::Object(all) => {
+            let all = all.iter();
+            all.map(|(name, value)| format!("\"{name}\": {value}"))
+                .collect()
+        }
+        _ => panic!("{value} is no list"),
     }
 }
 

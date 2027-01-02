@@ -453,6 +453,10 @@ fn crc003_to_crc007_each_change_of_a_manifest_is_found() {
         set(t, "toolchain/channel", "1.98.0");
     });
     broken(&ran, FILE, "the channel");
+    let ran = copy.with("Cargo.toml", ID, |m| {
+        set(m, "package/rust-version", "1.98.0");
+    });
+    broken(&ran, FILE, "the version of Rust of the crate");
 
     let rev = at(&copy.toml(FILE), "rune/rev")
         .as_str()
@@ -567,6 +571,29 @@ fn crc010_to_crc015_entries_that_contradict_each_other_are_found() {
     });
     broken(&ran, FILE, "no run of the tests on Linux");
 
+    // A target that Rust knows and the catalog does not name.
+    for (tier, good) in [("investigated", true), ("supported", false)] {
+        let ran = copy.with(FILE, ID, |record| {
+            let mut more = of(record, "aarch64-unknown-linux-gnu").clone();
+            put(
+                &mut more,
+                &[
+                    ("target", "riscv64gc-unknown-linux-gnu"),
+                    ("architecture", "riscv64gc"),
+                    ("tier", tier),
+                    ("level", "build"),
+                    ("result", "passed"),
+                ],
+            );
+            record["platform"].as_array_mut().unwrap().push(more.into());
+        });
+        if good {
+            ran.passes(ID, tier);
+        } else {
+            broken(&ran, FILE, "supported, but no target of the catalog");
+        }
+    }
+
     let count = list(&copy.toml(FILE), "platform").len();
     let manifest = copy.read("Cargo.toml");
     let mut next: Table = manifest.parse().unwrap();
@@ -666,6 +693,95 @@ fn crc028_the_theme_is_named_exactly_with_the_dependency() {
         set(manifest, &format!("dependencies/{THEME}/rev"), other);
     });
     broken(&ran, FILE, "another commit in the manifest");
+
+    let lock = copy.read("Cargo.lock");
+    let changed = lock.replace(&format!("#{}", text(known, "rev")), &format!("#{other}"));
+    assert_ne!(lock, changed);
+    let ran = copy.with_text("Cargo.lock", ID, &changed);
+    broken(&ran, FILE, "another commit in the lock file");
+}
+
+/// Takes the theme out of the manifest and out of the features that turn it on.
+fn without_theme(manifest: &mut Table) {
+    let all = manifest["dependencies"].as_table_mut().unwrap();
+    all.remove(THEME);
+    for (_, parts) in manifest["features"].as_table_mut().unwrap() {
+        let parts = parts.as_array_mut().unwrap();
+        parts.retain(|part| !part.as_str().unwrap().contains(THEME));
+    }
+}
+
+/// `CRC-028`, J6.1: without the dependency the record has no table `theme`, and with the table it is
+/// wrong.
+#[test]
+fn crc028_without_the_dependency_no_theme_is_named() {
+    let copy = Copy::new("record-no-theme");
+    let mut manifest = copy.toml("Cargo.toml");
+    without_theme(&mut manifest);
+    copy.write("Cargo.toml", &manifest.to_string());
+    copy.lock_again();
+    broken(&copy.fitness(&[ID]), FILE, "a table without the dependency");
+    let ran = copy.with(FILE, ID, |record| {
+        record.remove("theme");
+    });
+    ran.passes(ID, "no table and no dependency");
+}
+
+/// `CRC-018`, J2.17: the record of the fixture passes in a copy whose version, features, toolchain and
+/// revision of Rune are its own.
+///
+/// The revision of the fixture is an old one that would have to be loaded from the network, so the
+/// fixture gets the revision of the copy instead.
+#[test]
+fn crc018_the_fixture_is_a_good_record() {
+    let copy = Copy::new("record-fixture");
+    let newest = &copy.catalogs(ID)[0];
+    let fixture = newest.replace("interfaces.toml", "fixtures/compatibility.toml");
+    let mut record = copy.toml(&fixture);
+    let rev = at(&copy.toml(FILE), "rune/rev").clone();
+    set(&mut record, "rune/rev", rev.clone());
+
+    let mut manifest = copy.toml("Cargo.toml");
+    without_theme(&mut manifest);
+    set(&mut manifest, "package/version", record["version"].clone());
+    // Each feature turns on what the fixture says, and nothing else.
+    let mut features = Table::new();
+    for (name, feature) in record["features"].as_table().unwrap() {
+        let parts = words(&feature["rune_kit"]).into_iter();
+        let parts: Vec<String> = parts.map(|part| format!("rune-kit/{part}")).collect();
+        features.insert(name.clone(), parts.into());
+    }
+    // Cargo wants every optional dependency in one of them.
+    let optional = manifest["dependencies"].as_table().unwrap().iter();
+    let optional = optional.filter(|(_, d)| d.get("optional").is_some());
+    let parts = features["patterns"].as_array_mut().unwrap();
+    parts.extend(optional.map(|(name, _)| format!("dep:{name}").into()));
+    manifest.insert("features".to_owned(), features.into());
+    set(
+        &mut manifest,
+        "package/rust-version",
+        record["msrv"].clone(),
+    );
+    for kind in ["example", "test", "bench", "bin"] {
+        let targets = manifest.get_mut(kind).and_then(Value::as_array_mut);
+        for target in targets.into_iter().flatten() {
+            target.as_table_mut().unwrap().remove("required-features");
+        }
+    }
+    // The packages beside the crate ask for features that the fixture does not have.
+    set(&mut manifest, "workspace/members", vec!["xtask"]);
+    copy.write("Cargo.toml", &manifest.to_string());
+    assert_eq!(
+        at(&copy.toml("rust-toolchain.toml"), "toolchain/channel"),
+        &record["toolchain"]
+    );
+    let first = &rev.as_str().unwrap()[..12];
+    let version = text(&record, "version");
+    let log = format!("# Changelog\n\n## [{version}]\n\nRune {first}.\n");
+    copy.write("CHANGELOG.md", &log);
+    copy.write(FILE, &record.to_string());
+    copy.lock_again();
+    copy.fitness(&[ID]).passes(ID, "the fixture");
 }
 
 /// `CRC-022`, J3.4: a target with a new name in the architecture catalog is missing in the record,
@@ -681,6 +797,59 @@ fn crc022_the_targets_come_from_the_catalog() {
     let ran = copy.fitness(&[ID]);
     broken(&ran, FILE, "the new target");
     assert!(ran.out.contains("aarch64-pc-windows-msvc"), "{}", ran.out);
+}
+
+/// Changes the text of every frozen catalog of a contract.
+fn in_catalogs(copy: &Copy, slug: &str, from: &str, to: &str) {
+    for catalog in copy.catalogs(slug) {
+        let text = copy.read(&catalog);
+        copy.write(&catalog, &text.replace(from, to));
+    }
+}
+
+/// `CRC-022`: the allowed values come from the architecture catalog, and the systems from the catalog
+/// of this contract, without a change to the tool.
+#[test]
+fn crc022_the_values_come_from_the_catalogs() {
+    let copy = Copy::new("record-values-of-catalog");
+    let mac = |record: &mut Table| {
+        put(
+            of(record, "aarch64-apple-darwin"),
+            &[("graphics", "OpenGL")],
+        );
+    };
+    broken(
+        &copy.with(FILE, ID, mac),
+        FILE,
+        "graphics that nobody names",
+    );
+    for catalog in copy.catalogs("rune-kit-extended-architecture") {
+        let mut table = copy.toml(&catalog);
+        let Some(record) = table.get_mut("compatibility_record") else {
+            continue;
+        };
+        let graphics = record["graphics"].as_array_mut().unwrap();
+        graphics.push("OpenGL".into());
+        copy.write(&catalog, &table.to_string());
+    }
+    copy.with(FILE, ID, mac).passes(ID, "named by the catalog");
+
+    // Without systems of phones, a phone is supported as any other target.
+    let phone = |record: &mut Table| {
+        let values = [
+            ("tier", "supported"),
+            ("level", "build"),
+            ("result", "passed"),
+        ];
+        put(of(record, "aarch64-apple-ios"), &values);
+    };
+    broken(&copy.with(FILE, ID, phone), FILE, "a phone");
+    let phones = "mobile_os = [\"iOS\", \"Android\"]";
+    in_catalogs(&copy, ID, phones, "mobile_os = []");
+    copy.with(FILE, ID, phone).passes(ID, "no system of phones");
+
+    in_catalogs(&copy, ID, "os = \"macOS\"", "os = \"Darwin\"");
+    broken(&copy.fitness(&[ID]), FILE, "another name of the system");
 }
 
 /// `CRC-026`, J3.5: the function finds its programs when nothing but cargo and rustc is there, and

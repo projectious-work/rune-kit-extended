@@ -717,6 +717,30 @@ fn scl032_nesting_is_bounded() {
     assert!(read(&circle, limits()).is_err());
 }
 
+/// `SCL-032`, `[limits]`: 100,000 bodies are read, one more is refused. The host allows more nodes.
+#[test]
+fn scl032_bodies_are_bounded() {
+    let with = |count: usize| {
+        let file = document(&json!(vec![json!({ "mesh": 0 }); count]));
+        let nodes = 200_000;
+        read(&file, FileLimits { nodes, ..limits() }).map(|model| model.bodies.len())
+    };
+    assert_eq!(with(100_000).unwrap(), 100_000);
+    assert_eq!(with(100_001).unwrap_err().code(), "limit_exceeded");
+}
+
+/// `SCL-032`, `[limits]`: 64 MiB of text are read, one more byte is refused. Spaces fill the file.
+#[test]
+fn scl032_text_is_bounded() {
+    let with = |length: usize| {
+        let mut text = plain().to_string().into_bytes();
+        text.resize(length, b' ');
+        load(&text, limits(), |_| Some(triangle())).map(|model| model.bodies.len())
+    };
+    assert_eq!(with(64 << 20).unwrap(), 1);
+    assert_eq!(with((64 << 20) + 1).unwrap_err().code(), "limit_exceeded");
+}
+
 /// `SCL-032`: names have a fixed limit of 200 characters, and no file is refused as a whole by a
 /// longer one without an error.
 #[test]

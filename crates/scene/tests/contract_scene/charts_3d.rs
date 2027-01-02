@@ -280,7 +280,10 @@ fn ctd004_numbers_have_the_decimals_of_the_steps() {
         chart.describe(0).unwrap()
     };
     let whole = describe(100.0, 40.0);
-    assert!(whole.contains("40") && !whole.contains("40."), "{whole}");
+    // A sentence may end with the number, so only a digit behind the point counts.
+    let digit = |rest: &str| rest.starts_with(|c: char| c.is_ascii_digit());
+    let decimals = whole.split("40.").skip(1).any(digit);
+    assert!(whole.contains("40") && !decimals, "{whole}");
     let fine = describe(0.1, 0.04);
     assert!(fine.contains("0.04") || fine.contains(".04"), "{fine}");
     // The host writes the number itself.

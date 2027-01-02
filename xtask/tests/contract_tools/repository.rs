@@ -161,6 +161,21 @@ impl Copy {
         self.command(ids).output().unwrap().into()
     }
 
+    /// Brings the lock file in line with changed manifests, from what Cargo has already loaded.
+    pub fn lock_again(&self) {
+        let args = [
+            "metadata",
+            "--offline",
+            "--all-features",
+            "--format-version",
+            "1",
+        ];
+        let mut cargo = Command::new("cargo");
+        let ran = cargo.current_dir(&self.path).args(args).output().unwrap();
+        let words = String::from_utf8_lossy(&ran.stderr).into_owned();
+        assert!(ran.status.success(), "{words}");
+    }
+
     /// The frozen versions of a contract in this copy, the newest first.
     pub fn catalogs(&self, slug: &str) -> Vec<String> {
         let folder = format!("docs/specs/{slug}");

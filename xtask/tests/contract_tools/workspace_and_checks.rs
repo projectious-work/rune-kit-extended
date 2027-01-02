@@ -517,6 +517,114 @@ fn wsc018_colors_are_written_in_themes_only() {
     assert!(ran.out.contains(&begin), "{begin}: {}", ran.out);
 }
 
+/// `WSC-018`, `render-boundary`, J2.4: calls that draw, and the paths and names of the rule, are found
+/// outside of `view.render`; a name `canvas` alone, a comment and a text are not.
+#[test]
+fn wsc018_drawing_is_called_in_one_place_only() {
+    let id = "render-boundary";
+    let file = "src/view/grid.rs";
+    let copy = Copy::new("checks-render");
+    copy.fitness(&[id]).passes(id, "the copy");
+    let before = copy.read(file);
+    let line = before.lines().count() + 2;
+    let with = |code: &str| {
+        let text = format!("{before}\nfn demo() {{ {code} }}\n");
+        copy.with_text(file, id, &text)
+    };
+    for code in [
+        "let canvas = 1; let _ = canvas;",
+        "let _ = \"canvas(1) Shape::Rect\";",
+        "// canvas(1)\n",
+    ] {
+        with(code).passes(id, code);
+    }
+    for code in [
+        "let _ = canvas(1);",
+        "let _ = canvas_with(1);",
+        "let _ = rune::canvas;",
+        "let _ = Shape::Rect;",
+        "let _: rune::Shape;",
+        "el().clip_rounded();",
+        "el().on_wheel(1);",
+        "el().on_pointer_demo(1);",
+        "let _ = text::measure;",
+    ] {
+        let ran = with(code);
+        ran.fails(id, code);
+        let begin = format!("  {id}: {file}:{line}: ");
+        assert!(ran.out.contains(&begin), "{begin}: {}", ran.out);
+    }
+    // The same call stands where it belongs.
+    let more = "//! Draws.\nfn demo() { let _ = canvas(1); }\n";
+    copy.with_text("src/view/render/contract_demo.rs", id, more)
+        .passes(id, "below view.render");
+}
+
+/// `WSC-010`, J4.1, J4.2: every Linux target is linked by the script, with `lld`: on `x86_64` with the
+/// one of the toolchain, also when another `ld.lld` stands first on the `PATH`; on `aarch64` with that
+/// one.
+#[test]
+#[cfg(target_os = "linux")]
+fn wsc010_the_script_links_with_lld() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+
+    let config = here(".cargo/config.toml");
+    for target in words(at(&checks(), "linux_targets")) {
+        let linker = at(&config, &format!("target/{target}/linker"));
+        assert_eq!(linker.as_str(), Some("scripts/cc-lld.sh"), "{target}");
+    }
+
+    let folder = root().join("target/contract-tools/linker");
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(folder.join("bin")).unwrap();
+    let (source, mark) = (folder.join("main.rs"), folder.join("mark"));
+    fs::write(&source, "fn main() {}\n").unwrap();
+    let other = folder.join("bin/ld.lld");
+    fs::write(
+        &other,
+        format!("#!/bin/sh\n: > '{}'\nexit 1\n", mark.display()),
+    )
+    .unwrap();
+    fs::set_permissions(&other, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let path = std::env::var("PATH").unwrap();
+    let link = |path: &str, name: &str| {
+        let out = folder.join(name);
+        let linker = root().join("scripts/cc-lld.sh");
+        let ran: Ran = Command::new("rustc")
+            .current_dir(root())
+            .env("PATH", path)
+            .arg("-C")
+            .arg(format!("linker={}", linker.display()))
+            .arg(&source)
+            .arg("-o")
+            .arg(&out)
+            .output()
+            .unwrap()
+            .into();
+        (ran, out)
+    };
+    let by_lld = |file: &Path| {
+        let bytes = fs::read(file).unwrap();
+        bytes.windows(3).any(|part| part == b"LLD")
+    };
+    let (ran, out) = link(&path, "plain");
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(by_lld(&out), "the program names its linker");
+
+    let first = format!("{}:{path}", folder.join("bin").display());
+    let (ran, out) = link(&first, "other");
+    match std::env::consts::ARCH {
+        "x86_64" => {
+            assert_eq!(ran.code, 0, "{}", ran.err);
+            assert!(!mark.exists() && by_lld(&out), "the one of the toolchain");
+        }
+        "aarch64" => assert!(mark.exists(), "the one of the `PATH`"),
+        other => panic!("{other} is none of the targets"),
+    }
+}
+
 /// Adds a package below `crates/`; `head` begins its source.
 fn companion(copy: &Copy, folder: &str, source: &str) {
     let version = at(&copy.toml("Cargo.toml"), "package/edition").clone();

@@ -2,12 +2,13 @@
 
 use rune::compose::EffectRegistry;
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::rune::{Env, Runtime};
+use rune_kit_extended::rune::{Env, Mods, PhysicalInput, PhysicalKeyCode, Runtime};
 use rune_kit_extended_scene::Tone;
+use rune_kit_extended_scene::flat::Figure;
 use serde_json::Value;
 
 use crate::app::{App, PAGES, Page, poll, view};
-use crate::host::{in_window, press_at, size_of, texts_in};
+use crate::host::{focus, in_window, press_at, size_of, texts_in};
 use crate::support::{click, nodes, rect, settle};
 
 const WIDE: (f32, f32) = (1_280.0, 1_000.0);
@@ -92,6 +93,21 @@ impl Plant {
             .collect()
     }
 
+    /// Everything that the plan is made of. Where a choice shows is open, so a test
+    /// compares two choices; the clock rests meanwhile.
+    fn plan(&self) -> Vec<String> {
+        let all = self.rt.elements();
+        let root = all
+            .iter()
+            .find(|e| e.key.as_deref() == Some("twin/gantt"))
+            .expect("the plan");
+        let inside = format!("{}/", root.path);
+        all.iter()
+            .filter(|e| !e.exiting && e.path.starts_with(&inside))
+            .map(|e| format!("{e:?}"))
+            .collect()
+    }
+
     /// The rows of the table that a screen reader calls selected.
     fn selected_rows(&mut self) -> Vec<Value> {
         let all = nodes(&mut self.rt).into_iter();
@@ -123,12 +139,12 @@ fn dtw001_scene_and_table_show_the_same_reading() {
 }
 
 /// `DTW-002`, J1.2: a machine that is chosen in the scene is the choice of the one link, of the
-/// scene and of the table. One that is chosen in the table is the choice of the scene.
+/// scene, of the table and of the plan. One that is chosen in the table is the choice of the scene.
 #[test]
 fn dtw002_j1_a_choice_shows_in_all_views() {
     let mut plant = Plant::new(WIDE);
     let machines = plant.machines();
-    let mut rows = Vec::new();
+    let (mut rows, mut plans) = (Vec::new(), Vec::new());
     for (id, ..) in &machines[..2] {
         plant.choose(id);
         assert!(plant.rt.state.twin.link.selection().contains(id), "{id}");
@@ -136,8 +152,10 @@ fn dtw002_j1_a_choice_shows_in_all_views() {
         let selected = plant.selected_rows();
         assert_eq!(selected.len(), 1, "one row of the table");
         rows.push(selected[0].clone());
+        plans.push(plant.plan());
     }
     assert_ne!(rows[0], rows[1], "another row for another machine");
+    assert!(plans[0] != plans[1], "the plan shows another choice");
 
     let (third, name, ..) = &machines[2];
     let all = texts_in(&plant.rt, "twin/grid");
@@ -305,9 +323,8 @@ fn dtw010_j2_one_view_stands_below_the_scene_in_a_narrow_window() {
             assert!(scene[0] >= 0.0 && scene[0] + scene[2] <= 390.5);
             let all = rt.elements();
             let below = all.iter().find(|e| e.key.as_deref() == Some(now[0]));
-            if let Some(below) = below {
-                assert!(below.rect[1] >= scene[1] + scene[3] - 1.0);
-            }
+            let below = below.unwrap_or_else(|| panic!("{} itself", now[0]));
+            assert!(below.rect[1] >= scene[1] + scene[3] - 1.0);
             seen.extend(now);
         }
         assert_eq!(seen.len(), 3, "{seen:?}");
@@ -352,47 +369,190 @@ fn scv050_the_pages_are_reached_by_their_keys() {
     }
 }
 
-/// `GBL-040`: the page of the game is played with buttons, for pointer and touch: held, one walks to
-/// the left and one to the right.
-#[test]
-fn gbl040_the_game_is_played_with_buttons() {
-    let mut rt = gallery(Page::Game, 0, false, WIDE);
-    let player = Id::new("player");
-    let at = |rt: &Runtime<App>| rt.state.game.scene.get(&player).unwrap().at;
-    let mut clock = 0.0;
-    let mut run = |rt: &mut Runtime<App>| {
-        for _ in 0..30 {
-            clock += 1.0 / 30.0;
-            let now = clock;
-            rt.update(move |app, tx| {
+/// The page of the game with a clock that the test turns.
+struct Play {
+    rt: Runtime<App>,
+    clock: f64,
+}
+
+impl Play {
+    fn new() -> Self {
+        let rt = gallery(Page::Game, 0, false, WIDE);
+        let mut play = Self { rt, clock: 0.0 };
+        play.run(30);
+        play
+    }
+
+    fn at(&self) -> [f32; 2] {
+        let player = Id::new("player");
+        self.rt.state.game.scene.get(&player).unwrap().at
+    }
+
+    /// Lets so many frames pass and gives the highest place of the player.
+    fn run(&mut self, frames: usize) -> f32 {
+        let mut top = self.at()[1];
+        for _ in 0..frames {
+            self.clock += 1.0 / 30.0;
+            let now = self.clock;
+            self.rt.update(move |app, tx| {
                 poll(app, now, tx);
             });
-            rt.frame(1.0 / 30.0);
+            self.rt.frame(1.0 / 30.0);
+            top = top.max(self.at()[1]);
         }
-    };
-    run(&mut rt);
-    let start = at(&rt);
-    run(&mut rt);
-    let rest = at(&rt);
-    assert!((rest[0] - start[0]).abs() < 0.01, "it stands at first");
-    let buttons: Vec<String> = rt
-        .elements()
-        .into_iter()
-        .filter_map(|e| e.key)
-        .filter(|key| key.starts_with("game/"))
-        .filter(|key| key["game/".len()..].parse::<u32>().is_ok())
-        .collect();
-    let (mut left, mut right) = (false, false);
-    for key in buttons {
-        let before = at(&rt)[0];
-        let [x, y, width, height] = rect(&rt, &key);
-        rt.pointer_move(x + width / 2.0, y + height / 2.0);
-        rt.pointer_down(x + width / 2.0, y + height / 2.0);
-        run(&mut rt);
-        rt.pointer_up(x + width / 2.0, y + height / 2.0);
-        run(&mut rt);
-        left |= at(&rt)[0] < before - 0.1;
-        right |= at(&rt)[0] > before + 0.1;
+        top
     }
-    assert!(left && right);
+
+    /// The pieces of the pictures that the scene shows now.
+    fn parts(&self) -> Vec<[u32; 4]> {
+        let all = self.rt.state.game.scene.objects().iter();
+        all.filter_map(|object| match object.figure {
+            Figure::Sprite { part, .. } => Some(part),
+            _ => None,
+        })
+        .collect()
+    }
+
+    fn buttons(&self) -> Vec<String> {
+        let keys = self.rt.elements().into_iter().filter_map(|e| e.key);
+        keys.filter(|key| {
+            key.strip_prefix("game/")
+                .is_some_and(|number| number.parse::<u32>().is_ok())
+        })
+        .collect()
+    }
+
+    fn hold(&mut self, key: &str, down: bool) {
+        let [x, y, width, height] = rect(&self.rt, key);
+        let (x, y) = (x + width / 2.0, y + height / 2.0);
+        if down {
+            self.rt.pointer_move(x, y);
+            self.rt.pointer_down(x, y);
+        } else {
+            self.rt.pointer_up(x, y);
+        }
+    }
+
+    fn key(&mut self, key: PhysicalKeyCode, pressed: bool) {
+        self.rt.physical_input(PhysicalInput::Key {
+            key,
+            mods: Mods::default(),
+            pressed,
+            repeat: false,
+            text: None,
+            consumed_mods: Mods::default(),
+        });
+    }
+}
+
+/// `GBL-040`, J1.1: the page of the game is played with buttons, for pointer and touch: held, one
+/// walks to the left, one to the right, and one jumps.
+#[test]
+fn gbl040_the_game_is_played_with_buttons() {
+    let mut play = Play::new();
+    let start = play.at();
+    play.run(30);
+    let rest = play.at();
+    assert!((rest[0] - start[0]).abs() < 0.01, "it stands at first");
+    let (mut left, mut right, mut jump) = (false, false, false);
+    for key in play.buttons() {
+        let before = play.at();
+        play.hold(&key, true);
+        let top = play.run(30);
+        play.hold(&key, false);
+        play.run(60);
+        left |= play.at()[0] < before[0] - 0.1;
+        right |= play.at()[0] > before[0] + 0.1;
+        jump |= top > before[1] + 0.1;
+    }
+    assert!(left && right && jump, "{left} {right} {jump}");
+}
+
+/// `GBL-040`, J1.1: keys walk and jump as well. The contract does not name them, so the usual ones
+/// are tried, after a press on the scene and after Tab. Everything that a key does here, a button of
+/// the test before does too (operability).
+#[test]
+fn gbl040_the_game_is_played_with_keys() {
+    let (mut left, mut right, mut jump) = (false, false, false);
+    for by_tab in [false, true] {
+        let mut play = Play::new();
+        if by_tab {
+            focus(&mut play.rt, "game");
+        } else {
+            let canvas = format!("{}/canvas", play.rt.state.game.state.key());
+            let [x, y, width, height] = rect(&play.rt, &canvas);
+            press_at(&mut play.rt, (x + width / 2.0, y + height / 2.0));
+        }
+        for key in [
+            PhysicalKeyCode::ArrowRight,
+            PhysicalKeyCode::ArrowLeft,
+            PhysicalKeyCode::ArrowUp,
+            PhysicalKeyCode::Space,
+            PhysicalKeyCode::KeyD,
+            PhysicalKeyCode::KeyA,
+            PhysicalKeyCode::KeyW,
+        ] {
+            let before = play.at();
+            play.key(key, true);
+            let top = play.run(30);
+            play.key(key, false);
+            play.run(60);
+            left |= play.at()[0] < before[0] - 0.1;
+            right |= play.at()[0] > before[0] + 0.1;
+            jump |= top > before[1] + 0.1;
+        }
+    }
+    assert!(left && right && jump, "{left} {right} {jump}");
+}
+
+/// `GBL-040`: the pictures move: while one walks, the scene shows other pieces of its pictures.
+#[test]
+fn gbl040_the_pictures_move() {
+    let mut play = Play::new();
+    let mut seen = std::collections::BTreeSet::from([play.parts()]);
+    for key in play.buttons() {
+        play.hold(&key, true);
+        for _ in 0..30 {
+            play.run(1);
+            seen.insert(play.parts());
+        }
+        play.hold(&key, false);
+        play.run(30);
+    }
+    assert!(seen.iter().any(|parts| !parts.is_empty()), "pictures");
+    assert!(seen.len() > 1, "always the same pieces");
+}
+
+/// `GBL-040`, J1.2: one button repeats the round: after a walk the player walks again, though nothing
+/// is held. The contract names neither the button nor its words; a button that walks while it is held
+/// is not the one.
+#[test]
+fn gbl040_the_last_round_is_repeated() {
+    let mut repeats = false;
+    for index in 0..Play::new().buttons().len() {
+        let mut play = Play::new();
+        let buttons = play.buttons();
+        // A short round: each of the other buttons for one second.
+        for key in buttons.iter().filter(|key| **key != buttons[index]) {
+            play.hold(key, true);
+            play.run(30);
+            play.hold(key, false);
+            play.run(15);
+        }
+        let before = play.at()[0];
+        play.hold(&buttons[index], true);
+        play.run(1);
+        play.hold(&buttons[index], false);
+        let (mut low, mut high) = (before, before);
+        // What a walk of one frame leaves behind is small; a repeated walk of a second is not.
+        play.run(10);
+        let settled = play.at()[0];
+        for _ in 0..150 {
+            play.run(1);
+            let x = play.at()[0];
+            (low, high) = (low.min(x), high.max(x));
+        }
+        repeats |= (high - settled).max(settled - low) > 0.1;
+    }
+    assert!(repeats, "no button repeats the round");
 }
