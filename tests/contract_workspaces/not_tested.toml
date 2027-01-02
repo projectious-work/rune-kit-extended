@@ -1,0 +1,3 @@
+# Requirements that no test through the public interface can show, with the reason.
+["access-overview@v1"]
+ACC-001 = "The contract proves it by inspection: that no code inside holds state or reads a clock can only be seen in the source. That an entry changes only with what the host passes is tested with ACC-012 and ACC-013."
