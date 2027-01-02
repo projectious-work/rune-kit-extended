@@ -98,6 +98,22 @@ screen, so the figures do not show how much faster the scenes could be drawn. Th
 measured: 3D charts with their axes and list, more than 10,000 objects, 100,000 points or 1,000,000 triangles, a screen
 with 120 Hz, other computers and phones.
 
+## Simulation without a window
+
+The example `measure` of `crates/sim` lets boxes and balls fall into a heap (`physics@v2`) and moves a large scene tree
+(`scene-tree@v1`): `cargo run --release -p rune-kit-extended-sim --features physics-3d,physics-threads,tree --example measure`.
+Mean of 120 steps, in milliseconds. The results with one and with four threads were equal in every bit.
+
+2027-01-01, cloud container with 4 cores, not the reference desktop, so no evidence for its targets:
+
+| Bodies | Step, 1 thread | Step, 4 threads | Copy of the world |
+|---|---|---|---|
+| 1,000 | 1.80 | 1.72 | 1.1 |
+| 5,000 | 28.63 | 12.16 | 17 |
+| 10,000 | 41.03 | 18.21 | 26 |
+
+A tree of 100,000 nodes: a frame 2.98, a frame between two others 1.71, taking over the places of 10,000 bodies 2.45.
+
 ## Build budget
 
 Budget (`build_budget`): cold build of the tests with all features at most 300 s, rebuild after a change

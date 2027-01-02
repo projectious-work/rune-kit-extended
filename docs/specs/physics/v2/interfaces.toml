@@ -1,0 +1,51 @@
+# Interface catalog of physics (feature v2). All items are additive to v1.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "physics-2d, physics-3d; physics-threads for several processor cores; serde to store a world"
+
+[body]
+Shape = "Ball { radius }, Box { half }, Capsule { half_height, radius }, Made(ShapeId); more may follow"
+Form = "simple(Shape), hull(&[Point]), mesh(&[Point], &[Face]), heights(rows, &[f32], size), plane(normal), group(&[(Form, Point, Turn)]) -> Result<Form, SimError>; is_solid(); d3 also: cylinder(half_height, radius), cone(half_height, radius)"
+Body = "fixed(Shape), moved(Shape), dynamic(Shape); at, turned, velocity, spin, density, friction, bounce, gravity(share), drag(way, turning), layers(is_in: u32, meets: u32), zone(), upright(), fast()"
+Placement = "{ at, turn, velocity, resting }"
+Turn = "d2: angle in radians; d3: quaternion x, y, z, w"
+Spin = "d2: f32; d3: [f32; 3]; radians for each second"
+
+[world]
+World = "new(gravity, step) -> Result<World<K>, SimError>, shape(Form) -> Result<Shape, SimError>, forget_shape(Shape), insert(K, Body), remove(&K), len(), is_empty(), placement(&K) -> Option<Placement>, placements(), push(&K, impulse), push_at(&K, impulse, at), set_velocity(&K, velocity), spin(&K) -> Option<Spin>, set_spin(&K, Spin), mass(&K) -> Option<f32>, move_to(&K, at), turn_to(&K, Turn), step() -> Vec<Contact<K>>, digest(&mut Digest); Clone; Serialize and Deserialize with serde; set_threads(NonZeroUsize) with physics-threads"
+Contact = "{ bodies: (K, K), touching: bool, zone: bool }"
+
+[search]
+Search = "new(), layers(u32), zones(), except(K)"
+RayHit = "{ body: K, at, distance, normal }"
+World = "cast_ray(from, direction, reach), cast_ray_for(from, direction, reach, &Search), cast_shape(Shape, from, direction, reach, &Search), touching(Shape, at), touching_for(Shape, at, &Search)"
+
+[joint]
+Joint = "fixed(), hinge(..), slider(axis), rope(longest), spring(length, stiffness, damping), d3 also: ball(); at(first, second), limits(low, high), motor(Motor), touching(), breaks_at(force)"
+Motor = "Off, Speed { speed, strength }, Position { target, stiffness, damping }; more may follow"
+World = "join(&K, &K, Joint) -> Result<JointId, SimError>, unjoin(JointId), holds(JointId) -> bool, set_motor(JointId, Motor), joint_position(JointId) -> Option<f32>, joint_force(JointId) -> Option<f32>, broken() -> &[JointId]"
+
+[figure]
+Walker = "{ step, slope, follow, mass }; Default fits a person"
+Walked = "{ moved, grounded, sliding }"
+World = "walk(&K, &Walker, by: Point) -> Result<Walked, SimError>"
+
+[vehicle]
+Wheel = "d3 only: new(at, radius), steers(), driven(); { at, radius, travel, stiffness, damping, grip, steers, driven }"
+Driving = "{ engine, brake, steering }"
+WheelPlace = "{ at, turn, grounded }"
+World = "add_wheels(&K, &[Wheel]), drive(&K, Driving), vehicle_speed(&K) -> Option<f32>, wheels(&K) -> Option<Vec<WheelPlace>>"
+
+[limits]
+MAX_BODIES = 20000
+MAX_JOINTS = 20000
+MAX_FORMS = 10000
+MAX_CORNERS = 1000000
+MAX_PARTS = 1000
+MAX_WHEELS = 64
+MAX_THREADS = 256
+MAX_NUMBER = 1000000.0
+
+[errors]
+codes = ["invalid_number", "limit_exceeded", "duplicate_id", "unknown_id", "invalid_step", "invalid_shape", "wrong_kind"]

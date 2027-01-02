@@ -1,9 +1,15 @@
 //! `Simulation`: runs a [`Model`] step by step.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use crate::{Advance, Digest, Limits, Recorded, Recording, SimClock, SimError, SimTime, Streams};
+use crate::{
+    Advance, Digest, Limits, Moment, Recorded, Recording, SimClock, SimError, SimTime, Streams,
+};
+
+/// Tells the ways of runs apart. It never touches a result.
+static WAY: AtomicU64 = AtomicU64::new(1);
 
 /// The rules of a simulation. A model takes time, chance and commands from its [`Step`] only: a clock,
 /// a random number or a hash map with an order by chance would make two runs differ.
@@ -108,6 +114,8 @@ pub struct Simulation<M: Model> {
     latest: Arc<Snapshot<M::State>>,
     recording: Recording<M::Command>,
     repeat: Option<Repeat>,
+    /// Where the run went back: after which step it took which new way, in rising order.
+    ways: Vec<(u64, u64)>,
 }
 
 impl<M: Model> Simulation<M> {
@@ -161,6 +169,7 @@ impl<M: Model> Simulation<M> {
             latest: first,
             recording,
             repeat,
+            ways: Vec::new(),
         }
     }
 
@@ -253,6 +262,132 @@ impl<M: Model> Simulation<M> {
             }
         }
         steps
+    }
+
+    /// The present moment, to come back to it with [`return_to`](Self::return_to).
+    pub fn moment(&self) -> Moment<M>
+    where
+        M: Clone,
+    {
+        Moment {
+            model: self.model.clone(),
+            random: self.random.clone(),
+            tick: self.tick,
+            digest: self.latest.digest,
+            waiting: self.waiting.clone(),
+            way: self.way(self.tick),
+        }
+    }
+
+    /// Goes back to an earlier moment of this run. The steps and commands since then are forgotten, so that
+    /// the recording tells the run as it goes on from there. A run that repeats a recording keeps it, and
+    /// can go to later moments too. The clock keeps its speed and goes on if it went.
+    ///
+    /// Views hear of it by [`Snapshot::tick`], which is smaller than before.
+    pub fn return_to(&mut self, moment: &Moment<M>) -> Result<(), SimError>
+    where
+        M: Clone,
+    {
+        self.check_moment(moment)?;
+        self.model = moment.model.clone();
+        self.random = moment.random.clone();
+        self.tick = moment.tick;
+        self.waiting.clone_from(&moment.waiting);
+        if let Some(repeat) = &mut self.repeat {
+            let earlier = |c: &Recorded<M::Command>| c.tick <= moment.tick;
+            repeat.next_command = self.recording.commands().partition_point(earlier);
+            repeat.diverged = repeat.diverged.filter(|tick| *tick <= moment.tick);
+        } else {
+            self.recording.cut(moment.tick);
+            self.ways.retain(|(after, _)| *after < moment.tick);
+            let new = WAY.fetch_add(1, Ordering::Relaxed);
+            self.ways.push((moment.tick, new));
+        }
+        let length = self.clock.step_length();
+        self.latest = Arc::new(snapshot(&self.model, self.tick, length, moment.digest));
+        self.previous = Arc::clone(&self.latest);
+        Ok(())
+    }
+
+    /// The way on which a step was made; 0 before the run ever went back.
+    fn way(&self, tick: u64) -> u64 {
+        let later = self.ways.partition_point(|(after, _)| *after < tick);
+        let last = later.checked_sub(1).and_then(|n| self.ways.get(n));
+        last.map_or(0, |(_, way)| *way)
+    }
+
+    /// Whether a moment lies on the way of this run.
+    pub(crate) fn check_moment(&self, moment: &Moment<M>) -> Result<(), SimError> {
+        let left = !self.is_replay() && moment.way != self.way(moment.tick);
+        let fits = if left || moment.random.seed() != self.random.seed() {
+            false
+        } else if moment.tick == 0 {
+            true
+        } else if moment.tick <= self.recording.steps() {
+            // A model that is not repeatable differs from its recording, and still goes back.
+            let diverged = self.diverged().is_some_and(|tick| tick <= moment.tick);
+            diverged || self.recording.digest(moment.tick) == Some(moment.digest)
+        } else {
+            // Beyond its limit the recording cannot tell.
+            !self.recording.is_complete() && moment.tick <= self.tick
+        };
+        fits.then_some(()).ok_or(SimError::UnknownMoment)
+    }
+
+    /// Goes back to a moment and makes the steps up to `tick` again.
+    pub(crate) fn return_and_repeat(
+        &mut self,
+        moment: &Moment<M>,
+        tick: u64,
+    ) -> Result<(), SimError>
+    where
+        M: Clone,
+    {
+        if tick < moment.tick || (tick > moment.tick && tick > self.recording.steps()) {
+            return Err(SimError::UnknownMoment);
+        }
+        if self.is_replay() {
+            self.return_to(moment)?;
+            self.run(tick - moment.tick);
+            return Ok(());
+        }
+        let later = moment.tick + 1..=tick;
+        let commands = self.recording.commands();
+        let commands: Vec<_> = commands
+            .iter()
+            .filter(|c| later.contains(&c.tick))
+            .cloned()
+            .collect();
+        let digests: Vec<_> = later
+            .clone()
+            .map(|tick| self.recording.digest(tick))
+            .collect();
+        let ways = self.ways.clone();
+        self.return_to(moment)?;
+        let mut commands = commands.into_iter().peekable();
+        let mut diverged = None;
+        for (tick, digest) in later.zip(digests) {
+            self.waiting.clear();
+            while let Some(due) = commands.next_if(|c| c.tick == tick) {
+                self.waiting.push(due.command);
+            }
+            self.run(1);
+            if Some(self.latest.digest) != digest {
+                diverged = diverged.or(Some(tick));
+            }
+        }
+        self.waiting.clear();
+        match diverged {
+            Some(tick) => Err(SimError::Diverged { tick }),
+            None => {
+                // The steps were the same again, so moments between them still hold.
+                let new = self.ways.pop().map_or(0, |(_, way)| way);
+                self.ways = ways;
+                self.ways.retain(|(after, _)| *after < tick);
+                self.ways.push((tick, new));
+                Ok(())
+            }
+        }
     }
 
     fn step(&mut self) -> u64 {
