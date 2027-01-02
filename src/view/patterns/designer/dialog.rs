@@ -16,7 +16,7 @@ const NAMED: usize = 4;
 /// Adds the open question to the layer.
 pub(super) fn ask<S: 'static>(link: &Link<S>, draw: &Draw<'_>) {
     let pending = draw.state.pending.as_ref();
-    let Some(pending) = pending.filter(|pending| pending.of == *draw.design) else {
+    let Some(pending) = pending.filter(|pending| draw.design.is_unchanged(&pending.of)) else {
         return;
     };
     let step = &pending.step;
@@ -57,7 +57,7 @@ pub(super) fn ask<S: 'static>(link: &Link<S>, draw: &Draw<'_>) {
             return;
         };
         // The host may have changed the design since this was drawn.
-        if pending.of != *(goes.design)(s) {
+        if !(goes.design)(s).is_unchanged(&pending.of) {
             return;
         }
         let state = (goes.get)(s);

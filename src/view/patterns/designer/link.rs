@@ -95,6 +95,14 @@ impl<S: 'static> Link<S> {
         }
     }
 
+    /// Forgets a question about a design that is no longer there.
+    fn forget_void(&self, s: &mut S) {
+        let asked = (self.get)(s).pending.as_ref();
+        if asked.is_some_and(|pending| !(self.design)(s).is_unchanged(&pending.of)) {
+            (self.get_mut)(s).pending = None;
+        }
+    }
+
     /// Proposes a change, or asks the user first where it costs answers.
     pub(super) fn propose(
         &self,
@@ -104,6 +112,7 @@ impl<S: 'static> Link<S> {
         after: After,
         tx: &mut Tx,
     ) -> Proposed {
+        self.forget_void(s);
         let design = (self.design)(s);
         let mut next = design.clone();
         if let Err(error) = next.apply(change.clone()) {
@@ -181,6 +190,7 @@ impl<S: 'static> Link<S> {
 
     /// Shows the settings of something.
     pub(super) fn choose(&self, s: &mut S, chosen: Option<Id>, tx: &mut Tx) {
+        self.forget_void(s);
         let state = (self.get_mut)(s);
         state.menu = None;
         if state.chosen == chosen {

@@ -12,7 +12,7 @@ use crate::model::form::{Conditions, FieldValue};
 
 /// The kind of a part that is a group.
 const GROUP: &str = "group";
-const SHOWN_IF: &str = "shown_if";
+pub(super) const SHOWN_IF: &str = "shown_if";
 /// The other settings of a field or group that a newer release may write in another way.
 const SETTINGS: [&str; 9] = [
     "help", "required", "least", "most", "start", "wide", "item", "min", "max",
@@ -361,6 +361,7 @@ impl FormDesign {
                 .min(LAST),
             pages: from.list("pages", page)?,
             rest: from.rest(),
+            changes: 0,
         };
         design.validate()?;
         design.count_on();

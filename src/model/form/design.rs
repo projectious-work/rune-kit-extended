@@ -14,6 +14,7 @@ use crate::model::base::{Id, ModelError};
 
 mod change;
 mod check;
+mod replaced;
 mod stored;
 #[cfg(test)]
 // A test may stop at a value that is not there.
@@ -428,6 +429,8 @@ pub struct FormDesign {
     /// The layout that it was read in, if that is newer.
     version: u32,
     rest: Rest,
+    /// How often it was changed.
+    changes: u64,
 }
 
 impl PartialEq for FormDesign {
@@ -437,6 +440,12 @@ impl PartialEq for FormDesign {
 }
 
 impl FormDesign {
+    /// Whether the other one is this one and was not changed since, not even there and back.
+    #[cfg(feature = "form-designer")]
+    pub(crate) fn is_unchanged(&self, since: &FormDesign) -> bool {
+        self.changes == since.changes && self == since
+    }
+
     /// A design with these pages.
     ///
     /// # Errors
@@ -450,6 +459,7 @@ impl FormDesign {
             next: 1,
             version: SCHEMA_VERSION,
             rest: Rest::default(),
+            changes: 0,
         };
         design.validate()?;
         design.count_on();
@@ -465,6 +475,7 @@ impl FormDesign {
             next: 3,
             version: SCHEMA_VERSION,
             rest: Rest::default(),
+            changes: 0,
         }
     }
 

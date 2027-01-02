@@ -598,6 +598,46 @@ fn fds003_a_setting_written_in_another_way_survives() {
     assert_eq!(section["parts"][0]["start"], serde_json::json!(["o"]));
 }
 
+/// `FDS-002`, `FDS-003`: a setting that the user replaces is no longer one of a newer release, and an
+/// undo brings it back.
+#[test]
+fn fds003_a_replaced_setting_is_gone_until_the_undo() {
+    let field = r#"{"id":"a","kind":"number","label":"A","least":1,"required":"if"}"#;
+    let group =
+        r#"{"id":"g","kind":"group","label":"G","min":"few","max":5,"shown_if":{"future":[1]}}"#;
+    let text = format!(
+        r#"{{"schema_version":1,"next":9,"pages":[{{"id":"p","sections":[{{"id":"s","columns":3,"parts":[{field},{group}]}}]}}]}}"#
+    );
+    let first = FormDesign::from_json(&text).unwrap();
+    let mut design = first.clone();
+    let mut section = design.sections().next().unwrap().clone();
+    section.two_columns = true;
+    for part in &mut section.parts {
+        match part {
+            DesignPart::Field(field) => (field.required, field.least) = (true, "2".into()),
+            DesignPart::Group(group) => {
+                group.min = 1;
+                group.shown_if = only_if("a", TestOp::Present, None);
+            }
+        }
+    }
+    let edit = DesignChange::Edited(DesignNode::Section(section));
+    let undo = design.apply(edit).unwrap();
+    let again = FormDesign::from_json(&design.to_json()).unwrap();
+    assert_eq!(again, design);
+    let newer = |design: &FormDesign| {
+        let all = design.problems().into_iter();
+        all.filter(|p| matches!(p.fault, DesignFault::NewerSetting | DesignFault::Condition))
+            .count()
+    };
+    assert_eq!((newer(&first), newer(&design)), (3, 0));
+    let off = edited(&design, "a", |field| field.required = false);
+    design.apply(off).unwrap();
+    assert!(!design.to_json().contains(r#""if""#));
+    design.apply(undo).unwrap();
+    assert_eq!(design, first);
+}
+
 /// `FDS-008`: an identity with a number beyond all others leaves room for more.
 #[test]
 fn fds008_a_number_without_end_does_not_stop_new_identities() {

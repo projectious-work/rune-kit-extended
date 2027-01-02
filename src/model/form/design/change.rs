@@ -241,6 +241,7 @@ impl FormDesign {
         let undo = next.carry_out(change)?;
         next.validate()?;
         next.count_on();
+        next.changes = next.changes.wrapping_add(1);
         *self = next;
         Ok(undo)
     }
@@ -264,13 +265,14 @@ impl FormDesign {
                 self.insert(node, &to)?;
                 DesignChange::Moved { id, to: from }
             }
-            DesignChange::Edited(node) => {
+            DesignChange::Edited(mut node) => {
                 let id = node.id().clone();
                 let (before, at) = self.take(&id).ok_or_else(|| unknown(&id))?;
                 let same = std::mem::discriminant(&before) == std::mem::discriminant(&node);
                 if !same {
                     return Err(unknown(&id));
                 }
+                node.replace_from(&before);
                 self.insert(node, &at)?;
                 DesignChange::Edited(before)
             }

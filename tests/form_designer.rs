@@ -578,6 +578,13 @@ fn fds042_a_question_ends_when_the_form_changes() {
     assert!(!rt.find("d/ask/go-on").is_some());
     let room = field(&rt, "room");
     assert_eq!((room.label.as_str(), room.options.len()), ("By another", 2));
+    let back = rt.state.undo.pop().unwrap();
+    rt.state.design.apply(back).unwrap();
+    settle(&mut rt);
+    assert!(
+        rt.find("d/ask/go-on").is_none(),
+        "it does not come back with the undo"
+    );
 }
 
 /// `FDS-032`: with the keys a field with answers goes past a group without a question, and the menu
