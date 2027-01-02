@@ -5,6 +5,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2027-01-01
+
+For applications that use v0.2.1 and show documents or names from others. This release corrects how `DocumentView` reads two
+kinds of documents and how charts show very long names. It is built for the same Rune, `6e57ad774e94`, and changes no interface.
+
 ### Fixed
 
 - Documents whose lines end with a carriage return alone, as in old files, are read like all others.
@@ -254,6 +259,7 @@ before version 1.0.
   compiled from Linux.
 - Some capabilities are partial; the [capability matrix](docs/capability-matrix.md) names them.
 
-[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.1...main
+[Unreleased]: https://github.com/projectious-work/rune-kit-extended/compare/v0.2.2...main
+[0.2.2]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.2
 [0.2.1]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.2.1
 [0.1.0]: https://github.com/projectious-work/rune-kit-extended/releases/tag/v0.1.0
