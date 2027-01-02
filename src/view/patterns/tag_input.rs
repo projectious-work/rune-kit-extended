@@ -293,6 +293,7 @@ impl<S: 'static> Wire for Host<S> {
 ///             TagEvent::Added { tags, .. } => app.tags.extend(tags),
 ///             TagEvent::Removed { index, .. } => drop(app.tags.remove(index)),
 ///             TagEvent::Typed(_) => {}
+///             _ => {}
 ///         },
 ///     )
 ///     .build(&Kit::neutral(false));

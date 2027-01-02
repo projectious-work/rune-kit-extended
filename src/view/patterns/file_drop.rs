@@ -155,6 +155,7 @@ impl<S: 'static> Wire for Host<S> {
 ///             }
 ///             // Open a dialog here.
 ///             FileDropEvent::Browse => {}
+///             _ => {}
 ///         },
 ///     )
 ///     .build(&Kit::neutral(false));

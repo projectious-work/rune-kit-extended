@@ -397,6 +397,7 @@ pub enum PeopleEvent {
 ///         PeopleEvent::Opened(open) => app.open = open,
 ///         PeopleEvent::Hidden(hidden) => app.presence.set_hidden(hidden),
 ///         PeopleEvent::Chosen(_) => {}
+///         _ => {}
 ///     })
 ///     .build(&Kit::neutral(false), &mut layer);
 /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
