@@ -1,0 +1,5 @@
+["headless-simulation@v1"]
+HDS-041 = "proof is analysis: which packages are built without a feature shows in the tree of dependencies, not in the public interface"
+
+["physics@v1"]
+PHY-031 = "proof is analysis: which packages are built without a feature shows in the tree of dependencies, not in the public interface"
