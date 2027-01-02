@@ -244,11 +244,17 @@ pub fn tap_key<A: 'static>(rt: &mut Runtime<A>, key: Key) {
     rt.frame(1.0 / 60.0);
 }
 
-/// Command or Control with a letter.
+/// Control with a letter, as Rune reports it on a system that is no Mac: as the key itself and as the
+/// first key for shortcuts.
 pub fn command<A: 'static>(rt: &mut Runtime<A>, letter: char, shift: bool) {
+    command_on(rt, false, letter, shift);
+}
+
+/// Command on a Mac or Control elsewhere with a letter. A Mac reports no Control key for it.
+pub fn command_on<A: 'static>(rt: &mut Runtime<A>, mac: bool, letter: char, shift: bool) {
     let mods = Mods {
         cmd: true,
-        ctrl: true,
+        ctrl: !mac,
         shift,
         ..Mods::default()
     };
@@ -493,4 +499,15 @@ pub fn assert_apart<A: 'static>(rt: &Runtime<A>) {
             );
         }
     }
+}
+
+/// What is said about an element, without where it is and whether it has the focus.
+pub fn told_of(node: &serde_json::Value) -> String {
+    let mut node = node.clone();
+    if let Some(map) = node.as_object_mut() {
+        map.retain(|part, _| {
+            !part.contains("focus") && !["bounds", "rect", "id", "actions"].contains(&part.as_str())
+        });
+    }
+    node.to_string()
 }

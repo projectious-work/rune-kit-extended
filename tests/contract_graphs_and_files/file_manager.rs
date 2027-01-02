@@ -373,6 +373,13 @@ fn flm003_typed_letters_lead_to_an_entry() {
         );
         rt.frame(3.0);
     }
+    // The same letter after a pause goes on to the next entry with it.
+    go_to(&mut rt, "Alpha.txt");
+    for wanted in ["Note 2.txt", "note 10.txt"] {
+        rt.frame(3.0);
+        type_text(&mut rt, "n");
+        assert_eq!(list(&rt).current().map(|e| e.name.as_str()), Some(wanted));
+    }
 }
 
 /// `FLM-004`: the user changes between rows and tiles, and tiles show the picture of the host.
@@ -535,6 +542,96 @@ fn flm010_a_taken_name_is_told_at_the_field() {
         matches!(&rt.state.events[..], [FileManagerEvent::CreateFolder { folder, name, .. }]
         if folder.as_str() == "root" && name == "Music")
     );
+}
+
+/// `FLM-010`: each reason for which a name is refused shows with the field, and nothing is reported.
+#[test]
+fn flm010_each_reason_shows_at_the_field() {
+    let list = FileList::new(entries()).unwrap();
+    for name in ["..", "a/b", "a\\b", &"x".repeat(256)] {
+        assert!(list.check_name(name, None).is_err(), "{name}");
+        let mut rt = window();
+        press_named(&mut rt, "button", &text().new_folder);
+        write_name(&mut rt, "Music");
+        let before = words(&mut rt);
+        write_name(&mut rt, name);
+        answer(&mut rt, &text().create);
+        assert!(rt.state.events.is_empty(), "{name}");
+        let area = dialog(&rt).expect("the question stays open").rect;
+        // A sentence that was not there, within the question and not the name itself.
+        let reason = live(&rt).into_iter().any(|e| {
+            let (x, y) = middle(e.rect);
+            let within =
+                x >= area[0] && x <= area[0] + area[2] && y >= area[1] && y <= area[1] + area[3];
+            let new =
+                |text: &str| !text.is_empty() && text != name && !before.iter().any(|b| b == text);
+            within && e.text.as_deref().is_some_and(new)
+        });
+        assert!(reason, "no reason for {name}");
+    }
+}
+
+/// `FLM-040`: after each question the focus is back in the list, also when it was answered.
+#[test]
+fn flm040_the_focus_returns_after_each_question() {
+    let back = |rt: &mut Runtime<Desk>, question: &str| {
+        assert!(dialog(rt).is_none(), "{question} is closed");
+        press(rt, Key::End);
+        let last = list(rt).entries().len() - 1;
+        assert_eq!(list(rt).cursor(), last, "after {question}");
+        press(rt, Key::Home);
+        assert_eq!(list(rt).cursor(), 0, "after {question}");
+    };
+    let mut rt = window();
+    go_to(&mut rt, "zeta.txt");
+    press_named(&mut rt, "button", &text().new_folder);
+    write_name(&mut rt, "Music");
+    answer(&mut rt, &text().create);
+    let request = last_request(&rt);
+    let mut more = entries();
+    more.push(FileEntry::folder("music", "Music"));
+    assert!(rt.state.files.finish(request, Ok(more)).unwrap() == Applied::Accepted);
+    settle(&mut rt);
+    back(&mut rt, "a new folder");
+    let mut rt = window();
+    rename(&mut rt, "zeta.txt", "Omega.txt");
+    let request = last_request(&rt);
+    let mut renamed = entries();
+    renamed[0].name = "Omega.txt".into();
+    assert!(rt.state.files.finish(request, Ok(renamed)).unwrap() == Applied::Accepted);
+    settle(&mut rt);
+    back(&mut rt, "another name");
+    let mut rt = window();
+    go_to(&mut rt, "zeta.txt");
+    press(&mut rt, Key::Delete);
+    answer(&mut rt, &text().delete);
+    let request = last_request(&rt);
+    let left = entries()[1..].to_vec();
+    assert!(rt.state.files.finish(request, Ok(left)).unwrap() == Applied::Accepted);
+    settle(&mut rt);
+    back(&mut rt, "deleting");
+}
+
+/// `FLM-040`: Ctrl as well as Cmd with A, X and V choose all, take and move here.
+#[test]
+fn flm040_both_keys_choose_take_and_move() {
+    for mac in [false, true] {
+        let mut rt = window();
+        go_to(&mut rt, "zeta.txt");
+        command_on(&mut rt, mac, 'a', false);
+        assert_eq!(chosen(list(&rt)).len(), 6, "on a Mac: {mac}");
+        go_to(&mut rt, "zeta.txt");
+        command_on(&mut rt, mac, 'x', false);
+        open_docs(&mut rt);
+        let at = entry(&rt, "Plan.txt");
+        click_at(&mut rt, at);
+        command_on(&mut rt, mac, 'v', false);
+        assert!(
+            matches!(rt.state.events.last(), Some(FileManagerEvent::Move { entries, folder, .. })
+            if ids(entries) == ["zeta"] && folder.as_str() == "docs"),
+            "on a Mac: {mac}"
+        );
+    }
 }
 
 /// `FLM-022`: a folder does not move into itself or into what it holds.
@@ -735,8 +832,12 @@ fn flm031_narrow_rows_have_two_lines() {
     };
     let (name, time) = places(1000.0);
     assert!(close(middle(name).1, middle(time).1, 4.0) && time[0] >= name[0] + name[2]);
-    let (name, time) = places(590.0);
-    assert!(time[1] >= name[1] + name[3] - 4.0, "{name:?} {time:?}");
+    let (name, time) = places(600.0);
+    assert!(close(middle(name).1, middle(time).1, 4.0), "at 600 points");
+    for width in [599.0, 590.0, 400.0] {
+        let (name, time) = places(width);
+        assert!(time[1] >= name[1] + name[3] - 4.0, "{name:?} {time:?}");
+    }
 }
 
 /// `FLM-031`: everything fits into 360 points, and touch controls are 44 points high and wide.

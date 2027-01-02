@@ -422,7 +422,6 @@ fn ime004_tools_draw_their_marks() {
         draw(&mut rt, tool, from, to);
         let all = marks(&rt);
         assert_eq!(all.len(), 1);
-        // `bounds` may hold the width of the line, which is small.
         match &all[0].form {
             MarkForm::Arrow(start, end) => {
                 assert!(tool == ImageTool::Arrow && near(*start, from) && near(*end, to));
@@ -633,6 +632,69 @@ fn ime022_marks_are_chosen_and_removed_in_a_list() {
     ));
     rt.state.editor.undo();
     assert_eq!(marks(&rt).len(), 2);
+}
+
+/// `IME-032`: what the list says about a mark changes when the mark is chosen.
+#[test]
+fn ime032_the_list_tells_the_chosen_mark() {
+    let mut rt = window();
+    draw(&mut rt, ImageTool::Arrow, [0.1, 0.1], [0.4, 0.4]);
+    draw(&mut rt, ImageTool::Ellipse, [0.5, 0.5], [0.9, 0.9]);
+    choose(&mut rt, ImageTool::Select);
+    let bottom = {
+        let area = stage(&mut rt);
+        area[1] + area[3] - 1.0
+    };
+    let entry = |rt: &mut Runtime<Desk>, name: &str| {
+        let all = live(rt).into_iter();
+        let mut all = all.filter(|e| {
+            let named = e.accessible_name.as_deref().unwrap_or("");
+            e.focusable && e.rect[1] >= bottom && named.contains(name)
+        });
+        all.next().unwrap_or_else(|| panic!("{name} in the list"))
+    };
+    // What the list says as a whole: the entries with their states and the words around them.
+    let told = |rt: &mut Runtime<Desk>| {
+        let all = crate::support::nodes(rt).into_iter();
+        all.map(|node| told_of(&node)).collect::<Vec<_>>()
+    };
+    let mut seen = Vec::new();
+    for name in [&text().image_arrow, &text().image_ellipse] {
+        let at = middle(entry(&mut rt, name).rect);
+        click_at(&mut rt, at);
+        seen.push(told(&mut rt));
+    }
+    assert_ne!(seen[0], seen[1], "the choice is told");
+}
+
+/// `IME-022`: the pointer changes the size of a chosen mark at its lower right corner.
+#[test]
+fn ime022_marks_change_their_size_on_the_image() {
+    let mut rt = window();
+    let area = stage(&mut rt);
+    draw(&mut rt, ImageTool::Cover, [0.2, 0.2], [0.5, 0.5]);
+    choose(&mut rt, ImageTool::Select);
+    click_at(&mut rt, place(area, 0.35, 0.35));
+    drag(&mut rt, place(area, 0.5, 0.5), place(area, 0.8, 0.7));
+    let all = marks(&rt);
+    assert_eq!(all.len(), 1);
+    let now = corners(&all[0].form);
+    assert!(near([now[0], now[1]], [0.2, 0.2]), "{now:?}");
+    assert!(near([now[2], now[3]], [0.8, 0.7]), "{now:?}");
+}
+
+/// `IME-031`: Ctrl as well as Cmd with Z takes the last step back.
+#[test]
+fn ime031_both_keys_undo() {
+    for mac in [false, true] {
+        let mut rt = window();
+        choose(&mut rt, ImageTool::Rectangle);
+        focus_image(&mut rt);
+        press(&mut rt, Key::Enter);
+        assert_eq!(marks(&rt).len(), 1);
+        command_on(&mut rt, mac, 'z', false);
+        assert!(marks(&rt).is_empty(), "on a Mac: {mac}");
+    }
 }
 
 /// Gives the image the focus.

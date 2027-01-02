@@ -7,6 +7,7 @@ use rune_kit_extended::rune::Runtime;
 use rune_kit_extended::view::graph::{
     GraphEdit, TopologyEvent, TopologySelection, TopologyState, TopologyView,
 };
+use rune_kit_extended::view::messages::GraphMessages;
 
 use crate::support::{click, press, settle, swipe};
 use crate::tools::*;
@@ -16,30 +17,38 @@ struct Desk {
     history: EditHistory<Topology>,
     events: Vec<TopologyEvent>,
     proposed: Vec<TopologyChange>,
+    /// Whether the application makes the changes that are proposed.
+    takes: bool,
+    editing: bool,
 }
 
 fn view(s: &Desk, _: &mut Cx<Desk>) -> El {
-    TopologyView::new("Systems", |s: &Desk| &s.site, |s: &mut Desk| &mut s.site)
-        .on_event(|s: &mut Desk, event, _| s.events.push(event))
-        .on_edit(|s: &mut Desk, edit, _| {
-            match edit {
-                GraphEdit::Proposed(change) => {
+    let view = TopologyView::new("Systems", |s: &Desk| &s.site, |s: &mut Desk| &mut s.site)
+        .on_event(|s: &mut Desk, event, _| s.events.push(event));
+    if !s.editing {
+        return view.build(s, &kit());
+    }
+    view.on_edit(|s: &mut Desk, edit, _| {
+        match edit {
+            GraphEdit::Proposed(change) => {
+                if s.takes {
                     s.history
                         .apply(&change)
                         .expect("only what fits is proposed");
-                    s.proposed.push(change);
                 }
-                GraphEdit::Undo => {
-                    s.history.undo();
-                }
-                GraphEdit::Redo => {
-                    s.history.redo();
-                }
-                _ => {}
+                s.proposed.push(change);
             }
-            s.site.show(&s.history);
-        })
-        .build(s, &kit())
+            GraphEdit::Undo => {
+                s.history.undo();
+            }
+            GraphEdit::Redo => {
+                s.history.redo();
+            }
+            _ => {}
+        }
+        s.site.show(&s.history);
+    })
+    .build(s, &kit())
 }
 
 /// A hall with two systems and a room in it, and two systems beside it.
@@ -60,7 +69,11 @@ fn plant() -> Topology {
 }
 
 fn desk(size: (f32, f32)) -> Runtime<Desk> {
-    let history = EditHistory::new(plant());
+    desk_of(plant(), size)
+}
+
+fn desk_of(topology: Topology, size: (f32, f32)) -> Runtime<Desk> {
+    let history = EditHistory::new(topology);
     let mut site = TopologyState::new("site");
     site.set_overview(Some(false));
     site.show(&history);
@@ -69,6 +82,8 @@ fn desk(size: (f32, f32)) -> Runtime<Desk> {
         history,
         events: Vec::new(),
         proposed: Vec::new(),
+        takes: true,
+        editing: true,
     };
     start(desk, view, size)
 }
@@ -357,4 +372,142 @@ fn gre029_enter_still_opens() {
             .events
             .contains(&TopologyEvent::Activated(part("disk")))
     );
+}
+
+/// `GRE-020`: without editing there are no buttons, no field for a name and no marks, and no key and no
+/// drag changes anything.
+#[test]
+fn gre020_without_editing_nothing_of_it_shows() {
+    let mut rt = wide();
+    rt.state.editing = false;
+    settle(&mut rt);
+    let from = middle(card(&rt, "mail"));
+    enter_pane(&mut rt);
+    choose(&mut rt, &part("mail"));
+    hold(&mut rt, from, (from.0 + 30.0, from.1 + 90.0));
+    let marks = ["site/landing", "site/link-handle"];
+    assert!(marks.iter().all(|mark| by_key(&rt, mark).is_none()));
+    rt.pointer_up(from.0 + 30.0, from.1 + 90.0);
+    settle(&mut rt);
+    choose(&mut rt, &part("mail"));
+    for key in [Key::Insert, Key::Delete, Key::Backspace, Key::Function(2)] {
+        press(&mut rt, key);
+    }
+    assert!(rt.state.proposed.is_empty());
+    let keys = live(&rt).into_iter().filter_map(|e| e.key);
+    let of_editing: Vec<String> = keys
+        .filter(|key| key.starts_with("site/edit") || key.starts_with("site/name"))
+        .collect();
+    assert!(of_editing.is_empty(), "{of_editing:?}");
+}
+
+/// `GRE-040`: on a phone the line of buttons stands below the drawing, and the boxes for a name and a
+/// target stay in the window.
+#[test]
+fn gre040_the_boxes_stay_in_a_phone() {
+    let mut rt = desk((390.0, 844.0));
+    choose(&mut rt, &part("mail"));
+    let drawing = pane(&rt).visible;
+    let line = live(&rt).into_iter().filter(|e| {
+        let key = e.key.as_deref().unwrap_or("");
+        e.role == "button" && e.visible[2] > 1.0 && key.starts_with("site/edit/")
+    });
+    let mut seen = 0;
+    for button in line {
+        seen += 1;
+        let area = button.rect;
+        assert!(area[1] >= drawing[1] + drawing[3] - 1.0, "{area:?}");
+        assert!(area[0] >= -0.5 && area[0] + area[2] <= 390.5, "{area:?}");
+    }
+    assert!(seen > 0, "a line of buttons");
+    for (tool, part) in [("rename", "name"), ("link", "choice")] {
+        edit_tool(&mut rt, "site", tool);
+        let area = by_key(&rt, &format!("site/{part}"))
+            .expect("the box is open")
+            .rect;
+        assert!(
+            area[0] >= -0.5 && area[0] + area[2] <= 390.5,
+            "{part}: {area:?}"
+        );
+        assert!(
+            area[1] >= -0.5 && area[1] + area[3] <= 844.5,
+            "{part}: {area:?}"
+        );
+        press(&mut rt, Key::Escape);
+    }
+}
+
+/// `GRE-021`: when the application does not make a change, the view shows what was there and says so.
+#[test]
+fn gre021_a_refusal_is_shown_and_said() {
+    let mut rt = wide();
+    rt.state.takes = false;
+    let (from, to) = (middle(card(&rt, "mail")), title(&rt, "hall"));
+    announced(&mut rt);
+    drag(&mut rt, from, to);
+    assert_eq!(rt.state.proposed.len(), 1);
+    assert!(heard(&mut rt, &GraphMessages::default().refused));
+    let (mail, hall) = (middle(card(&rt, "mail")), card(&rt, "hall"));
+    let within = mail.0 > hall[0]
+        && mail.0 < hall[0] + hall[2]
+        && mail.1 > hall[1]
+        && mail.1 < hall[1] + hall[3];
+    assert!(!within, "the mail still stands beside the hall");
+}
+
+/// `GRE-022`: while a system is dragged over a group, the view says in words that it would land there.
+#[test]
+fn gre022_the_landing_place_is_said() {
+    let mut rt = wide();
+    let (from, to) = (middle(card(&rt, "mail")), title(&rt, "hall"));
+    let before = words(&mut rt);
+    announced(&mut rt);
+    hold(&mut rt, from, to);
+    let mut told = announced(&mut rt);
+    let now = words(&mut rt).into_iter();
+    told.extend(now.filter(|text| !before.contains(text)));
+    assert!(told.iter().any(|text| text.contains("Hall")), "{told:?}");
+    rt.cancel_pointer();
+}
+
+/// `GRE-034`, `GRE-024`: nothing goes into a group that it is connected with: the group is not offered,
+/// and a drop on it proposes nothing.
+#[test]
+fn gre034_a_connected_group_is_not_offered() {
+    let groups = vec![
+        SystemGroup::new("hall", "Hall"),
+        SystemGroup::new("lab", "Lab"),
+    ];
+    let systems = vec![
+        System::new("web", "Web", Health::Ok).within("hall"),
+        System::new("base", "Database", Health::Ok).within("lab"),
+        System::new("mail", "Mail", Health::Ok),
+    ];
+    let links = vec![Connection::new("c1", "mail", "hall", Health::Ok)];
+    let topology = Topology::new(groups, systems, links).unwrap();
+    let mut rt = desk_of(topology, (1600.0, 1000.0));
+    let (from, to) = (middle(card(&rt, "mail")), title(&rt, "hall"));
+    drag(&mut rt, from, to);
+    assert!(rt.state.proposed.is_empty());
+    choose(&mut rt, &part("mail"));
+    edit_tool(&mut rt, "site", "place");
+    assert!(by_key(&rt, "site/choice/to/lab").is_some());
+    assert!(by_key(&rt, "site/choice/to/hall").is_none());
+}
+
+/// `GRE-024`: while the other end of a connection is asked for, a press in the drawing chooses it.
+#[test]
+fn gre024_the_end_of_a_connection_is_chosen_in_the_drawing() {
+    let mut rt = wide();
+    choose(&mut rt, &part("mail"));
+    edit_tool(&mut rt, "site", "link");
+    let cover = by_key(&rt, "site/choice").expect("the list of parts").rect;
+    let beside = |(x, y): (f32, f32)| {
+        x < cover[0] || x > cover[0] + cover[2] || y < cover[1] || y > cover[1] + cover[3]
+    };
+    let all = ["disk", "web", "pay", "base"].map(|name| (name, middle(card(&rt, name))));
+    let free = all.into_iter().find(|(_, at)| beside(*at));
+    let (name, at) = free.expect("a system beside the list");
+    click_at(&mut rt, at);
+    assert!(link(&rt.state, "mail", name).is_some(), "{name}");
 }

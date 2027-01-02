@@ -781,6 +781,22 @@ fn ned024_the_keyboard_changes_the_graph() {
     assert!(rt.state.history.flow().node(&id("show")).is_none());
 }
 
+/// `NED-024`: undo and redo work with Ctrl as well as with Cmd.
+#[test]
+fn ned024_both_keys_undo_and_redo() {
+    for mac in [false, true] {
+        let mut rt = wide();
+        let at = center(&rt, "show");
+        click_at(&mut rt, at);
+        press(&mut rt, Key::Delete);
+        assert!(rt.state.history.can_undo());
+        command_on(&mut rt, mac, 'z', false);
+        assert!(!rt.state.history.can_undo(), "on a Mac: {mac}");
+        command_on(&mut rt, mac, 'z', true);
+        assert!(rt.state.history.can_undo(), "on a Mac: {mac}");
+    }
+}
+
 /// `NED-025`, NJ1.2: one button arranges everything in one step, and the overview map follows.
 #[test]
 fn ned025_arranging_is_one_step_and_the_map_follows() {

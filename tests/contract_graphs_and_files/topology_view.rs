@@ -254,7 +254,7 @@ fn tpv013_the_number_of_parts_is_limited() {
     assert_eq!(make(0, 2, 5_001), "limit_exceeded");
 }
 
-/// `TPV-014`: nested, empty, circular and unconnected topologies are all arranged.
+/// `TPV-010`, `TPV-014`: nested, empty, circular and unconnected topologies are all arranged.
 #[test]
 fn tpv014_every_topology_is_arranged() {
     let nested: Vec<SystemGroup> = (0..500_usize)
@@ -307,6 +307,8 @@ fn tpv014_every_topology_is_arranged() {
                 .iter()
                 .all(|(_, area)| area.iter().all(|side| side.is_finite()))
         );
+        // `TPV-010` holds for these shapes too.
+        check(&topology, &boxes);
     }
 }
 
@@ -433,6 +435,45 @@ fn tpv021_problems_can_be_shown_alone() {
     settle(&mut rt);
     assert!(card(&rt, "a").is_none());
     assert!(says(&mut rt, &GraphMessages::default().no_problems));
+}
+
+/// `TPV-020`, `TPV-021`: a connection that failed between systems that work is a problem: the list names
+/// it, also where only problems show, and a connection that works goes.
+#[test]
+fn tpv020_a_failed_connection_is_a_problem() {
+    let system = |id: &str, name: &str| System::new(id, name, Health::Ok);
+    let systems = vec![
+        system("a", "Alpha"),
+        system("b", "Beta"),
+        system("c", "Gamma"),
+    ];
+    let links = vec![
+        Connection::new("l1", "a", "b", Health::Failed).name("Feeds"),
+        Connection::new("l2", "b", "c", Health::Ok).name("Writes"),
+    ];
+    let topology = Topology::new(Vec::new(), systems, links).unwrap();
+    let mut rt = desk(topology, (1800.0, 1000.0));
+    // A connection is told by its name or by its two ends.
+    let listed = |rt: &mut Runtime<Desk>, name: &str, ends: [&str; 2]| {
+        let area = by_key(rt, "site/list").expect("the list").rect;
+        let all = live(rt).into_iter();
+        let mut all = all.filter(|e| {
+            let (x, y) = middle(e.rect);
+            x >= area[0] && x <= area[0] + area[2] && y >= area[1] && y <= area[1] + area[3]
+        });
+        all.any(|e| {
+            let said = [e.text, e.accessible_name];
+            said.iter()
+                .flatten()
+                .any(|text| text.contains(name) || ends.iter().all(|end| text.contains(end)))
+        })
+    };
+    assert!(listed(&mut rt, "Feeds", ["Alpha", "Beta"]));
+    assert!(!listed(&mut rt, "Writes", ["Beta", "Gamma"]));
+    click(&mut rt, "site/only-problems");
+    assert!(listed(&mut rt, "Feeds", ["Alpha", "Beta"]));
+    assert!(!says(&mut rt, "Writes"));
+    assert!(!says(&mut rt, &GraphMessages::default().no_problems));
 }
 
 /// `TPV-022`, TJ2.2: a closed group shows how many of its systems have each problem, and closing it

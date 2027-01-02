@@ -124,6 +124,22 @@ fn jst003_a_fault_has_a_place() {
     }
 }
 
+/// `JST-003`: a fault holds nothing of the text.
+#[test]
+fn jst003_a_fault_holds_nothing_of_the_text() {
+    for text in [
+        "{\"zorro\": zorro}",
+        "[\"zorro\" \"zorro\"]",
+        "zorro",
+        "{\"a\": \"zorro",
+    ] {
+        let Err(error) = JsonDocument::parse(text, &JsonLimits::default()) else {
+            panic!("{text} is no JSON")
+        };
+        assert!(!format!("{error:?}").contains("zorro"), "{error:?}");
+    }
+}
+
 /// `JST-001`: values keep their kind, name and text as written, and equal names all stay.
 #[test]
 fn jst001_values_keep_what_was_written() {

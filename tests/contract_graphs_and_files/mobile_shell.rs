@@ -538,3 +538,33 @@ fn mos001_every_width_fits() {
         assert_fits(&rt, size.0);
     }
 }
+
+/// `MOS-001`: a narrow frame keeps the bar and the places away from covered edges at its left and right
+/// too.
+#[test]
+fn mos001_a_narrow_frame_keeps_clear_of_the_sides() {
+    let mut state = desk(7);
+    state.back = true;
+    state.refresh = Some(false);
+    let (left, right) = (40.0, 30.0);
+    let rt = window(state, (480.0, 800.0), [20.0, right, 34.0, left]);
+    let title = text_of(&rt, "Harbour").expect("the title").rect;
+    assert!(title[0] >= left - 0.5, "{title:?}");
+    let mut seen = 0;
+    for e in live(&rt) {
+        if e.role == "button" && e.focusable && e.visible[2] > 1.0 {
+            seen += 1;
+            assert!(
+                e.rect[0] >= left - 0.5 && e.rect[0] + e.rect[2] <= 480.0 - right + 0.5,
+                "{:?} {:?}",
+                e.accessible_name,
+                e.rect
+            );
+        }
+    }
+    assert!(seen >= 3, "{seen} buttons");
+    for name in &NAMES[..4] {
+        let area = there(&rt, name).rect;
+        assert!(area[0] >= left - 0.5 && area[0] + area[2] <= 480.0 - right + 0.5);
+    }
+}

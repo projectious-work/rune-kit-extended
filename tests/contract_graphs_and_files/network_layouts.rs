@@ -522,6 +522,23 @@ fn nwl022_the_search_finds_names_in_any_case() {
     assert_eq!(visited, ["cat", "log"]);
 }
 
+/// `NWL-022`: what is found is emphasized in the drawing: with a text that finds some nodes it looks
+/// different from one that finds none.
+#[test]
+fn nwl022_what_is_found_is_emphasized() {
+    let look = |query: &str| {
+        let mut rt = row();
+        rt.state.map.set_overview(Some(false));
+        rt.state.map.set_query(query);
+        crate::support::settle(&mut rt);
+        let area = pane(&rt).visible;
+        (picture(&mut rt, 1000, 600), area)
+    };
+    let (none, area) = look("xyz");
+    let (some, _) = look("log");
+    assert!(differs(&none, &some, 1000, area) > 20);
+}
+
 /// `NWL-022`: the model finds the same nodes.
 #[test]
 fn nwl022_the_model_finds_parts_of_names() {
@@ -726,6 +743,78 @@ fn nwl030_nodes_stay_wide_enough_to_see() {
         .max()
         .unwrap();
     assert!(widest >= 8, "{widest} points");
+}
+
+/// Two nodes with a link between them, and where a press hits the first and the second.
+fn pair(from: &str, to: &str) -> (Runtime<Desk>, [(f32, f32); 2]) {
+    let nodes = vec![NetworkNode::new("a", "A"), NetworkNode::new("b", "B")];
+    let network = Network::new(nodes, &[(id(from), id(to))], Arrangement::Circle).unwrap();
+    let mut rt = start(desk(network), view, (1000.0, 600.0));
+    rt.state.map.set_overview(Some(false));
+    crate::support::settle(&mut rt);
+    let area = pane(&rt).visible;
+    let places = ["a", "b"].map(|name| {
+        hunt(&mut rt, area, 6.0, |s| chosen(s) == Some(name)).expect("a place of the node")
+    });
+    rt.state.map.select(None);
+    rt.pointer_leave();
+    crate::support::settle(&mut rt);
+    (rt, places)
+}
+
+/// `NWL-030`: a link stands out from the ground less than a node does.
+#[test]
+fn nwl030_links_are_quieter_than_nodes() {
+    let (mut rt, [a, b]) = pair("a", "b");
+    let area = pane(&rt).visible;
+    let pixels = picture(&mut rt, 1000, 600);
+    let color = |x: f32, y: f32| pixels[y as usize * 1000 + x as usize];
+    let ground = color(area[0] + 6.0, area[1] + area[3] / 2.0);
+    let strongest = |at: (f32, f32), far: i8| {
+        let near = (-far..=far).flat_map(|y| (-far..=far).map(move |x| (x, y)));
+        near.map(|(x, y)| {
+            let seen = color(at.0 + f32::from(x), at.1 + f32::from(y));
+            (0..3)
+                .map(|part| u32::from(seen[part].abs_diff(ground[part])))
+                .sum::<u32>()
+        })
+        .max()
+        .unwrap()
+    };
+    let link = strongest((f32::midpoint(a.0, b.0), f32::midpoint(a.1, b.1)), 5);
+    // A press may hit a node from a little beside it.
+    let nodes = strongest(a, 14).min(strongest(b, 14));
+    assert!(link > 0, "the link shows");
+    assert!(link < nodes, "{link} and {nodes}");
+}
+
+/// `NWL-030`: an arrow head tells the way of a link from 35 percent of the natural size, and below that
+/// at the selected node. The two pictures have the same nodes at the same places, and a link that goes
+/// the other way.
+#[test]
+fn nwl030_arrow_heads_tell_the_way() {
+    for small in [false, true] {
+        let look = |from: &str, to: &str| {
+            let (mut rt, _) = pair(from, to);
+            if small {
+                enter_pane(&mut rt);
+                for _ in 0..40 {
+                    if rt.state.map.scale() < 0.34 {
+                        break;
+                    }
+                    press(&mut rt, letter("-"));
+                }
+                rt.state.map.select(Some(&id("a")));
+                crate::support::settle(&mut rt);
+            }
+            let scale = rt.state.map.scale();
+            assert!(if small { scale < 0.35 } else { scale >= 0.35 }, "{scale}");
+            let area = pane(&rt).visible;
+            (picture(&mut rt, 1000, 600), area)
+        };
+        let ((there, area), (back, _)) = (look("a", "b"), look("b", "a"));
+        assert!(differs(&there, &back, 1000, area) > 0, "small: {small}");
+    }
 }
 
 /// `NWL-031`: with editing on, a double press asks for a name and a drag moves the node, and neither

@@ -703,6 +703,22 @@ fn pgv030_far_pictures_are_forgotten() {
     assert!(far.contains(&0), "fifteen pages back: {far:?}");
 }
 
+/// `PGV-030`: the pictures of no more than six pages before those in view are kept. One page is in view
+/// here, and a neighbour may show its edge, so that the page eight back is surely too far.
+#[test]
+fn pgv030_no_more_than_six_pages_before_are_kept() {
+    let mut rt = window();
+    enter_pane(&mut rt);
+    serve(&mut rt);
+    press_named(&mut rt, "button", &text().page_fit);
+    serve(&mut rt);
+    go_to(&mut rt, 15);
+    // Places count from 0 and the field counts from 1, so that this is eight pages back.
+    write(&mut rt, &text().page_field, "8");
+    let far = serve(&mut rt);
+    assert!(far.contains(&7), "eight pages back: {far:?}");
+}
+
 /// `PGV-030`: while all pictures have more than 160 million pixels, the farthest are forgotten.
 #[test]
 fn pgv030_pictures_have_a_limit_in_all() {
@@ -814,4 +830,23 @@ fn pgv040_everything_works_with_the_keyboard() {
         }
     }
     panic!("Tab does not reach the search");
+}
+
+/// `PGV-040`: the size changes with Ctrl as well as with Cmd.
+#[test]
+fn pgv040_both_keys_change_the_size() {
+    for mac in [false, true] {
+        let mut rt = window();
+        enter_pane(&mut rt);
+        serve(&mut rt);
+        let first = rt.state.pages.share();
+        command_on(&mut rt, mac, '+', false);
+        let larger = rt.state.pages.share();
+        assert!(larger > first, "on a Mac: {mac}");
+        command_on(&mut rt, mac, '+', false);
+        command_on(&mut rt, mac, '-', false);
+        assert!(close(rt.state.pages.share(), larger, 0.01));
+        command_on(&mut rt, mac, '0', false);
+        assert!(!close(rt.state.pages.share(), larger, 0.01));
+    }
 }

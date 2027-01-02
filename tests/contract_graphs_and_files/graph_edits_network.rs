@@ -6,6 +6,7 @@ use rune_kit_extended::model::graph::{
 };
 use rune_kit_extended::rune::Runtime;
 use rune_kit_extended::view::graph::{GraphEdit, NetworkMapEvent, NetworkMapState, NetworkMapView};
+use rune_kit_extended::view::messages::GraphMessages;
 
 use crate::support::{click, press, press_with, settle, swipe};
 use crate::tools::*;
@@ -15,30 +16,38 @@ struct Desk {
     history: EditHistory<Network>,
     events: Vec<NetworkMapEvent>,
     proposed: Vec<NetworkChange>,
+    /// Whether the application makes the changes that are proposed.
+    takes: bool,
+    editing: bool,
 }
 
 fn view(s: &Desk, _: &mut Cx<Desk>) -> El {
-    NetworkMapView::new("Packages", |s: &Desk| &s.map, |s: &mut Desk| &mut s.map)
-        .on_event(|s: &mut Desk, event, _| s.events.push(event))
-        .on_edit(|s: &mut Desk, edit, _| {
-            match edit {
-                GraphEdit::Proposed(change) => {
+    let view = NetworkMapView::new("Packages", |s: &Desk| &s.map, |s: &mut Desk| &mut s.map)
+        .on_event(|s: &mut Desk, event, _| s.events.push(event));
+    if !s.editing {
+        return view.build(s, &kit());
+    }
+    view.on_edit(|s: &mut Desk, edit, _| {
+        match edit {
+            GraphEdit::Proposed(change) => {
+                if s.takes {
                     s.history
                         .apply(&change)
                         .expect("only what fits is proposed");
-                    s.proposed.push(change);
                 }
-                GraphEdit::Undo => {
-                    s.history.undo();
-                }
-                GraphEdit::Redo => {
-                    s.history.redo();
-                }
-                _ => {}
+                s.proposed.push(change);
             }
-            s.map.show(&s.history);
-        })
-        .build(s, &kit())
+            GraphEdit::Undo => {
+                s.history.undo();
+            }
+            GraphEdit::Redo => {
+                s.history.redo();
+            }
+            _ => {}
+        }
+        s.map.show(&s.history);
+    })
+    .build(s, &kit())
 }
 
 /// `app` to `log` to `cat` to `net`.
@@ -65,6 +74,8 @@ fn desk(size: (f32, f32)) -> Runtime<Desk> {
         history,
         events: Vec::new(),
         proposed: Vec::new(),
+        takes: true,
+        editing: true,
     };
     start(desk, view, size)
 }
@@ -344,4 +355,119 @@ fn gre040_a_phone_has_all_buttons() {
         }
         assert_fits(&rt, size.0);
     }
+}
+
+/// `GRE-020`: without editing there are no buttons, no field for a name and no marks, and no key and no
+/// drag changes anything.
+#[test]
+fn gre020_without_editing_nothing_of_it_shows() {
+    let mut rt = desk((1000.0, 700.0));
+    rt.state.editing = false;
+    settle(&mut rt);
+    let from = place(&mut rt, "log");
+    enter_pane(&mut rt);
+    choose(&mut rt, "log");
+    hold(&mut rt, from, (from.0 + 30.0, from.1 + 90.0));
+    let marks = ["map/landing", "map/link-handle"];
+    assert!(marks.iter().all(|mark| by_key(&rt, mark).is_none()));
+    rt.pointer_up(from.0 + 30.0, from.1 + 90.0);
+    settle(&mut rt);
+    choose(&mut rt, "log");
+    for key in [Key::Insert, Key::Delete, Key::Backspace, Key::Function(2)] {
+        press(&mut rt, key);
+    }
+    assert!(rt.state.proposed.is_empty());
+    let keys = live(&rt).into_iter().filter_map(|e| e.key);
+    let of_editing: Vec<String> = keys
+        .filter(|key| key.starts_with("map/edit") || key.starts_with("map/name"))
+        .collect();
+    assert!(of_editing.is_empty(), "{of_editing:?}");
+}
+
+/// `GRE-040`: on a phone the line of buttons stands below the drawing, and the boxes for a name and a
+/// target stay in the window.
+#[test]
+fn gre040_the_boxes_stay_in_a_phone() {
+    let mut rt = desk((390.0, 844.0));
+    choose(&mut rt, "log");
+    let drawing = pane(&rt).visible;
+    let line = live(&rt).into_iter().filter(|e| {
+        let key = e.key.as_deref().unwrap_or("");
+        e.role == "button" && e.visible[2] > 1.0 && key.starts_with("map/edit/")
+    });
+    let mut seen = 0;
+    for button in line {
+        seen += 1;
+        let area = button.rect;
+        assert!(area[1] >= drawing[1] + drawing[3] - 1.0, "{area:?}");
+        assert!(area[0] >= -0.5 && area[0] + area[2] <= 390.5, "{area:?}");
+    }
+    assert!(seen > 0, "a line of buttons");
+    for (tool, part) in [("rename", "name"), ("link", "choice")] {
+        edit_tool(&mut rt, "map", tool);
+        let area = by_key(&rt, &format!("map/{part}"))
+            .expect("the box is open")
+            .rect;
+        assert!(
+            area[0] >= -0.5 && area[0] + area[2] <= 390.5,
+            "{part}: {area:?}"
+        );
+        assert!(
+            area[1] >= -0.5 && area[1] + area[3] <= 844.5,
+            "{part}: {area:?}"
+        );
+        press(&mut rt, Key::Escape);
+    }
+}
+
+/// `GRE-021`: when the application does not move a node, the view says so and shows it where it was.
+#[test]
+fn gre021_a_refusal_is_shown_and_said() {
+    let mut rt = desk((1000.0, 700.0));
+    let at = place(&mut rt, "log");
+    rt.state.takes = false;
+    announced(&mut rt);
+    drag(&mut rt, at, (at.0 + 20.0, at.1 + 120.0));
+    assert_eq!(rt.state.proposed.len(), 1);
+    assert!(heard(&mut rt, &GraphMessages::default().refused));
+    rt.state.map.select(None);
+    settle(&mut rt);
+    click_at(&mut rt, at);
+    assert_eq!(chosen(&rt.state), Some("log"));
+}
+
+/// `GRE-012`: Ctrl as well as Cmd with Z and Y takes a change back and makes it again.
+#[test]
+fn gre012_both_keys_go_back_and_forth() {
+    for mac in [false, true] {
+        let mut rt = desk((1000.0, 700.0));
+        enter_pane(&mut rt);
+        choose(&mut rt, "log");
+        press(&mut rt, Key::Delete);
+        let count = |rt: &Runtime<Desk>| rt.state.history.now().nodes().len();
+        assert_eq!(count(&rt), 3);
+        enter_pane(&mut rt);
+        command_on(&mut rt, mac, 'z', false);
+        assert_eq!(count(&rt), 4, "on a Mac: {mac}");
+        command_on(&mut rt, mac, 'y', false);
+        assert_eq!(count(&rt), 3, "on a Mac: {mac}");
+    }
+}
+
+/// `GRE-024`: while the other end of a link is asked for, a press in the drawing chooses it.
+#[test]
+fn gre024_the_end_of_a_link_is_chosen_in_the_drawing() {
+    let mut rt = desk((1000.0, 700.0));
+    let places = ["net", "cat"].map(|name| (name, place(&mut rt, name)));
+    choose(&mut rt, "app");
+    edit_tool(&mut rt, "map", "link");
+    let cover = by_key(&rt, "map/choice").expect("the list of nodes").rect;
+    let beside = |(x, y): (f32, f32)| {
+        x < cover[0] || x > cover[0] + cover[2] || y < cover[1] || y > cover[1] + cover[3]
+    };
+    let free = places.into_iter().find(|(_, at)| beside(*at));
+    let (name, at) = free.expect("a node beside the list");
+    click_at(&mut rt, at);
+    let now = rt.state.history.now();
+    assert_eq!(now.links_between(&id("app"), &id(name)).len(), 1, "{name}");
 }

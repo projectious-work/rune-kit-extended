@@ -517,47 +517,196 @@ fn gre011_the_limits_hold_for_changes() {
     }
 }
 
-/// `GRE-011`: of many changes in a row, each refused one leaves no trace. The changes come from a
-/// fixed rule, so that each run is the same.
-#[test]
-fn gre011_no_refused_change_leaves_a_trace() {
-    let names = ["ann", "bob", "dan", "cleo", "carl", "eva", "fay", "nobody"];
-    let mut tree = team();
-    let (mut taken, mut refusals) = (0, 0);
-    for step in 0..1_000_usize {
-        let pick = |factor: usize| names[(step * factor + step / 8) % names.len()];
-        let change = match step % 5 {
-            0 => TreeChange::Remove(vec![id(pick(3)), id("nobody")]),
-            1 | 2 => TreeChange::Place {
-                id: id(pick(3)),
-                parent: Some(id(pick(5))),
-                before: None,
-            },
-            3 => TreeChange::Place {
-                id: id(pick(7)),
-                parent: None,
-                before: Some(id(pick(3))),
-            },
-            _ => TreeChange::Add(vec![
-                (tree.items().len(), TreeItem::new(format!("n{step}"), "New")),
-                (
-                    tree.items().len() + 1,
-                    TreeItem::new(pick(5), "Double").below("nobody"),
-                ),
-            ]),
-        };
-        let before = tree_words(&tree);
-        if tree.apply(&change).is_ok() {
+/// The next of a fixed row of numbers below `most`, so that each run makes the same changes.
+fn pick(seed: &mut u64, most: usize) -> usize {
+    *seed = seed
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    (*seed >> 33) as usize % most
+}
+
+/// Makes 9,000 changes one after the other and checks that each refused one leaves no trace.
+fn many_changes<G: Editable>(
+    mut model: G,
+    words: impl Fn(&G) -> Vec<String>,
+    change: impl Fn(&G, usize, &mut u64) -> G::Change,
+) {
+    let (mut taken, mut refusals, mut seed) = (0, 0, 11);
+    for step in 0..9_000 {
+        let next = change(&model, step, &mut seed);
+        let before = words(&model);
+        if model.apply(&next).is_ok() {
             taken += 1;
         } else {
             refusals += 1;
-            assert_eq!(tree_words(&tree), before, "step {step}");
+            assert_eq!(words(&model), before, "step {step}");
         }
     }
     assert!(
-        taken > 50 && refusals > 50,
+        taken > 500 && refusals > 500,
         "{taken} taken, {refusals} refused"
     );
+}
+
+/// `GRE-011`, quality (fault tolerance): of 9,000 changes of a hierarchy each refused one leaves no trace.
+#[test]
+fn gre011_no_refused_change_of_a_hierarchy_leaves_a_trace() {
+    let names = ["ann", "bob", "dan", "cleo", "carl", "eva", "fay", "nobody"];
+    many_changes(team(), tree_words, |tree, step, seed| {
+        let mut name = || id(names[pick(seed, names.len())]);
+        let (one, two, three) = (name(), name(), name());
+        match pick(seed, 5) {
+            0 => TreeChange::Remove(vec![one, id("nobody")]),
+            1 | 2 => TreeChange::Place {
+                id: one,
+                parent: Some(two),
+                before: None,
+            },
+            3 => TreeChange::Place {
+                id: one,
+                parent: None,
+                before: Some(three),
+            },
+            _ => {
+                let at = tree.items().len();
+                let good = TreeItem::new(format!("n{step}"), "New");
+                let double = TreeItem::new(two.as_str(), "Double").below("nobody");
+                TreeChange::Add(vec![(at, good), (at + 1, double)])
+            }
+        }
+    });
+}
+
+/// `GRE-011`, quality (fault tolerance): the same for a network.
+#[test]
+fn gre011_no_refused_change_of_a_network_leaves_a_trace() {
+    let names = ["app", "log", "cat", "net", "nobody"];
+    many_changes(packages(), network_words, |net, step, seed| {
+        let mut name = || id(names[pick(seed, names.len())]);
+        let (one, two) = (name(), name());
+        let place = [pick(seed, 400) as f32, pick(seed, 400) as f32];
+        match pick(seed, 5) {
+            0 => NetworkChange::Remove {
+                nodes: vec![one, id("nobody")],
+                links: vec![0],
+            },
+            1 | 2 => NetworkChange::Move {
+                nodes: vec![(one, place), (two, [place[1], place[0]])],
+                ways: Vec::new(),
+            },
+            3 => NetworkChange::Rename {
+                id: one,
+                name: format!("Name {step}"),
+                group: Some(format!("Group {}", step % 3)),
+            },
+            _ => NetworkChange::Add {
+                nodes: vec![
+                    placed(&format!("n{step}"), place, net.nodes().len()),
+                    placed(two.as_str(), place, net.nodes().len() + 1),
+                ],
+                links: vec![PlacedLink {
+                    at: net.links().len(),
+                    from: one,
+                    to: id("nobody"),
+                    way: Vec::new(),
+                }],
+            },
+        }
+    });
+}
+
+/// `GRE-011`, quality (fault tolerance): the same for a topology.
+#[test]
+fn gre011_no_refused_change_of_a_topology_leaves_a_trace() {
+    let names = [
+        "site", "shop", "lab", "web", "pay", "base", "mail", "nobody",
+    ];
+    many_changes(plant(), topology_words, |site, step, seed| {
+        let mut name = || id(names[pick(seed, names.len())]);
+        let (one, two) = (name(), name());
+        match pick(seed, 6) {
+            0 => TopologyChange::Remove {
+                parts: vec![one],
+                connections: vec![id("c8")],
+            },
+            1 | 2 => TopologyChange::Place {
+                id: one,
+                within: Some(two),
+            },
+            3 => TopologyChange::Place {
+                id: one,
+                within: None,
+            },
+            4 => TopologyChange::Rename {
+                id: one,
+                name: format!("Name {step}"),
+            },
+            _ => {
+                let at = site.parts().items().len();
+                let new = format!("n{step}");
+                let link = Connection::new(format!("l{step}"), new.as_str(), "nobody", Health::Ok);
+                TopologyChange::Add {
+                    groups: Vec::new(),
+                    systems: vec![
+                        (at, System::new(new.as_str(), "New", Health::Ok)),
+                        (at + 1, System::new(two.as_str(), "Double", Health::Ok)),
+                    ],
+                    connections: vec![(site.connections().len(), link)],
+                }
+            }
+        }
+    });
+}
+
+/// `GRE-011`: 5,000 connections of a topology and 10,000 nodes and 40,000 links of a network are the
+/// limits for changes too.
+#[test]
+fn gre011_the_limits_of_links_and_nodes_hold_for_changes() {
+    let systems = || {
+        ["a", "b"]
+            .map(|name| System::new(name, name, Health::Ok))
+            .to_vec()
+    };
+    let links = (0..4_999).map(|at| Connection::new(format!("l{at}"), "a", "b", Health::Ok));
+    let mut topology = Topology::new(Vec::new(), systems(), links.collect()).unwrap();
+    for (at, wanted) in [(4_999, "accepted"), (5_000, "limit_exceeded")] {
+        let change = TopologyChange::Add {
+            groups: Vec::new(),
+            systems: Vec::new(),
+            connections: vec![(at, Connection::new(format!("l{at}"), "a", "b", Health::Ok))],
+        };
+        assert_eq!(code(topology.apply(&change)), wanted, "connection {at}");
+    }
+    let nodes = (0..9_999).map(|at| NetworkNode::new(format!("n{at}"), "N"));
+    let pairs: Vec<(Id, Id)> = (0..39_999_usize)
+        .map(|at| {
+            let (from, way) = (at % 9_999, at / 9_999 + 1);
+            (
+                id(&format!("n{from}")),
+                id(&format!("n{}", (from + way) % 9_999)),
+            )
+        })
+        .collect();
+    let mut network = Network::new(nodes.collect(), &pairs, Arrangement::Circle).unwrap();
+    for (at, wanted) in [(9_999, "accepted"), (10_000, "limit_exceeded")] {
+        let change = NetworkChange::Add {
+            nodes: vec![placed(&format!("n{at}"), [5.0, 5.0], at)],
+            links: Vec::new(),
+        };
+        assert_eq!(code(network.apply(&change)), wanted, "node {at}");
+    }
+    for (at, wanted) in [(39_999, "accepted"), (40_000, "limit_exceeded")] {
+        let change = NetworkChange::Add {
+            nodes: Vec::new(),
+            links: vec![PlacedLink {
+                at,
+                from: id("n9999"),
+                to: id(&format!("n{}", at % 100)),
+                way: Vec::new(),
+            }],
+        };
+        assert_eq!(code(network.apply(&change)), wanted, "link {at}");
+    }
 }
 
 /// `GRE-012`: 200 steps go back and forth, and a new change drops those that were taken back.

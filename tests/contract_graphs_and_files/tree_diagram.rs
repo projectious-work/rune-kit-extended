@@ -485,6 +485,36 @@ fn trd032_a_phone_can_have_its_own_direction() {
     );
 }
 
+/// `TRD-032`: the direction also stays once the user has zoomed or moved the drawing.
+#[test]
+fn trd032_the_direction_stays_after_zooming_and_moving() {
+    let both = |tree: &mut TreeDiagramState| tree.set_directions(Direction::Down, Direction::Right);
+    for zooms in [true, false] {
+        let mut rt = desk(team(), (390.0, 844.0), both);
+        if zooms {
+            enter_pane(&mut rt);
+            let before = rt.state.tree.scale();
+            press(&mut rt, letter("+"));
+            if close(rt.state.tree.scale(), before, 0.001) {
+                press(&mut rt, letter("-"));
+            }
+            assert!(!close(rt.state.tree.scale(), before, 0.001), "it zooms");
+        } else {
+            let [x, y, width, height] = pane(&rt).visible;
+            let from = (x + width / 2.0, y + height - 12.0);
+            let before = card(&rt, "ann");
+            drag(&mut rt, from, (from.0 - 20.0, from.1 - 40.0));
+            assert!(card(&rt, "ann")[1] < before[1] - 10.0, "it moves");
+        }
+        rt.set_viewport((1200.0, 800.0), 1.0);
+        settle(&mut rt);
+        assert!(
+            rt.state.tree.direction() == Direction::Right,
+            "zoomed: {zooms}"
+        );
+    }
+}
+
 /// `TRD-027`: cards of the application keep the names of their entries.
 #[test]
 fn trd027_own_cards_keep_their_names() {
