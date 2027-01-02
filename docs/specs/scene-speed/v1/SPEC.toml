@@ -2,7 +2,7 @@ slug = "scene-speed"
 kind = "feature"
 version = 1
 status = "draft"
-basis = ["rune-kit-extended-architecture@v8"]
+basis = ["rune-kit-extended-architecture@v9"]
 roadmap = ["F-161"]
 decisions = ["ADR-0008"]
 

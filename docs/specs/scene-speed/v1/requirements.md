@@ -6,10 +6,12 @@ Normative, *EARS* style. IDs `SPD-NNN` are unique in this slug and never reused.
 ## What stays between two pictures
 
 - **SPD-001** WHEN objects of a 3D scene changed, a view SHALL make only these anew, and the picture SHALL equal that of
-  a new scene with the same objects.
+  a new scene with the same objects: over all pixels, red, green, blue and opacity differ by less than 0.01 of 255 steps on
+  average.
 - **SPD-002** WHILE only the camera of a 2D scene moves, a view SHALL use its triangles again. WHEN an object changed, it
   SHALL make only the triangles of that object and its neighbours in the order anew. The picture SHALL look like one
-  that is made anew.
+  that is made anew: figures stand at most 0.05 points beside their place there, also after a way of 300,000 units. In scenes
+  with more than 20,000 corners of triangles, lines and round edges MAY be up to a quarter wider or narrower after a zoom.
 - **SPD-003** `set_poses` SHALL move and turn neighbouring objects in the order of `objects()` without touching the
   others. On an error, or with more poses than objects, the scene SHALL stay as it was.
 - **SPD-004** `set` with the same ids in the same order SHALL count as a change of these objects and not as a new scene.
@@ -19,8 +21,8 @@ Normative, *EARS* style. IDs `SPD-NNN` are unique in this slug and never reused.
 - **SPD-010** A mesh with coarser levels SHALL be drawn with the coarsest one that is off by at most a quarter of a point
   of the view at the nearest place of its block. Balls, cylinders, cones, arrows and surfaces without holes SHALL have
   such levels.
-- **SPD-011** `with_levels` SHALL refuse levels that do not go from the finest on, or that follow joints where the mesh
-  does not.
+- **SPD-011** `with_levels` SHALL refuse levels that do not go from the finest on, or that do not follow the same joints as the
+  mesh. The reasons are in `interfaces.toml`.
 - **SPD-012** Objects and points beside the view SHALL NOT reach the graphics card's list of work, apart from those in
   one block with something that shows.
 - **SPD-013** Balls of a cloud with a radius below 0.4 points SHALL be drawn as fewer and larger ones that cover the same
@@ -28,7 +30,8 @@ Normative, *EARS* style. IDs `SPD-NNN` are unique in this slug and never reused.
 
 ## Under the pointer
 
-- **SPD-020** The object, place and part under the pointer SHALL be the same as by a look at every triangle and point.
+- **SPD-020** The object, place and part under the pointer SHALL be the same as by a look at every triangle and point. A ray
+  along the side of a body meets it.
 
 ## Measuring
 
