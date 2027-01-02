@@ -429,6 +429,8 @@ impl<S: 'static> Link<S> {
                 })
                 .build(kit)
                 .focusable(false)
+                // It would show the focus of the tree, which the row shows already.
+                .no_focus_ring()
                 .preserve_focus_on_press(true)
                 .key(format!("{}/more", self.key))
                 .label(label);
