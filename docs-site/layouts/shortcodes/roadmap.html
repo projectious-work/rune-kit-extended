@@ -1,5 +1,6 @@
 {{- /* Renders the canonical roadmap.yaml, which hugo.yaml mounts as site data: the versions in order of time, the groups
-       with a count for each state, then each group with its items, the available ones first. It writes Markdown, so call it
+       with a count for each state, then each group with its items, the available ones first. The groups are the `topics`
+       of the file; its own groups are the phases in which the work was ordered, and the page leaves them out. It writes Markdown, so call it
        with percent signs: only then do the groups appear in "On this page".
 
        The state of an item comes from `status` and, while that is `in_progress`, from the optional field `builtIn`: the
@@ -15,60 +16,68 @@
 {{- with hugo.Data.roadmap }}
 {{- $groups := slice }}
 {{- $all := slice }}
-{{- range $group := .groups }}
-  {{- /* A bar in a text would end the cell of the table. */ -}}
-  {{- $title := replace (replaceRE `^E\d+ ` "" .title) "|" "\\|" }}
-  {{- $summary := "" }}
-  {{- $items := slice }}
-  {{- range $place, $item := .items }}
-    {{- if eq .kind "phase" }}
-      {{- $summary = replace .summary "|" "\\|" }}
-    {{- else }}
-      {{- $state := "progress" }}
-      {{- $version := .target | default "" }}
-      {{- $label := "In progress" }}
-      {{- if eq .status "released" }}
-        {{- $state = "available" }}{{ $version = .release }}
-      {{- else if eq .status "done" }}
-        {{- $state = "built" }}{{ $label = "Done — awaiting release" }}
-      {{- else if eq .status "in_progress" }}
-        {{- with .builtIn }}
-          {{- if eq . "main" }}
-            {{- $state = "built" }}{{ $label = "Built" }}
-          {{- else if findRE `^v\d+\.\d+\.\d+$` . }}
-            {{- $state = "available" }}{{ $version = . }}
-          {{- else }}
-            {{- errorf "roadmap shortcode: builtIn of %s is %q; it has to be main or a version such as v1.0.0" $item.id . }}
-          {{- end }}
-        {{- end }}
-      {{- else if eq .status "planned" }}
-        {{- $state = "planned" }}{{ $label = "Planned" }}
-      {{- else if eq .status "idea" }}
-        {{- $state = "idea" }}{{ $label = "Idea" }}
-      {{- else if eq .status "cancelled" }}
-        {{- $state = "cancelled" }}{{ $label = "Cancelled" }}{{ $version = "" }}
-      {{- else }}
-        {{- errorf "roadmap shortcode: %s has the unknown status %q" .id .status }}
-      {{- end }}
-      {{- if eq $state "available" }}
-        {{- $label = printf "Available since %s" $version }}
-      {{- else if $version }}
-        {{- $label = printf "%s, for %s" $label $version }}
-      {{- end }}
-      {{- /* Versions sort by number, so that v0.10.0 comes after v0.9.0; items without one come last. */ -}}
-      {{- $time := "999.999.999" }}
-      {{- with findRESubmatch `^v(\d+)\.(\d+)\.(\d+)$` $version }}
-        {{- $n := index . 0 }}
-        {{- $time = printf "%03d.%03d.%03d" (int (index $n 1)) (int (index $n 2)) (int (index $n 3)) }}
-      {{- end }}
-      {{- $rank := 0 }}
-      {{- range $i, $s := $states }}{{ if eq $s.key $state }}{{ $rank = $i }}{{ end }}{{ end }}
-      {{- $entry := dict "id" .id "title" (replace .title "|" "\\|") "summary" (replace .summary "|" "\\|") "state" $state "label" $label "group" $group.id
-        "groupTitle" $title "version" ($version | default $unscheduled) "time" $time
-        "order" (printf "%d %s %03d" $rank $time $place) }}
-      {{- $items = $items | append $entry }}
-      {{- $all = $all | append $entry }}
+{{- $topics := .topics }}
+{{- $known := slice }}
+{{- range $topics }}{{ $known = $known | append .id }}{{ end }}
+{{- $features := slice }}
+{{- range .groups }}
+  {{- range where .items "kind" "ne" "phase" }}
+    {{- if not (in $known .topic) }}
+      {{- errorf "roadmap shortcode: %s needs a topic from the list topics" .id }}
     {{- end }}
+    {{- $features = $features | append . }}
+  {{- end }}
+{{- end }}
+{{- range $group := $topics }}
+  {{- /* A bar in a text would end the cell of the table. */ -}}
+  {{- $title := replace .title "|" "\\|" }}
+  {{- $summary := replace .summary "|" "\\|" }}
+  {{- $items := slice }}
+  {{- range $place, $item := where $features "topic" .id }}
+    {{- $state := "progress" }}
+    {{- $version := .target | default "" }}
+    {{- $label := "In progress" }}
+    {{- if eq .status "released" }}
+      {{- $state = "available" }}{{ $version = .release }}
+    {{- else if eq .status "done" }}
+      {{- $state = "built" }}{{ $label = "Done — awaiting release" }}
+    {{- else if eq .status "in_progress" }}
+      {{- with .builtIn }}
+        {{- if eq . "main" }}
+          {{- $state = "built" }}{{ $label = "Built" }}
+        {{- else if findRE `^v\d+\.\d+\.\d+$` . }}
+          {{- $state = "available" }}{{ $version = . }}
+        {{- else }}
+          {{- errorf "roadmap shortcode: builtIn of %s is %q; it has to be main or a version such as v1.0.0" $item.id . }}
+        {{- end }}
+      {{- end }}
+    {{- else if eq .status "planned" }}
+      {{- $state = "planned" }}{{ $label = "Planned" }}
+    {{- else if eq .status "idea" }}
+      {{- $state = "idea" }}{{ $label = "Idea" }}
+    {{- else if eq .status "cancelled" }}
+      {{- $state = "cancelled" }}{{ $label = "Cancelled" }}{{ $version = "" }}
+    {{- else }}
+      {{- errorf "roadmap shortcode: %s has the unknown status %q" .id .status }}
+    {{- end }}
+    {{- if eq $state "available" }}
+      {{- $label = printf "Available since %s" $version }}
+    {{- else if $version }}
+      {{- $label = printf "%s, for %s" $label $version }}
+    {{- end }}
+    {{- /* Versions sort by number, so that v0.10.0 comes after v0.9.0; items without one come last. */ -}}
+    {{- $time := "999.999.999" }}
+    {{- with findRESubmatch `^v(\d+)\.(\d+)\.(\d+)$` $version }}
+      {{- $n := index . 0 }}
+      {{- $time = printf "%03d.%03d.%03d" (int (index $n 1)) (int (index $n 2)) (int (index $n 3)) }}
+    {{- end }}
+    {{- $rank := 0 }}
+    {{- range $i, $s := $states }}{{ if eq $s.key $state }}{{ $rank = $i }}{{ end }}{{ end }}
+    {{- $entry := dict "id" .id "title" (replace .title "|" "\\|") "summary" (replace .summary "|" "\\|") "state" $state "label" $label "group" $group.id
+      "groupTitle" $title "version" ($version | default $unscheduled) "time" $time
+      "order" (printf "%d %s %03d" $rank $time $place) }}
+    {{- $items = $items | append $entry }}
+    {{- $all = $all | append $entry }}
   {{- end }}
   {{- $groups = $groups | append (dict "id" .id "title" $title "summary" $summary "items" (sort $items "order")) }}
 {{- end }}
