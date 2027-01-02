@@ -15,7 +15,7 @@ pub(super) struct Ready<'s> {
     pub(super) hidden: usize,
 }
 
-/// The same text with brackets that are no signs of a formula, and with each picture of a link before
+/// The same text with brackets and dollar signs that are no signs of a formula, and with each picture of a link before
 /// the link, because a picture only shows outside of it.
 pub(super) fn ready(source: &str) -> Ready<'_> {
     // The view shows a source like this from its beginning only, or not at all.
@@ -25,9 +25,9 @@ pub(super) fn ready(source: &str) -> Ready<'_> {
             hidden: 0,
         };
     }
-    let escaped = ["\\(", "\\)", "\\[", "\\]"];
-    let source = if escaped.iter().any(|sign| source.contains(sign)) {
-        Cow::Owned(edited(source, brackets(source)))
+    let signs = ["$", "\\(", "\\)", "\\[", "\\]"];
+    let source = if signs.iter().any(|sign| source.contains(sign)) {
+        Cow::Owned(edited(source, formulas(source)))
     } else {
         Cow::Borrowed(source)
     };
@@ -64,8 +64,9 @@ fn events(source: &str) -> impl Iterator<Item = (Event<'_>, Range<usize>)> {
     Parser::new_ext(source, options).into_offset_iter()
 }
 
-/// Each bracket behind a backslash, except in code and the like, where the backslash is a sign itself.
-fn brackets(source: &str) -> Vec<Edit> {
+/// Each dollar sign, and each bracket behind a backslash, except in code and the like, where they stand
+/// for themselves.
+fn formulas(source: &str) -> Vec<Edit> {
     let as_written = events(source).filter_map(|(event, range)| {
         matches!(
             event,
@@ -87,10 +88,15 @@ fn brackets(source: &str) -> Vec<Edit> {
     let end = source.len()..source.len();
     for skipped in as_written.chain(std::iter::once(end)) {
         while at < skipped.start {
-            let Some(found) = source[at..skipped.start].find('\\') else {
+            let Some(found) = source[at..skipped.start].find(['\\', '$']) else {
                 break;
             };
             let sign = at + found;
+            if source.as_bytes()[sign] == b'$' {
+                at = sign + 1;
+                edits.push((sign..at, "\\$".to_owned()));
+                continue;
+            }
             let Some(c) = source[sign + 1..].chars().next() else {
                 break;
             };
@@ -242,6 +248,7 @@ mod tests {
                 "[a&#93;b](https://x.example/&#40;1&#41;)",
             ),
             ("end \\", "end \\"),
+            (r"$5 \[net\] \$6 `$`", r"\$5 &#91;net&#93; \$6 `$`"),
         ] {
             assert_eq!(ready(source).source, drawn, "{source}");
         }

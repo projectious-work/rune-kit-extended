@@ -288,7 +288,9 @@ fn gal064_separate_controls_stand_apart_on_every_page() {
             // places of an application on a phone, which share the width of its bar.
             let cluster = |a: &str, b: &str| {
                 let of = |part: &str| a.starts_with(part) && b.starts_with(part);
-                of("page-") || of("size/")
+                // Behind the rows of a list; a finger uncovers those of one row only.
+                let covered = [a, b].iter().all(|key| key.contains("/swipe-action-"));
+                of("page-") || of("size/") || covered
             };
             let found = spacing::too_close(rt, space, cluster);
             let list = |f: &String| {

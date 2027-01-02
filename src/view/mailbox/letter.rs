@@ -86,6 +86,12 @@ impl Shown {
         }
     }
 
+    /// Keeps what the user changed about the same message.
+    pub(super) fn keep(&mut self, before: &Shown) {
+        self.pictures |= before.pictures;
+        self.everyone = before.everyone;
+    }
+
     fn recipients(&self) -> usize {
         self.letter.to.len() + self.letter.cc.len() + self.letter.bcc.len()
     }
@@ -715,7 +721,7 @@ impl<S: 'static> Link<S> {
         // One that shows already stays as it is, with its pictures and where the user reads.
         let shows =
             state.opened() == Some(mail) && !matches!(state.shown(), Some(Letter::Failed(_)));
-        if shows || !state.open(mail) {
+        if !shows && !state.open(mail) {
             return;
         }
         if single {

@@ -1,5 +1,7 @@
 //! What a message remembers that the user writes.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use rune::TextEdit;
 
 use super::markdown::ready;
@@ -10,6 +12,14 @@ use crate::model::mailbox::{MailAddress, MailBody, plain_as_markdown, read_addre
 use crate::model::time::{Instant, Zone};
 use crate::view::document::{DocumentLimits, DocumentState};
 use crate::view::editor::BlockEditorState;
+
+/// The last number that a draft got. None is given twice, so that an answer for one draft is never
+/// taken for one to another.
+static VERSIONS: AtomicU64 = AtomicU64::new(0);
+
+fn next_version() -> u64 {
+    VERSIONS.fetch_add(1, Ordering::Relaxed) + 1
+}
 
 /// The most recipients of one field. More belong into a list of the server.
 pub(super) const RECIPIENTS: usize = 500;
@@ -223,7 +233,7 @@ pub struct MailDraftState {
     pub(super) missing: Option<Missing>,
     pub(super) zone: Zone,
     requests: u64,
-    changes: u64,
+    version: u64,
 }
 
 impl MailDraftState {
@@ -241,7 +251,7 @@ impl MailDraftState {
             missing: None,
             zone,
             requests: 0,
-            changes: 0,
+            version: next_version(),
             key,
         }
     }
@@ -335,7 +345,7 @@ impl MailDraftState {
     /// The number of the draft as it is now. Each change gives it a new one, so that [`Self::saved`]
     /// knows what the host has saved.
     pub fn version(&self) -> RequestId {
-        RequestId(self.changes)
+        RequestId(self.version)
     }
 
     /// The host has saved the draft with this number, at this time. If the user went on writing since
@@ -415,7 +425,7 @@ impl MailDraftState {
 
     /// The draft is another one now.
     pub(super) fn changed(&mut self) {
-        self.changes += 1;
+        self.version = next_version();
         self.status = MailDraftStatus::Unsaved;
         self.recheck();
     }

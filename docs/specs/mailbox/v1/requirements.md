@@ -15,7 +15,8 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 - **MBX-020** Each row SHALL show the sender, the subject, the beginning of the text, the time, and, where they apply, a mark for unread, a
   flag, a sign for attachments, and labels. Its name for screen readers SHALL hold all of it, also what has no room.
 - **MBX-021** With the layout `Below` each message SHALL take one line.
-- **MBX-030** A press on the row of a thread SHALL open or close it.
+- **MBX-030** A press on the row of a thread SHALL open or close it. Where the message shows beside or below the list, opening a thread SHALL
+  open its newest message too.
 - **MBX-034** Where the name of someone holds another address than their own, the list and the fields SHALL show the address. An
   address that is too long for its place SHALL lose its middle, never its end.
 - **MBX-036** The view SHALL show who else reads or answers a message, at its row and above its text.
@@ -28,7 +29,8 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
   and all at once. The row of a thread SHALL select all its messages.
 - **MBX-046** The host SHALL name the actions. A press or a key SHALL report the action with the selected messages, or with the one that has
   the keys. An action for a single message SHALL NOT be offered for several. Nothing SHALL change until the host changes it. After messages
-  are removed, the keys SHALL go on from the next row.
+  are removed, the keys SHALL go on from the next row. An open message that is removed SHALL close. Where it took
+  the place of the list, the list SHALL have the keys then.
 - **MBX-048** On touch, a row SHALL offer the actions that the host names for a swipe to each side. Each of these SHALL also be there without a
   swipe.
 
@@ -36,9 +38,10 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 
 - **MBX-060** An opened message SHALL show beside or below the list, or in its place. There, a button SHALL lead back to the same row.
 - **MBX-062** Until the host gives the message, the view SHALL say that it loads; after a failure it SHALL show the reason and a button to try
-  again. An answer for another message than the open one SHALL change nothing.
+  again. An answer for another message than the open one SHALL change nothing. A press on the message that is open SHALL be reported
+  again, and SHALL change nothing of what shows.
 - **MBX-064** A plain text SHALL be shown as it is written: none of its signs is markup, lines that begin with `>` are quotes, and web addresses
-  are links. Brackets SHALL start no formula, neither here nor in Markdown.
+  are links. Brackets and dollar signs SHALL start no formula, neither here nor in Markdown.
 - **MBX-070** The head SHALL show the subject, the sender with the address, the time, and the recipients of all three kinds. More than three of
   one kind SHALL wait behind a button that says how many they are.
 - **MBX-071** Where the name of the sender holds another address, a warning SHALL name the address that the message comes from, with
@@ -61,7 +64,7 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 - **MBX-104** The view SHALL report `Send` only if there is a recipient, each address can be right, and each file is ready; otherwise it SHALL say
   what is missing. Without a subject it SHALL ask once. While the message is sent, nothing in it SHALL change.
 - **MBX-106** The text SHALL have a form, as in `block-editor`. Each change SHALL be reported, and the view SHALL show how the draft stands as the
-  host says it. Each change SHALL give the draft a new number. An answer of the host to an older number SHALL change nothing.
+  host says it. Each change SHALL give the draft a new number, which no other draft has. An answer of the host to an older number SHALL change nothing.
 - **MBX-108** The quoted text SHALL be folded at first. The user SHALL be able to read it and to leave it out. Its pictures SHALL never load.
 
 ## Access and texts

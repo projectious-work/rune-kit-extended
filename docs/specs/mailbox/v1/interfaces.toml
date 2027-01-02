@@ -18,12 +18,19 @@ choosing = "selected() -> Vec<Id>; select(identities); set_open(thread, bool)"
 people = "set_colleagues(&Id, Vec<MailColleague>); colleagues(&Id)"
 draft = "MailDraftState::new(key, Zone): recipients(MailField), set_recipients, subject(), set_subject, text(), text_mut(), set_quote(Option<MailBody>) -> Result<(), ModelError>, attachments(), attach(Attachment), detach(&Id), status(), set_status(MailDraftStatus), version() -> RequestId, saved(RequestId, Option<Instant>) -> Applied, save_failed(RequestId, reason) -> Applied, suggest(RequestId, Vec<MailAddress>) -> Applied, draft() -> MailDraft"
 
+# What MailboxState::list gives; the host changes it through the state.
+[list]
+type = "MailList::new(Zone); set, put, remove, set_open as in the state; mails() -> &[MailSummary], the newest first; get(&Id) -> Option<&MailSummary>; rows() -> &[MailRow]; place(row) -> Option<MailPlace>; row(&MailPlace) -> Option<usize>, for a message in a closed thread the row of the thread; members(&MailPlace) -> Vec<Id>; thread(&Id) -> Option<&MailThread>, None for one of a single message; is_open(&Id) -> bool; unread() -> usize; day(Instant) -> i64, counted from 1970-01-01; revision() -> u64, another one after every change"
+row = ["Day(i64)", "Thread(number of its newest message in mails)", "Mail { number, inner }, inner below its open thread"]
+place = ["Thread(Id)", "Mail(Id)"]
+thread = "MailThread { members, unread, flagged, attachments }, members as numbers in mails, the others as counts"
+
 [message]
-summary = "MailSummary { id, thread, who, subject, preview, at, unread, flagged, attachments, labels }"
-letter = "MailLetter { mail, from, to, cc, bcc, subject, at, body, attachments, pictures }"
+summary = "MailSummary { id, thread, who, subject, preview, at, unread, flagged, attachments, labels }; MailSummary::new(id, MailAddress, subject, Instant).thread(id).preview(text).unread(bool).flagged(bool).attachments(bool).label(MailLabel)"
+letter = "MailLetter { mail, from, to, cc, bcc, subject, at, body, attachments, pictures }; MailLetter::new(id of its summary, from, subject, Instant, MailBody).to(addresses).cc(addresses).bcc(addresses).attachments(Vec<Attachment>).pictures(bool), true if pictures from outside may show at once"
 body = ["Plain(String)", "Markdown(String)"]
-address = "MailAddress { name, address }; is_address(text) -> bool; read_addresses(text) -> Vec<MailAddress>, as people write them"
-label = "MailLabel { name, tone }"
+address = "MailAddress::new(address).named(name); name(), address(), short() -> name or address, is_valid() -> bool, is_misleading() -> bool; is_address(text) -> bool; read_addresses(text) -> Vec<MailAddress>, as people write them"
+label = "MailLabel::new(name).tone(MailLabelTone)"
 tone = ["Neutral", "Info", "Success", "Warning", "Danger"]
 colleague = "MailColleague::reading(name), MailColleague::answering(name)"
 
@@ -72,9 +79,91 @@ recipients = "Enter, Tab and comma take what is written; Down and Up choose a su
 
 [element_keys]
 mailbox = ["{key}", "{key}/list", "{key}/every", "{key}/count", "{key}/{action}", "{key}/day/{n}", "{key}/thread/{id}", "{key}/mail/{id}", "{key}/mail/{id}/select"]
-letter = ["{key}/letter", "{key}/letter/back", "{key}/letter/recipients", "{key}/letter/pictures/once", "{key}/letter/pictures/always", "{key}/letter/hidden", "{key}/letter/cut", "{key}/letter/files", "{key}/letter/{action}"]
-draft = ["{key}/{field}/input", "{key}/{field}/chip/{n}", "{key}/{field}/remove/{n}", "{key}/{field}/add", "{key}/subject", "{key}/send", "{key}/attach", "{key}/discard", "{key}/status", "{key}/quoted/fold", "{key}/quoted/leave"]
+letter = ["{key}/letter", "{key}/letter/back", "{key}/letter/recipients", "{key}/letter/misleading", "{key}/letter/loading", "{key}/letter/failed", "{key}/letter/failed/action", "{key}/letter/pictures", "{key}/letter/pictures/once", "{key}/letter/pictures/always", "{key}/letter/hidden", "{key}/letter/cut", "{key}/letter/files", "{key}/letter/files/file/{id}/name", "{key}/letter/files/file/{id}/save", "{key}/letter/{action}"]
+draft = ["{key}/{field}/input", "{key}/{field}/chip/{n}", "{key}/{field}/remove/{n}", "{key}/{field}/add", "{key}/subject", "{key}/text, the block editor", "{key}/missing", "{key}/send", "{key}/attach", "{key}/discard", "{key}/status", "{key}/quoted/fold", "{key}/quoted/leave"]
 field = ["to", "cc", "bcc"]
 
 [messages]
 type = "MailMessages in view.messages, read from the kit, in English and German"
+
+# What a screen reader finds.
+[roles]
+mailbox = "list-box with one list-box-option for each row but the days; the row with the keys is the active descendant"
+letter = "region; its subject is a heading, links are links"
+draft = "form; the state of the draft is a status, what is missing is an alert"
+
+# The English texts. A name in braces stands for a value.
+[texts]
+messages = "Messages"
+select_all = "Select all messages"
+selected = "Selected: {count}"
+select_none = "Clear the selection"
+actions = "Actions for the selected messages"
+count = "Messages: {count}"
+count_unread = "Unread: {count}"
+today = "Today"
+yesterday = "Yesterday"
+time = "{hour}:{minute}"
+unread = "unread"
+flagged = "flagged"
+attachments = "with attachments"
+thread = "thread, messages: {count}"
+no_subject = "No subject"
+no_sender = "Unknown sender"
+flag = "Flag"
+unflag = "Remove the flag"
+mark_unread = "Mark as unread"
+mark_read = "Mark as read"
+reading = "{name} is reading"
+answering = "{name} is answering"
+more = "+{count}"
+labels = "Labels: {names}"
+empty = "No messages"
+nothing_open = "No message is open"
+nothing_open_detail = "Choose a message in the list to read it here."
+back = "Back to the messages"
+letter = "Message"
+letter_actions = "Actions for this message"
+from = "From"
+to = "To"
+cc = "Cc"
+bcc = "Bcc"
+recipients_more = "Show all recipients: {count}"
+recipients_less = "Show fewer recipients"
+misleading = "The name holds another address. This message comes from {address}."
+pictures_blocked = "Blocked pictures from outside: {count}"
+pictures_hidden = "Pictures in tables and headings that do not show here: {count}"
+pictures_why = "Loading them can tell the sender that you read this message."
+pictures_load = "Load pictures"
+pictures_always = "Always load from {address}"
+loading = "The message is loading"
+failed = "The message could not be loaded"
+retry = "Try again"
+cut = "This message is too long to show. You see its beginning."
+no_text = "This message has no text."
+draft = "Write a message"
+subject = "Subject"
+add_cc = "Add Cc"
+add_bcc = "Add Bcc"
+remove_recipient = "Remove {name}"
+invalid = "“{address}” is not a mail address"
+too_many = "No more than {max} recipients fit here"
+suggestions = "Suggested recipients"
+quote_show = "Show the quoted text"
+quote_hide = "Hide the quoted text"
+quote_remove = "Leave out the quoted text"
+send = "Send"
+send_anyway = "Send without a subject"
+attach = "Attach a file"
+discard = "Discard the draft"
+unsaved = "Not saved yet"
+saving = "Saving the draft"
+saved = "Draft saved"
+saved_at = "Draft saved at {time}"
+save_failed = "The draft is not saved: {reason}"
+sending = "Sending the message"
+send_failed = "The message was not sent: {reason}"
+needs_recipient = "Add a recipient first."
+needs_addresses = "Correct the marked addresses first."
+needs_files = "Wait until every file is ready, or remove it."
+needs_subject = "This message has no subject."

@@ -151,7 +151,12 @@ impl MailboxState {
         let Some((_, place)) = self.open.as_mut().filter(|(id, _)| *id == letter.mail) else {
             return false;
         };
-        *place = Letter::Ready(Box::new(Shown::new(key, letter)));
+        let mut shown = Shown::new(key, letter);
+        // What the user wanted for this message holds for it still.
+        if let Letter::Ready(before) = place {
+            shown.keep(before);
+        }
+        *place = Letter::Ready(Box::new(shown));
         true
     }
 

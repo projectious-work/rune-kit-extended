@@ -1,5 +1,7 @@
 //! Signs, texts and times that the parts of a mailbox share.
 
+use std::borrow::Cow;
+
 use rune::{El, Icon, Tx, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 
@@ -85,15 +87,24 @@ const ADDRESS: usize = 100;
 /// An address of a stranger on one line. A long one loses its middle, never its end, where the name
 /// stands that only its owner can have.
 pub(super) fn address(words: &str) -> String {
-    let words = revealed_name(words.trim());
+    let words = revealed_name(words.trim()).replace(['\n', '\r', '\t'], " ");
     let letters = words.chars().count();
-    if letters <= ADDRESS {
-        return words.replace(['\n', '\r', '\t'], " ");
+    let whole = |part: &str| matches!(effort::name(part), Cow::Borrowed(_));
+    if letters <= ADDRESS && whole(&words) {
+        return words;
     }
-    let half = ADDRESS / 2;
+    let half = ADDRESS.min(letters) / 2;
     let front: String = words.chars().take(half).collect();
-    let back: String = words.chars().skip(letters - half).collect();
-    format!("{}…{}", effort::name(&front), effort::name(&back))
+    let end = |count: usize| words.chars().skip(letters - count).collect::<String>();
+    // Marks that take long to draw leave room for fewer letters.
+    let ends = [half, half / 2, half / 4].into_iter().map(end);
+    let back = ends.into_iter().find(|part| whole(part));
+    let back = back.unwrap_or_else(|| end((half / 8).max(1)));
+    format!(
+        "{}…{}",
+        effort::name(&front).trim_end_matches('…'),
+        effort::name(&back)
+    )
 }
 
 /// The same with every letter, for the place where the user learns who it is. Only one that is longer

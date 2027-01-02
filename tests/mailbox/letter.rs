@@ -73,10 +73,12 @@ fn mbx064_brackets_stand_as_they_were_written() {
     for line in ["see (a) and [1]", "[x]", "(y)\\[z\\]"] {
         assert!(all.lines().any(|l| l == line), "{line} in {all}");
     }
-    let marked = MailBody::Markdown("see \\(a\\) and \\[1\\]\n\n\\[x\\]\n\n`\\[z\\]`".into());
+    let marked = MailBody::Markdown(
+        "see \\(a\\) and \\[1\\]\n\n\\[x\\]\n\nfrom $5 \\[net\\] to 6$\n\n`\\[z\\]`".into(),
+    );
     let mut rt = shown("a@b.example", marked);
     let all = text(&mut rt);
-    for line in ["see (a) and [1]", "[x]"] {
+    for line in ["see (a) and [1]", "[x]", "from $5 [net] to 6$"] {
         assert!(all.lines().any(|l| l == line), "{line} in {all}");
     }
     assert!(all.contains("\\[z\\]"), "code stays: {all}");
@@ -110,7 +112,12 @@ fn mbx072_pictures_of_links_show_and_others_are_counted() {
     click(&mut rt, "m/mail/5");
     assert!(rt.find("m/letter/loading").is_none());
     assert!(rt.find("m/letter/pictures").is_none());
-    assert_eq!(rt.state.events.len(), 2);
+    // The host hears of it all the same: it may show something else in this place.
+    assert_eq!(rt.state.events.len(), 3);
+    let again = rt.state.mail.letter().cloned().unwrap();
+    assert!(rt.state.mail.show(again));
+    settle(&mut rt);
+    assert!(rt.find("m/letter/pictures").is_none(), "still allowed");
 }
 
 #[test]
