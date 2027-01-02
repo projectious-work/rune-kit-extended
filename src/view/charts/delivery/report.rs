@@ -1,35 +1,67 @@
 //! The report of the records as lines of text (`DLV-044`).
 
-use rune::{El, col, text};
+use rune::{El, col};
 use rune_kit::Kit;
 
 use crate::model::base::Id;
+use crate::model::base::effort::{Room, name};
 use crate::model::chart::{Audit, Fault};
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{Messages, fill};
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::{caption, measures, whole_copy};
 
 /// The most identities that one line names.
 const NAMED: usize = 10;
 
-fn named<'a>(ids: impl ExactSizeIterator<Item = &'a Id>, messages: &Texts<Messages>) -> String {
-    let count = ids.len();
-    let shown: Vec<&str> = ids.take(NAMED).map(Id::as_str).collect();
-    let shown = shown.join(", ");
-    match count.saturating_sub(NAMED) {
-        0 => shown,
-        more => fill(
-            &messages.stat_more,
-            &[("shown", &shown), ("count", &messages.numbers.count(more))],
-        ),
+/// A line of the report: all of it, and the same with short names, which is drawn.
+struct Line {
+    words: String,
+    shown: String,
+}
+
+impl Line {
+    fn of(words: String) -> Line {
+        Line {
+            shown: words.clone(),
+            words,
+        }
+    }
+
+    /// The line that `write` gives for the names of these records.
+    fn naming<'a>(
+        ids: impl ExactSizeIterator<Item = &'a Id>,
+        messages: &Texts<Messages>,
+        write: impl Fn(&str) -> String,
+    ) -> Line {
+        let more = ids.len().saturating_sub(NAMED);
+        let ids: Vec<&str> = ids.take(NAMED).map(Id::as_str).collect();
+        let line = |names: &str| match more {
+            0 => write(names),
+            more => write(&fill(
+                &messages.stat_more,
+                &[("shown", names), ("count", &messages.numbers.count(more))],
+            )),
+        };
+        let words = line(&ids.join(", "));
+        let short: Vec<_> = ids.iter().map(|id| name(id)).collect();
+        Line {
+            words,
+            shown: line(&short.join(", ")),
+        }
+    }
+
+    /// What is drawn. All lines of a report share the room.
+    fn draw(self, room: &Room) -> (El, String) {
+        let shown = room.text(self.shown);
+        (whole_copy(self.words, |_| shown.clone()), shown)
     }
 }
 
-fn lines(audit: &Audit, messages: &Texts<Messages>) -> Vec<String> {
+fn lines(audit: &Audit, messages: &Texts<Messages>) -> Vec<Line> {
     let count = |template: &str, n: usize| fill(template, &[("count", &messages.numbers.count(n))]);
-    let mut out = vec![count(&messages.delivery_counted, audit.counted)];
+    let mut out = vec![Line::of(count(&messages.delivery_counted, audit.counted))];
     if audit.later > 0 {
-        out.push(count(&messages.delivery_later, audit.later));
+        out.push(Line::of(count(&messages.delivery_later, audit.later)));
     }
     let reasons = [
         (
@@ -56,11 +88,10 @@ fn lines(audit: &Audit, messages: &Texts<Messages>) -> Vec<String> {
             .map(|(id, _)| id)
             .collect();
         if !ids.is_empty() {
-            let items = named(ids.into_iter(), messages);
-            out.push(fill(
-                &messages.delivery_left_out,
-                &[("reason", reason), ("items", &items)],
-            ));
+            out.push(Line::naming(ids.into_iter(), messages, |items| {
+                let parts = [("reason", reason.as_str()), ("items", items)];
+                fill(&messages.delivery_left_out, &parts)
+            }));
         }
     }
     for (template, ids) in [
@@ -69,8 +100,9 @@ fn lines(audit: &Audit, messages: &Texts<Messages>) -> Vec<String> {
         (&messages.delivery_without_points, &audit.without_points),
     ] {
         if !ids.is_empty() {
-            let items = named(ids.iter(), messages);
-            out.push(fill(template, &[("items", &items)]));
+            out.push(Line::naming(ids.iter(), messages, |items| {
+                fill(template, &[("items", items)])
+            }));
         }
     }
     out
@@ -81,13 +113,15 @@ fn lines(audit: &Audit, messages: &Texts<Messages>) -> Vec<String> {
 pub fn delivery_notes(key: impl Into<String>, audit: &Audit, kit: &Kit) -> El {
     let key = key.into();
     let messages = Texts::<Messages>::of(kit);
+    let room = Room::new();
     let entries = (0..)
         .zip(lines(audit, &messages))
         .map(|(i, line): (usize, _)| {
-            text(line.clone())
+            let (words, label) = line.draw(&room);
+            words
                 .key(format!("{key}/{i}"))
                 .role("list-item")
-                .label(line)
+                .label(label)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .selectable(true)

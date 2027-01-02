@@ -41,6 +41,10 @@ const NAME_PLACES: usize = 60;
 #[cfg(feature = "patterns")]
 const NAMES: usize = 50;
 
+/// The work of the texts in one row of a long list: two everyday sentences in every script.
+#[cfg(feature = "notices")]
+const ROW: usize = MOST / 25;
+
 /// The most marks that cost much each in a text that ends early.
 #[cfg(feature = "patterns")]
 const MARKS: usize = 10;
@@ -249,6 +253,16 @@ impl Piled {
         text.chars().any(|c| self.add_letter(c))
     }
 
+    /// The same for a text that may take one of so many equal shares.
+    #[cfg(feature = "notices")]
+    fn add_share(&mut self, text: &str, shares: usize) -> bool {
+        (self.word, self.after_space) = (0, false);
+        text.chars().any(|c| {
+            self.add_letter(c);
+            self.is_over(shares)
+        })
+    }
+
     fn add_letter(&mut self, c: char) -> bool {
         self.over += above_units(c);
         self.pile(c);
@@ -326,7 +340,12 @@ impl Piled {
     }
 
     fn is_too_much(&self) -> bool {
-        self.over > PILED || self.all() > PILED_ALL
+        self.is_over(1)
+    }
+
+    /// Whether it is more than one of so many equal shares of what a view holds.
+    fn is_over(&self, shares: usize) -> bool {
+        self.over > PILED / shares || self.all() > PILED_ALL / shares
     }
 }
 
@@ -1055,6 +1074,20 @@ impl Room {
         Room(Cell::new(MOST / 30), RefCell::default(), Cell::default())
     }
 
+    /// The room of one row of a long list, of which about [`NAMES`] are built at the same time. Rows with
+    /// rooms of their own look the same wherever the user scrolls.
+    #[cfg(feature = "notices")]
+    pub(crate) fn of_row() -> Room {
+        Room(Cell::new(ROW), RefCell::default(), Cell::default())
+    }
+
+    /// The text of such a row to show.
+    #[cfg(feature = "notices")]
+    pub(crate) fn row_text(&self, text: String) -> String {
+        let fits = self.holds(|piled| piled.add_share(&text, NAMES)) && self.lays_out(&text);
+        if fits { text } else { brief(text) }
+    }
+
     /// Whether a text still fits, which takes its room.
     pub(crate) fn takes(&self, text: &str) -> bool {
         self.holds(|piled| piled.add(text)) && self.lays_out(text)
@@ -1366,6 +1399,31 @@ mod tests {
         ] {
             let mut row = RowTexts::new();
             assert_eq!(texts.map(|text| row.next(text).into_owned()), texts);
+        }
+    }
+
+    #[cfg(feature = "notices")]
+    #[test]
+    fn a_row_of_a_long_list_holds_everyday_texts_whole_and_ends_dense_ones_early() {
+        for part in [
+            "Mira Vale changed the price -> 4.20 (was 3.90). ",
+            "మానవులెల్లరును జన్మతః స్వతంత్రులును సమానులును ",
+            "လူတိုင်းသည် တူညီ လွတ်လပ်သော ဂုဏ်သိက္ခာဖြင့် ",
+            "मुझे हिन्दी में प्रश्न पूछने हैं ",
+            "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ ",
+            "มนุษย์ทั้งหลายเกิดมามีอิสระ ",
+            "Người dùng đã thay đổi giá. ",
+            "漢字。",
+        ] {
+            let sentence: String = part.chars().cycle().take(200).collect();
+            let room = Room::of_row();
+            assert_eq!(room.row_text(sentence.clone()), sentence, "{part}");
+            assert_eq!(room.row_text(sentence.clone()), sentence, "{part}");
+        }
+        for part in ["క్ష్మ్యై", "ကြွေ့ှို့", "a\u{301}\u{323}\u{308} "]
+        {
+            let shown = Room::of_row().row_text(part.repeat(10));
+            assert!(shown.ends_with('…'), "{part}: {shown}");
         }
     }
 
