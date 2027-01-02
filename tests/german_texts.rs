@@ -437,6 +437,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
+        ("talks.channels.unread", &["Board"]),
         ("diagram.view.flowchart", &["Order"]),
         ("viewers.json-tree.open", &["Order"]),
         ("document.viewer.search", &["Nothing loads by itself."]),
