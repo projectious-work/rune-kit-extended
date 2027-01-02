@@ -9,6 +9,8 @@ use rune_kit::Kit;
 use super::AlgorithmMessages;
 #[cfg(feature = "assistant")]
 use super::AssistantMessages;
+#[cfg(feature = "patterns")]
+use super::AttachmentMessages;
 #[cfg(feature = "bibliography")]
 use super::BibliographyMessages;
 #[cfg(feature = "biology")]
@@ -116,6 +118,8 @@ macro_rules! german_texts {
 
 #[cfg(feature = "assistant")]
 mod assistant;
+#[cfg(feature = "patterns")]
+mod attachments;
 #[cfg(feature = "bibliography")]
 mod bibliography;
 #[cfg(feature = "biology")]
@@ -248,6 +252,7 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(MailMessages::german());
     #[cfg(feature = "patterns")]
     let kit = kit
+        .with_ext(AttachmentMessages::german())
         .with_ext(PeopleMessages::german())
         .with_ext(SourceMessages::german())
         .with_ext(NotationMessages::german())

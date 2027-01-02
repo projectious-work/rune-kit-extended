@@ -15,6 +15,7 @@ use rune::{Tx, TxHandler};
 
 mod access;
 mod action_approval;
+mod attachments;
 mod banner;
 mod breadcrumbs;
 #[cfg(any(
@@ -55,6 +56,9 @@ pub use access::{Access, AccessList, AccessState, AccessSummary};
 #[cfg(feature = "stories")]
 pub(super) use action_approval::story_approval;
 pub use action_approval::{ActionApproval, ActionDecision, ApprovalState};
+#[cfg(feature = "stories")]
+pub(super) use attachments::story_attachments;
+pub use attachments::{AttachmentEvent, AttachmentStrip};
 pub use breadcrumbs::{BreadcrumbEvent, Breadcrumbs, Crumb};
 pub use command_palette::{
     Command, CommandPalette, CommandPaletteEvent, CommandPaletteState, rank,
