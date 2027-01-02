@@ -29,3 +29,4 @@ mod places;
 mod shared_changes;
 mod together;
 mod writing_together;
+mod version_history;
