@@ -7,9 +7,12 @@ use rune_kit_extended::model::drawing::{
     Spacing, State, Stroke, Tip, Tone, Transition, Type, Weight,
 };
 use rune_kit_extended::model::time::Zone;
-use rune_kit_extended::rune::{Color, Key};
+use rune_kit_extended::rune::{Color, Cx, El, Env, Key, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::export::Exportable;
+use rune_kit_extended::view::export::{
+    ExportFailure, ExportFile, ExportFormat, ExportState, Exportable, Exporter,
+};
+use rune_kit_extended::view::graph::{DrawingState, DrawingView};
 use rune_kit_extended::view::messages::{DrawingMessages, german};
 use rune_kit_extended::view::tokens::ChartTokens;
 
@@ -443,6 +446,21 @@ fn drw023_the_drawing_is_a_list_with_a_sentence() {
     assert!(window::heard(&mut rt).contains("Some boxes of the application."));
 }
 
+/// `DRW-023`: of a drawing that is larger than the window only what is in view.
+#[test]
+fn drw023_the_list_has_the_parts_in_view() {
+    let mut rt = window::open(Boxes::grid(6_000.0, 4_000.0), (900.0, 600.0));
+    let entries = window::entries(&mut rt);
+    assert!(
+        entries.iter().any(|entry| entry.contains("first")),
+        "{entries:?}"
+    );
+    assert!(
+        !entries.iter().any(|entry| entry.contains("last")),
+        "{entries:?}"
+    );
+}
+
 /// `DRW-024`: the zoom stays with a new picture of another size, the selection if its part is there.
 #[test]
 fn drw024_a_new_picture_keeps_the_zoom_and_the_selection() {
@@ -502,6 +520,56 @@ fn drw025_the_list_of_parts_is_exported() {
 }
 
 /// Words that end in "ab", with no places given.
+/// A drawing with the export of `chart-export@v1`.
+struct Desk {
+    state: DrawingState,
+    export: ExportState,
+    files: Vec<Result<ExportFile, ExportFailure>>,
+    kit: Kit,
+}
+
+fn desk(app: &Desk, _: &mut Cx<Desk>) -> El {
+    let view = DrawingView::new("Lesson", |s: &Desk| &s.state, |s: &mut Desk| &mut s.state)
+        .build(app, &app.kit);
+    let exporter = Exporter::new(|s: &Desk| &s.export, |s: &mut Desk| &mut s.export)
+        .formats(&[ExportFormat::Svg])
+        .on_file(|s: &mut Desk, file, _| s.files.push(file));
+    let view = exporter.attach(app, &app.kit, "out", |s: &Desk| &s.state, view);
+    let page = col().w_full().h_full().child(view);
+    let layers = exporter.layer(app).into_iter();
+    layers.fold(page, |page, layer| page.child(layer))
+}
+
+/// `DRW-025`: the drawing itself is exported, here as an SVG file, which names its words (`CHE-041`).
+#[test]
+fn drw025_the_drawing_is_exported() {
+    let app = Desk {
+        state: DrawingState::new("d", ends_in_ab()),
+        export: ExportState::new("export"),
+        files: Vec::new(),
+        kit: Kit::neutral(false),
+    };
+    let mut rt = Runtime::new(app, desk, (900.0, 600.0), Env::new(false, 1.0));
+    support::settle(&mut rt);
+    support::click(&mut rt, "out/export-trigger");
+    let all = rt.elements().into_iter().filter_map(|e| e.key);
+    let item = all
+        .map(|key| key.to_string())
+        .find(|key| key.starts_with("out/export") && key.ends_with("svg"));
+    support::click(&mut rt, &item.expect("SVG in the menu"));
+    for _ in 0..4 {
+        support::settle(&mut rt);
+    }
+    let [Ok(file)] = &rt.state.files[..] else {
+        panic!("{:?}", rt.state.files)
+    };
+    let text = String::from_utf8(file.bytes.clone()).unwrap();
+    assert!(text.contains("<svg"));
+    for name in ["Zero", "One", "Two"] {
+        assert!(text.contains(name), "{name} is missing");
+    }
+}
+
 fn ends_in_ab() -> Automaton {
     let states = vec![
         State::new("q0", "Zero").start(),
@@ -986,7 +1054,11 @@ fn drw042_a_transition_that_can_fire_is_filled() {
 fn drw034_journey_1_a_word_is_read() {
     let mut run = ends_in_ab();
     let mut rt = window::open(run.clone(), (900.0, 600.0));
-    let before = window::entries(&mut rt);
+    let looks = |run: &Automaton| {
+        let drawing = drawn(run);
+        ["q0", "q2"].map(|name| pen::look(&drawing, area(&drawing, name)))
+    };
+    let before = looks(&run);
     for symbol in ["a", "a", "b"] {
         assert!(run.step(symbol));
         rt.state.state.set_picture(run.clone());
@@ -994,8 +1066,12 @@ fn drw034_journey_1_a_word_is_read() {
     }
     assert!(run.accepts());
     assert_eq!(active(&run), ["q2"]);
-    let after = window::entries(&mut rt);
-    assert_ne!(before, after, "nobody hears which state is active");
+    let after = looks(&run);
+    assert!(
+        before[0] != after[0] && before[1] != after[1],
+        "the active state does not show"
+    );
+    assert!(whole(&rt, &["q0", "q1", "q2"]));
 }
 
 /// DJ2: without a mouse: walk through the net, hear each part, and fire with Enter.

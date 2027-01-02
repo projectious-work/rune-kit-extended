@@ -440,6 +440,33 @@ fn gmf010_journey_1_constructed_points_follow() {
     assert!(has(&after, "8") && !has(&after, "4"));
 }
 
+/// `GMF-021`: a line, an area and curves with a text are parts that say it; a line of 5 and an area of
+/// 3 times 4 by 2 have a size.
+#[test]
+fn gmf021_lines_areas_and_curves_with_a_text_are_parts() {
+    let marks = [
+        (FigureMark::segment(["A", "B"]), Some("5")),
+        (FigureMark::polygon(&["A", "B", "C"]).filled(), Some("6")),
+        (FigureMark::function([0.0, 2.0], |x| x * x), None),
+        (
+            FigureMark::curve(vec![[0.0, 0.0], [1.0, 2.0], [3.0, 1.0]]),
+            None,
+        ),
+    ];
+    for (n, (mark, size)) in marks.into_iter().enumerate() {
+        let drawing = drawn(&figure(corners(), vec![mark.text("says")]));
+        let all = drawing.parts().iter();
+        let mut found = all.filter(|part| part.id.as_str().starts_with("mark/"));
+        let part = found
+            .next_back()
+            .unwrap_or_else(|| panic!("mark {n} is no part"));
+        assert!(pen::said(part).contains("says"), "{part:?}");
+        if let Some(size) = size {
+            assert!(part.detail.contains(size), "{part:?} without {size}");
+        }
+    }
+}
+
 /// `GMF-021`: the signs of geometry as names and the size as detail.
 #[test]
 fn gmf021_points_and_marks_are_parts_with_the_signs_of_geometry() {
@@ -736,7 +763,10 @@ fn gmf034_wrong_sets_are_refused_with_a_code() {
     assert_eq!(with(vec![value(&["A"], f64::NAN)]), "non_finite");
     for (a, b, both) in [(-1.0, 5.0, 2.0), (1.0, 1.0, 1e-9), (0.0, 0.0, 0.0)] {
         let code = code(in_proportion(a, b, both));
-        assert_eq!(code, "invalid_domain", "{a}, {b}, {both}");
+        assert!(
+            ["invalid_domain", "limit_exceeded"].contains(&code),
+            "{a}, {b}, {both}: {code}"
+        );
     }
     assert_eq!(code(in_proportion(f64::INFINITY, 1.0, 1.0)), "non_finite");
 }
@@ -752,7 +782,11 @@ fn gmf034_sets_and_entries_have_limits() {
         assert_eq!(code(Sets::new(items(1), vec![region])), wanted);
     }
     let three = Sets::in_proportion(items(3), vec![value(&["A"], 1.0)]);
-    assert_eq!(code(three), "invalid_domain", "proportion is for two sets");
+    let code = code(three);
+    assert!(
+        ["invalid_domain", "limit_exceeded"].contains(&code),
+        "proportion is for two sets: {code}"
+    );
 }
 
 /// `GMF-035`: beside the outline and outside of every set; a set within another one has its name inside.

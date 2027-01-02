@@ -85,7 +85,11 @@ fn cir010_a_gate_is_known_as_soon_as_its_inputs_decide() {
     }
     assert_eq!(GateKind::Not.output([None]), None);
     for kind in GateKind::ALL {
-        let negated = [GateKind::Nand, GateKind::Nor, GateKind::Xnor, GateKind::Not];
+        // The contract does not say what the sign for it is at a NOT.
+        if matches!(kind, GateKind::Not) {
+            continue;
+        }
+        let negated = [GateKind::Nand, GateKind::Nor, GateKind::Xnor];
         assert_eq!(kind.is_negated(), negated.contains(&kind), "{kind:?}");
     }
 }
@@ -323,12 +327,9 @@ fn cir020_every_input_and_output_is_joined() {
     }
 }
 
-/// `CIR-020`: two wires of the tree are two signals, so they have no piece in common.
-#[test]
-fn cir020_two_signals_share_no_piece_of_a_line() {
-    let wires = wires(&drawn(&tree()));
-    assert!(wires.len() >= 8, "five inputs and three gates");
-    let shared = |a: [Point; 2], b: [Point; 2], axis: usize| {
+/// Whether two level or two upright pieces lie on each other.
+fn share(a: [Point; 2], b: [Point; 2]) -> bool {
+    [0, 1].into_iter().any(|axis: usize| {
         let across = 1 - axis;
         let flat = [a[0], a[1], b[0], b[1]]
             .iter()
@@ -336,16 +337,79 @@ fn cir020_two_signals_share_no_piece_of_a_line() {
         let low = a[0][axis].min(a[1][axis]).max(b[0][axis].min(b[1][axis]));
         let high = a[0][axis].max(a[1][axis]).min(b[0][axis].max(b[1][axis]));
         flat && high - low > 1.0
-    };
+    })
+}
+
+fn assert_no_piece_in_common(one: &[Point], other: &[Point]) {
+    for a in one.windows(2) {
+        for b in other.windows(2) {
+            let (a, b) = ([a[0], a[1]], [b[0], b[1]]);
+            assert!(!share(a, b), "{a:?} and {b:?} lie on each other");
+        }
+    }
+}
+
+/// `CIR-020`: two wires of the tree are two signals, so they have no piece in common.
+#[test]
+fn cir020_two_signals_share_no_piece_of_a_line() {
+    let wires = wires(&drawn(&tree()));
+    assert!(wires.len() >= 8, "five inputs and three gates");
     for (n, one) in wires.iter().enumerate() {
         for other in &wires[n + 1..] {
-            for a in one.windows(2) {
-                for b in other.windows(2) {
-                    let (a, b) = ([a[0], a[1]], [b[0], b[1]]);
-                    assert!(
-                        !shared(a, b, 0) && !shared(a, b, 1),
-                        "{a:?} and {b:?} lie on each other"
-                    );
+            assert_no_piece_in_common(one, other);
+        }
+    }
+}
+
+/// The part that each wire gets its signal from: the one at whose right side it ends (a small circle there may
+/// stand outside of its area), or that of the wire that it branches off from.
+fn sources(drawing: &Drawing, wires: &[Vec<Point>]) -> Vec<Option<usize>> {
+    let ends = |wire: &[Point]| [wire[0], wire[wire.len() - 1]];
+    let at_part = |end: Point, by: f32| {
+        let holds = |rect| pen::holds(pen::grown(rect, by), end);
+        drawing.parts().iter().position(|p| holds(p.area.bounds()))
+    };
+    let gives = |end: Point| {
+        let right = |n: &usize| end[0] > pen::middle(drawing.parts()[*n].area.bounds())[0];
+        at_part(end, 12.0).filter(right)
+    };
+    let mut all: Vec<_> = wires
+        .iter()
+        .map(|wire| ends(wire).into_iter().find_map(gives))
+        .collect();
+    for _ in wires {
+        for (n, wire) in wires.iter().enumerate() {
+            if all[n].is_none() {
+                let free = ends(wire)
+                    .into_iter()
+                    .filter(|end| at_part(*end, 2.0).is_none());
+                all[n] = free
+                    .flat_map(|end| (0..wires.len()).map(move |other| (end, other)))
+                    .filter(|(end, other)| *other != n && pen::away(*end, &wires[*other]) < 0.5)
+                    .find_map(|(_, other)| all[other]);
+            }
+        }
+    }
+    all
+}
+
+/// `CIR-020`: signals with several goals, and two that feed back into each other.
+#[test]
+fn cir020_signals_that_branch_or_feed_back_share_no_piece() {
+    for (logic, signals) in [(adder(), 4), (latch(), 4)] {
+        let drawing = drawn(&logic);
+        let wires = wires(&drawing);
+        let sources = sources(&drawing, &wires);
+        let mut known: Vec<_> = sources.iter().flatten().collect();
+        known.sort_unstable();
+        known.dedup();
+        assert_eq!(known.len(), signals, "not every signal has a wire");
+        for (n, one) in wires.iter().enumerate() {
+            for (other, points) in wires.iter().enumerate().skip(n + 1) {
+                if let (Some(a), Some(b)) = (sources[n], sources[other])
+                    && a != b
+                {
+                    assert_no_piece_in_common(one, points);
                 }
             }
         }
@@ -443,12 +507,22 @@ fn cir030_each_part_is_read_out() {
     pen::assert_german(&logic);
     let drawing = drawn(&logic);
     let both = said(part(&drawing, "both"));
-    assert!(
-        both.contains('1') && both.contains('A') && both.contains('B'),
-        "{both:?}"
-    );
+    assert!(both.contains('1'), "{both:?}");
     assert_ne!(both, said(part(&drawing, "sum")));
     assert!(said(part(&drawing, "a")).contains('A'));
+    // Names that no kind of a gate contains.
+    let all = vec![
+        LogicPart::input("a", "Xaver"),
+        LogicPart::input("b", "Yvonne"),
+        LogicPart::gate("g", GateKind::And, ["a", "b"]),
+    ];
+    let drawing = drawn(&Logic::new(all).unwrap());
+    let words = said(part(&drawing, "g"));
+    assert!(
+        words.contains("Xaver") && words.contains("Yvonne"),
+        "{words:?}"
+    );
+    assert!(said(part(&drawing, "a")).contains("Xaver"));
     let mut kinds = Vec::new();
     for kind in GateKind::ALL {
         let gate = LogicPart::gate("g", kind, ["in"]);
@@ -461,9 +535,12 @@ fn cir030_each_part_is_read_out() {
         kinds.push(name);
     }
     let named = LogicPart::gate("g", GateKind::And, ["in"]).named("Carry");
-    let logic = Logic::new(vec![LogicPart::input("in", "In"), named]).unwrap();
+    let logic = Logic::new(vec![LogicPart::input("in", "Xaver"), named]).unwrap();
     let words = said(part(&drawn(&logic), "g"));
-    assert!(words.contains("Carry") && words.contains("In"), "{words:?}");
+    assert!(
+        words.contains("Carry") && words.contains("Xaver"),
+        "{words:?}"
+    );
 }
 
 fn resistor(name: &str, from: GridPoint, to: GridPoint) -> CircuitPart {

@@ -254,6 +254,29 @@ fn qci020_a_wire_knows_what_it_carries() {
     assert_eq!(circuit.carries(&id("none"), 0), None);
 }
 
+/// `QCI-020`: a result that goes to another wire makes no bits of the measured one.
+#[test]
+fn qci020_a_result_that_goes_elsewhere_leaves_no_bits_on_the_wire() {
+    let carries = |measure: QuantumStep| {
+        let wires = vec![
+            QuantumWire::qubit("q", "Q"),
+            QuantumWire::bit("c", "C"),
+            QuantumWire::qubit("r", "R"),
+        ];
+        let steps = vec![
+            measure,
+            QuantumStep::slice("s", "1"),
+            gate("y", &["r"]),
+            gate("z", &["r"]),
+        ];
+        let circuit = circuit(wires, steps);
+        circuit.carries(&id("q"), column(&circuit, "z"))
+    };
+    let measure = || QuantumStep::measure("m", ["q"]);
+    assert_eq!(carries(measure()), Some(Carries::Bits));
+    assert_ne!(carries(measure().into_bit("c")), Some(Carries::Bits));
+}
+
 /// `QCI-020`: one line, two lines and none.
 #[test]
 fn qci020_journey_1_wires_have_as_many_lines_as_they_need() {
@@ -655,7 +678,8 @@ fn qci040_journey_2_wires_and_steps_say_what_they_are() {
     assert_ne!(words("a"), words("b"), "the columns are not told");
 }
 
-/// `QCI-040`: two wires that are both called Q, each with the same gate in the same column.
+/// `QCI-040`: two wires that are both called Q, each with the same gate in the same column. The contract does
+/// not say whether the numbers begin at 0 or at 1.
 #[test]
 fn qci040_wires_with_the_same_name_are_told_by_their_number() {
     let wires = vec![QuantumWire::qubit("a", "Q"), QuantumWire::qubit("b", "Q")];
@@ -667,12 +691,10 @@ fn qci040_wires_with_the_same_name_are_told_by_their_number() {
     let words = |name: &str| said(pen::part(&drawing, name));
     assert_ne!(words("a"), words("b"));
     assert_ne!(words("g"), words("h"));
-    assert!(
-        words("a").contains('1') && words("b").contains('2'),
-        "{}",
-        words("b")
-    );
-    assert!(words("h").contains('2'), "{}", words("h"));
+    for name in ["a", "b"] {
+        let words = words(name);
+        assert!(words.contains(|c: char| c.is_ascii_digit()), "{words}");
+    }
 }
 
 /// `QCI-041`: in the middle of a gate, then on the wire halfway to the next one.

@@ -646,6 +646,50 @@ fn fey030_every_part_is_reached_by_keyboard() {
     assert!(window::line_below(&rt).contains("gam"));
 }
 
+/// A line with a name, one across the place `across` of it, and many more far below. The place of the
+/// name from the middle of its line.
+fn name_beside(across: Option<Point>, lines: usize) -> (Point, Drawing) {
+    let mut vertices = vec![bare("A", 0.0, 0.0), bare("B", 4.0, 0.0)];
+    let mut all = vec![line("named", Particle::Scalar, "A", "B").named("gam")];
+    if let Some([x, y]) = across {
+        let (x, y) = (2.0 + x / STEP, y / STEP);
+        vertices.extend([bare("C", x - 0.3, y), bare("D", x + 0.3, y)]);
+        all.push(line("across", Particle::Scalar, "C", "D"));
+    }
+    let far = 20_u8;
+    vertices.extend(
+        (0..far).map(|n| bare(&format!("f{n}"), f32::from(n % 5), 12.0 + f32::from(n / 5))),
+    );
+    let pairs = (0..far).flat_map(|a| (a + 1..far).map(move |b| (a, b)));
+    for (a, b) in pairs.take(lines - all.len()) {
+        let (from, to) = (format!("f{a}"), format!("f{b}"));
+        all.push(line(&format!("{from}-{to}"), Particle::Scalar, &from, &to));
+    }
+    assert_eq!(all.len(), lines);
+    let drawing = drawn(&diagram(vertices, all));
+    let middle = pen::middle(pen::bounds(&way(&drawing, "named")));
+    let name = pen::middle(pen::text(&drawing, "gam"));
+    ([name[0] - middle[0], name[1] - middle[1]], drawing)
+}
+
+/// `FEY-027`: a line across the first place of a name sends it to another one. Above 150 lines it stays at
+/// the first.
+#[test]
+fn fey027_a_name_gives_way_up_to_150_lines() {
+    let (first, _) = name_beside(None, 151);
+    let (stays, _) = name_beside(Some(first), 151);
+    assert!(pen::distance(first, stays) < 0.5, "{first:?}, {stays:?}");
+    let (moved, drawing) = name_beside(Some(first), 150);
+    assert!(pen::distance(first, moved) > 1.0, "it does not give way");
+    let name = pen::text(&drawing, "gam");
+    for line in ["named", "across"] {
+        assert!(
+            !pen::enters(&way(&drawing, line), name),
+            "{line} is covered"
+        );
+    }
+}
+
 /// `FEY-032`: with formulas, a voice says what `math_line_words` of `math-typesetting@v1` says.
 #[test]
 fn fey032_journey_3_names_are_read_as_formulas() {

@@ -77,8 +77,31 @@ fn largest(count: usize) -> Vec<TreeItem> {
         .collect()
 }
 
-/// `MMP-010`, MJ2.1: circles keep apart, and the line between two circles that belong together, in the
-/// middle of their bar, meets no other circle.
+/// Half the width of a bar, measured across its middle in steps of a quarter of a point, so never more than
+/// it is.
+fn half_width(drawing: &Drawing, [from, to]: [[f32; 2]; 2], ends: [f32; 2]) -> f32 {
+    let long = pen::distance(from, to);
+    let along = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    let middle = f32::midpoint(ends[0], long - ends[1]) + 0.013;
+    let at = |across: f32| {
+        [
+            from[0] + along[0] * middle - along[1] * across,
+            from[1] + along[1] * middle + along[0] * across,
+        ]
+    };
+    let shape = pen::shape_around(drawing, at(0.0));
+    let within = |way: f32| {
+        (1_u8..80)
+            .map(|n| f32::from(n) * 0.25)
+            .take_while(|by| pen::inside(at(by * way), &shape))
+            .last()
+            .unwrap_or(0.0)
+    };
+    within(1.0).min(within(-1.0))
+}
+
+/// `MMP-010`, MJ2.1: circles keep apart, and the bar between two circles that belong together meets no
+/// other circle.
 #[test]
 fn mmp010_no_concept_touches_another_or_a_foreign_bar() {
     let star: Vec<_> = std::iter::once(TreeItem::new("m", "m"))
@@ -96,11 +119,13 @@ fn mmp010_no_concept_touches_another_or_a_foreign_bar() {
                 assert!(gap > 0.0, "{} touches {}: {gap}", one.id(), other.id());
             }
             let Some(above) = one.parent() else { continue };
-            let bar = [*at, circle(&drawing, above.as_str()).0];
+            let (top, wide) = circle(&drawing, above.as_str());
+            let bar = [*at, top];
+            let half = half_width(&drawing, bar, [*radius, wide]);
             for (other, (place, size)) in &all {
                 if other.id() != one.id() && other.id() != above {
                     assert!(
-                        pen::away(*place, &bar) > *size,
+                        pen::away(*place, &bar) > *size + half,
                         "the bar of {} touches {}",
                         one.id(),
                         other.id()

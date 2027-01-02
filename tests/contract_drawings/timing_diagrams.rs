@@ -202,7 +202,8 @@ fn tmd020_parts_say_their_levels_and_times() {
     pen::assert_german(&made(true));
 }
 
-/// `TMD-020`: one step takes 100 units, so that no time is mistaken for the number of what is left out.
+/// `TMD-020`: one step takes 100 units, so that no time is mistaken for the number of what is left out. Read
+/// as: twelve levels are said, and of more than that all others are left out.
 #[test]
 fn tmd020_more_than_twelve_levels_say_how_many_are_left_out() {
     for (levels, left) in [(13, 1.0), (15, 3.0), (40, 28.0)] {
@@ -598,6 +599,56 @@ fn tmd040_the_signs_of_wavejson_are_levels() {
         wide("signal-1/1") > 1.5 * wide("signal-1/2"),
         "two steps and one"
     );
+}
+
+/// `TMD-040`: p, n, P and N are clocks of one step for each sign, the large ones with arrows.
+#[test]
+fn tmd040_the_signs_of_clocks_are_read() {
+    let of = |wave: &str| {
+        let text = format!("{{signal: [{{name: 's', wave: '{wave}'}}]}}");
+        drawn(&self::wave(&text))
+    };
+    let (rising, falling) = (
+        || Clock::rising(3).period(1.0),
+        Clock::falling(3).period(1.0),
+    );
+    for (wave, clock) in [
+        ("p..", rising()),
+        ("n..", falling),
+        ("P..", rising().arrows()),
+        ("N..", falling.arrows()),
+    ] {
+        let signal = TimingSignal::new("signal-1", "s").clock(clock);
+        let wanted = drawn(&one(signal).unwrap());
+        let words = |drawing: &Drawing| said(pen::part(drawing, "signal-1"));
+        assert_eq!(words(&of(wave)), words(&wanted), "{wave}");
+    }
+    let looks = ["p..", "n..", "P..", "N.."].map(|wave| format!("{:?}", of(wave).marks()));
+    for (n, look) in looks.iter().enumerate() {
+        assert!(!looks[n + 1..].contains(look), "two clocks look alike");
+    }
+}
+
+/// `TMD-040` with `[wavejson]`: tick and tock count from the number that they give, and a scale of two makes each
+/// step twice as wide.
+#[test]
+fn tmd040_numbers_of_steps_and_their_width_are_read() {
+    let of = |more: &str| {
+        let text = format!("{{signal: [{{name: 's', wave: '=.'}}]{more}}}");
+        drawn(&self::wave(&text))
+    };
+    let plain = of("");
+    for more in [", head: {tick: 70}", ", head: {tock: 70}"] {
+        let drawing = of(more);
+        for number in ["70", "71"] {
+            assert!(pen::shows(&drawing, number), "no {number} with {more}");
+            assert!(!pen::shows(&plain, number));
+        }
+    }
+    let wide = |drawing: &Drawing| area(drawing, "signal-1/1")[2];
+    let double = of(", config: {hscale: 2}");
+    let times = wide(&double) / wide(&plain);
+    assert!((times - 2.0).abs() < 0.3, "{times} times as wide");
 }
 
 /// `TMD-040`: a gap takes its step and can be seen.
