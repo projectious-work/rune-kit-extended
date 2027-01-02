@@ -44,7 +44,8 @@ It needs the tools that `scripts/build-web.sh` checks for.
   finds links that lead nowhere.
 - Label planned behavior as planned.
 - Change milestones in `roadmap.yaml` in the repository root. The roadmap page is
-  rendered from it.
+  rendered from it. Each item there, except a phase, needs a `topic` from the list `topics`: the group in which
+  the page shows it. Without one the build fails.
 
 ## Update the theme
 

@@ -1,17 +1,19 @@
-# Notations may use the shared base of the library
+# The new parts of version 1.1.0 get their place
 
 ## In short
 
-This is the building plan of the library. Chess, chemistry, formulas and references may now use the small base that all other areas use
-already. This lets every notation speak the same language with the editor beside it. Nothing else changes.
+This is the building plan of the library. It gets a place for marks on every view, an editor for LaTeX, commands from other programs, a
+mailbox, conversations, and an editor for rules. Nothing changes for an application that turns none of them on.
 
 ## What changes
 
 | Topic | Before | After |
 |---|---|---|
-| Chess, chemistry, formulas, references | Stood alone | Use the shared base, such as the type for a suggestion |
-| Algorithms and references | Did not know formulas | Use formulas where an application has them turned on |
-| All other parts | As planned in version 7 | The same |
+| Marks, LaTeX, commands, mailbox, conversations, rules | No place in the plan | For each, a part that computes and one that draws |
+| Conditions in forms | Only together with tables | A part of their own |
+| Commands from scripts and agents | No way in | A separate package opens the door; the library opens no connection |
+| Sound and gamepads for games | None | A separate package |
+| All other parts | As planned in version 8 | The same |
 
 ## What it looks like
 
@@ -21,7 +23,7 @@ already. This lets every notation speak the same language with the editor beside
 
 | Point | What it means |
 |---|---|
-| One base for all notations | The alternative, a copy of the same types in each area, would need a translation in every application. |
+| Separate packages for commands and for sound | Inside the library, every application would get code that opens connections or runs a thread. |
 
 ## Promises
 
@@ -29,11 +31,12 @@ already. This lets every notation speak the same language with the editor beside
 |---|---|
 | Nobody gets a part that is not turned on. | `RKA-007`, `RKA-008` |
 | No area uses another one in a circle. | `RKA-005` |
+| Only one package reaches sound and gamepads. | `RKA-105` |
 
 ## The contract in prose
 
 The library has one place for each area. Whatever computes stands apart from whatever draws, so that it can be tested in seconds. Each
-area may use only what the plan names. The base holds small types that all areas share, and is always part of the library.
+area may use only what the plan names.
 
-With this version the notations use the base for their suggestions, examples and mistakes. An application passes them to the editor as they
-are.
+With this version the rules for messages, commands, marks and conditions stand in the library, where they can be tested without a window. The
+network, the files and the programs behind them stay with the application or with a package of their own.

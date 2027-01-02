@@ -424,8 +424,9 @@ impl fmt::Debug for Condition {
     }
 }
 
-/// The description of one field.
+/// The description of one field. Build it with [`FieldSpec::new`]; it can get more fields later.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct FieldSpec {
     /// Its identity.
     pub id: Id,

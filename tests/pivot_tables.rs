@@ -963,6 +963,34 @@ fn tcw021_a_column_of_values_keeps_its_width_while_others_come() {
     assert_eq!(place(&rt, "sales/measure/2")[2], before[2][2]);
 }
 
+/// The cursor names a header by the number of its column, so the header is called the same, also
+/// beside a column with another width.
+#[test]
+fn tcw021_the_headers_of_columns_keep_their_names() {
+    let mut rt = run(app());
+    let named = |rt: &Runtime<App>| {
+        let all = rt.elements();
+        let keys = all.iter().filter_map(|e| e.key.as_deref());
+        let keys = keys.filter(|k| k.starts_with("sales/column/0/"));
+        keys.map(str::to_owned).collect::<Vec<_>>()
+    };
+    let before = named(&rt);
+    assert!(before.iter().any(|k| k == "sales/column/0/1"), "{before:?}");
+    let all = rt.elements();
+    let edge = all
+        .iter()
+        .find(|e| e.key.as_deref() == Some("sales/edge/value/0"));
+    let [x, y, w, h] = edge.unwrap().rect;
+    let (x, y) = (x + w / 2.0 - 1.0, y + h / 2.0);
+    rt.pointer_move(x, y);
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + 40.0, y);
+    rt.pointer_up(x + 40.0, y);
+    settle(&mut rt);
+    glide(&mut rt);
+    assert_eq!(named(&rt), before);
+}
+
 #[test]
 fn tcw015_wide_row_headers_leave_room_for_the_values() {
     let mut rt = run(app());
