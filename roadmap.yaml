@@ -1634,7 +1634,7 @@ groups:
         status: planned
         target: "v1.2.0"
         kind: phase
-        dependencies: [E13, F-159, F-160, F-162]
+        dependencies: [E13, F-159, F-160, F-162, F-178]
       - id: F-159
         title: Marks in every view
         summary: Users mark anything with numbered pins, circles, underlines, highlights and frames, and comment on the marks; all marks have one storage format.
@@ -1656,6 +1656,13 @@ groups:
         status: planned
         target: "v1.2.0"
         dependencies: [F-150]
+      - id: F-178
+        title: Review mode
+        summary: Users point at anything, circle it and comment by speaking or typing, and save all findings with pictures and context as one ZIP file on their device.
+        topic: workspaces
+        status: planned
+        target: "v1.2.0"
+        dependencies: [F-121, F-159]
   - id: e16-outside-control
     title: E16 Control from outside
     items:
