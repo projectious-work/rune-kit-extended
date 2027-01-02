@@ -1,46 +1,92 @@
-# Interface catalog of form-designer (feature v1). Additive to the catalog of the architecture.
+# Interface catalog of form-designer (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v8/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+features = ["patterns", "form-designer"]
 
 [model]
-module = "model.form"
-feature = "form-designer"
-FormDesign = ["new(title, pages) -> Result", "empty(title)", "title()", "pages()", "sections()", "parts()", "fields()", "field(id)", "node(id)", "new_id(stem)", "apply(DesignChange) -> Result<DesignChange, ModelError>", "answered(&change, &answers) -> Vec<AnsweredField>", "place_of(id)", "next_place(id, forward)", "problems() -> Vec<DesignProblem>", "facts_for(id) -> Vec<FactField>", "form_parts()", "form_state() -> Result<FormState, ModelError>", "layout() -> FormLayout", "to_json()", "from_json(text) -> Result<FormDesign, ModelError>"]
-parts = ["DesignPage", "DesignSection", "DesignPart::{Field, Group}", "DesignField", "DesignGroup", "DesignOption", "DesignNode", "DesignPlace"]
-DesignKind = ["Text", "Lines", "Email", "Number", "Date", "Flag", "Choice", "List", "Other(String)"]
-DesignChange = ["Titled(String)", "Inserted { node, to }", "Removed(Id)", "Moved { id, to }", "Edited(DesignNode)"]
-AnsweredField = "AnsweredField { field, label, answers, harm }"
-AnswerHarm = ["Removed", "OtherKind", "OptionsGone(Vec<String>)", "Regrouped", "Stricter"]
-DesignFault = ["NoLabel", "NoOptions", "EmptyOption", "SameOption", "LimitUnread", "LimitsCrossed", "StartRefused", "Condition", "NewerSetting", "OtherKind", "EmptyGroup"]
-limits = { DESIGN_PARTS = 500, DESIGN_SECTIONS = 200, DESIGN_PAGES = 50, DESIGN_OPTIONS = 200, DESIGN_TEXT = 2000, DESIGN_BYTES = 2000000 }
+path = "model::form, feature form-designer; Id and ModelError in model::base; structs and enums can grow and are built with new"
+design = "FormDesign::new(title, pages: Vec<DesignPage>) -> Result<FormDesign, ModelError>; empty(title), one page with one empty section; title(), pages(), sections(), parts(), fields() in order, fields() with those of groups; field(&Id) -> Option<&DesignField>; node(&Id) -> Option<DesignNode>; PartialEq"
+page = "DesignPage::new(id, title, sections: Vec<DesignSection>); public id, title, sections"
+section = "DesignSection::new(id, title, parts: Vec<DesignPart>); public id, title, two_columns (false), parts"
+part = "DesignPart::{Field(DesignField), Group(DesignGroup)}, From both; id(), label()"
+group = "DesignGroup::new(id, label, item, fields: Vec<DesignField>), item is the name of one entry; public id, label, item, min (0), max (20), fields, shown_if"
+field = "DesignField::new(id, label, DesignKind); required(), help(text), limits(least, most), options(&[(id, label)]), shown_if(Conditions); public id, label, kind, help, required (false), least, most (texts, empty is no limit), options: Vec<DesignOption>, start: Option<FieldValue>, shown_if, wide (false)"
+option = "DesignOption::new(id, label); public id, label"
+kind = "DesignKind::{Text, Lines, Email, Number, Date, Flag, Choice, List, Other(String)}; ALL without Other; name() -> text, lines, email, number, date, flag, choice, list; has_options() for Choice and List; has_limits() for Text and Lines (length), Number and Date (value)"
+node = "DesignNode::{Page(DesignPage), Section(DesignSection), Group(DesignGroup), Field(DesignField)}; id(), label()"
+new_id = "new_id(stem) -> Id, which begins with the stem and which the design never had; it stays the same until a change uses it"
+
+[changes]
+apply = "FormDesign::apply(DesignChange) -> Result<DesignChange, ModelError>, the change that undoes it"
+change = "DesignChange::{Titled(String), Inserted { node: DesignNode, to: DesignPlace }, Removed(Id), Moved { id, to }, Edited(DesignNode)}; Edited puts the node in place of the one with its identity"
+place = "DesignPlace::inside(Id, at): a section in a page, a field or group in a section, a field in a group; DesignPlace::page(at); public inside: Option<Id>, at, which counts what stands before it, without what is moved"
+places = "place_of(&Id) -> Option<DesignPlace>; next_place(&Id, forward: bool) -> Option<DesignPlace>, None at the end"
+errors = "ModelError::UnknownId { id } for what is not there or cannot hold what it is given; OutOfOrder { index } for a place behind the end; DuplicateId { id } and LimitExceeded { limit } as for new"
+answers = "answered(&DesignChange, &BTreeMap<Id, usize>) -> Vec<AnsweredField { field: Id, label, answers: usize, harm }>, only fields with answers"
+harm = "AnswerHarm::{Removed, OtherKind, OptionsGone(Vec<String>), Regrouped, Stricter}; loses_answers() is true for all but Stricter; OptionsGone names the labels; Regrouped is into a group or out of one; Stricter is required now, a narrower or new limit, or another kind that checks more"
+readable = "answers stay readable from Text, Lines, Email, Number or Date as Text or Lines, and between Choice and List; any other change of kind is OtherKind"
+
+[checks]
+problems = "problems() -> Vec<DesignProblem { at: Id, fault: DesignFault }>"
+fault = "DesignFault::{NoLabel, NoOptions, EmptyOption, SameOption, LimitUnread, LimitsCrossed, StartRefused, Condition, NewerSetting, OtherKind, EmptyGroup}; Condition also for a condition that is stored in a way this release cannot read"
+facts = "facts_for(&Id) -> Vec<FactField>, the fields that a condition of it may name: those before it, and in a group those before it in the same entry"
+form = "form_parts() -> Vec<FormPart>, form_state() -> Result<FormState, ModelError>, layout() -> FormLayout"
+
+[storage]
+format = "JSON (feature serde); to_json() -> String, from_json(&str) -> Result<FormDesign, ModelError>; what says nothing (false, an empty text, an empty list) is left out"
+design = '{"schema_version":1,"title":"T","next":7,"pages":[PAGE]}; next is the number for the next new identity'
+page = '{"id":"p","title":"T","sections":[SECTION]}; SECTION is {"id":"s","title":"T","columns":2,"parts":[PART]}; PART is FIELD or GROUP'
+field = '{"id":"f","kind":"text","label":"L","help":"H","required":true,"least":"1","most":"9","options":[{"id":"o","label":"O"}],"start":"o","shown_if":CONDITIONS,"wide":true}; start is a text, the identity of an option or true'
+group = '{"id":"g","kind":"group","label":"L","item":"I","min":0,"max":20,"fields":[FIELD],"shown_if":CONDITIONS}; CONDITIONS as in rule-editor@v1'
+unknown = "an entry of any object that is not named here, a kind that is not named here, and a value of another type or an unknown number for help, required, least, most, start, wide, columns, item, min, max or shown_if are kept"
+error = "ModelError::InvalidDomain for a text that is no design, also without id, kind or schema_version; DuplicateId { id } and LimitExceeded { limit } as for new"
+
+[limits]
+error = "ModelError::LimitExceeded { limit } with design_pages, design_sections, design_parts, design_options, design_text, form_rows or design_bytes; ModelError::DuplicateId { id } for an identity that occurs twice or holds a slash"
+DESIGN_PAGES = 50
+DESIGN_SECTIONS = 200
+DESIGN_PARTS = 500 # fields, those of groups included, and groups
+DESIGN_OPTIONS = 200 # of one field
+DESIGN_TEXT = 2000 # letters of one text or identity
+DESIGN_BYTES = 2000000 # of the stored design
+rows = "ROW_LIMIT: 500 entries of a group, and min is not above max (form_rows)"
 
 [form]
-module = "model.form"
-feature = "patterns"
-FormLayout = "FormLayout { pages }, FormPage { title, sections }, FormSection { title, parts, two_columns, wide }"
-FieldKind = ["Number"]
-Rule = ["Range(Option<Number>, Option<Number>)", "Days(Option<String>, Option<String>)"]
-FieldError = ["NotNumber", "TooSmall { min }", "TooLarge { max }", "TooEarly { first }", "TooLate { last }"]
-FieldSpec = ["start: Option<FieldValue>", "starts_with(FieldValue)"]
+path = "model::form, feature patterns"
+layout = "FormLayout::new(pages); FormPage::new(title, sections); FormSection::new(title, parts: Vec<Id>).two_columns(wide: Vec<Id>)"
+kind = "FieldKind::Number, whose value is a text with a point"
+rules = "Rule::Range(Option<Number>, Option<Number>), Rule::Days(Option<String>, Option<String>), limits included"
+errors = "FieldError::{NotNumber, TooSmall { min }, TooLarge { max }, TooEarly { first }, TooLate { last }}"
+start = "FieldSpec::starts_with(FieldValue); public start: Option<FieldValue>"
 
 [form_view]
-module = "view.patterns"
-feature = "patterns"
-Form = ["layout(&FormLayout)"]
-FormEdits = ["page()", "set_page(usize)"]
-keys = "<key>/next, <key>/back, <key>/page/<number>/section/<number>"
+path = "view::patterns, feature patterns"
+form = "Form::layout(&FormLayout); FormEdits::page() -> usize, set_page(usize), from 0"
+element_keys = "<key>/next, <key>/back, <key>/submit on the last page; <key>/page/<n>/section/<m>, from 0"
 
 [view]
-module = "view.patterns"
-feature = "form-designer"
-FormDesigner = "new(get, get_mut, design), answers(get), on_event(handler), build(state, kit), build_in(state, kit, layer)"
-FormDesignerState = ["new(key)", "chosen()", "choose(Option<Id>)", "shows_preview()", "show_preview(bool)"]
-FormDesignerEvent = ["Changed { change, joins, affected }", "Chosen(Option<Id>)", "ShowsPreview(bool)"]
-keys = "palette: <key>/add/<kind> and <key>/add/group; a part: <key>/part/<id>, its menu .../more; settings: <key>/settings/field/<setting>; condition: <key>/condition; preview: <key>/mode, <key>/preview"
+path = "view::patterns, feature form-designer"
+designer = "FormDesigner::new(get: Fn(&S) -> &FormDesignerState, get_mut, design: Fn(&S) -> &FormDesign); answers(Fn(&S) -> &BTreeMap<Id, usize>); on_event(Fn(&mut S, FormDesignerEvent, &mut Tx)); build(&S, &Kit) -> El; build_in(&S, &Kit, layer: &mut Vec<El>) -> El, which puts the question into the layer"
+state = "FormDesignerState::new(key); chosen() -> Option<&Id>, choose(Option<Id>), None is the form itself; shows_preview(), show_preview(bool)"
+event = "FormDesignerEvent::{Changed { change, joins, affected: Vec<AnsweredField> }, Chosen(Option<Id>), ShowsPreview(bool)}; with joins the application keeps the undo that it has"
+places = "a new part goes behind the chosen field or group, a field into a chosen group, either to the end of a chosen section or page, and to the end of the form without a choice; a section or page that is missing comes with it in the same change; a group for a field in a group goes behind that group"
+new_part = "the name of a new part is that of its kind; a new choice or list has two options"
+drop = "the upper half of a line is the place before it, the lower half the one behind it"
+keys = "on a part: Up and Down go to the part before and after, Alt with them moves it, Delete and Backspace remove it, Enter and a press choose it"
 
-[input_messages]
-type = "FormDesignerMessages"
-languages = ["English", "German"]
+[element_keys]
+identity = "<id> is the identity, with %25 for a percent sign and %2F for a slash"
+palette = "<key>/add/<name of the kind>, <key>/add/group"
+parts = "<key>/part/<id> has the focus and is carried; <key>/line/<id> is the whole line of a field or group; <key>/whole is the form itself; <key>/add-page, <key>/add-section/<page>"
+menu = "<key>/part/<id>/more opens it; its entries are <key>/part/<id>/more/<up | down | across | duplicate | remove>; across is into the nearest group or out of its own"
+settings = "<key>/settings-panel; <key>/settings/field/<name>/input with label, kind, help, required, least, most, wide, columns, item, min, max; <key>/start/field/start/input; a list opens with <field>/list-trigger and has <field>/list-option-<name of the kind or identity>, as in <key>/settings/field/kind/list-trigger"
+options = "<key>/settings/group/options/add, <key>/settings/group/options/row/<n>/<up | down | remove>, n from 1 for the options as they were when the field was chosen, then for each new one; its text is <key>/settings/field/options%2F<n>%2Flabel/input"
+condition = "<key>/condition is the key of the ConditionEditor of rule-editor@v1"
+question = "<key>/ask/keep, <key>/ask/go-on"
+preview = "<key>/mode with the names Design and Preview; <key>/width with Full width and Phone; <key>/preview is the key of the Form; <key>/preview-done after it is sent"
+
+[texts]
+type = "FormDesignerMessages in view::messages, English by default, German in german(kit)"
 
 [stories]
 ids = ["patterns.designer.default"]
