@@ -1,5 +1,7 @@
 //! `color-themes@v2`: the list of the themes, their `Kit`s and the notice.
 
+use std::collections::BTreeSet;
+
 use rune_kit_extended::model::grid::RowSource;
 use rune_kit_extended::rune::{Color, col};
 use rune_kit_extended::rune_kit::{
@@ -562,4 +564,23 @@ fn cth020_the_notice_names_every_family() {
     }
     assert!(small.contains("changed"), "that the colors were changed");
     assert!(small.contains("owner"), "that names belong to their owners");
+    let apart = ["connect", "affiliat", "associat", "endors", "relat"];
+    assert!(
+        apart.iter().any(|word| small.contains(word)),
+        "that no connection to the owners exists"
+    );
+    // The full text stands once for each copyright of the MIT license.
+    let holders: BTreeSet<&str> = FAMILIES
+        .iter()
+        .filter(|f| !f[2].is_empty() && f[3] == "MIT")
+        .map(|f| f[4])
+        .collect();
+    let texts = words
+        .matches("Permission is hereby granted, free of charge, to any person obtaining a copy")
+        .count();
+    assert!(
+        texts >= holders.len(),
+        "{texts} texts for {} copyrights",
+        holders.len()
+    );
 }

@@ -1,6 +1,13 @@
 //! `notation-source@v1`: the pages of the gallery, each with its text beside the drawing.
 
+use rune_kit_extended::model::algorithm::Algorithm;
+use rune_kit_extended::model::bibliography::{Bibliography, BibliographyLimits};
+use rune_kit_extended::model::biology::{
+    Alignment, Membrane, Pedigree, Person, Phylogeny, Sex, Union,
+};
 use rune_kit_extended::model::chess::{ChessGame, ChessLimits};
+use rune_kit_extended::model::drawing::TimingDiagram;
+use rune_kit_extended::model::viewers::{JsonDocument, JsonLimits};
 use rune_kit_extended::rune::{Env, Key, Runtime, clipboard};
 use rune_kit_extended::view::messages::SourceMessages;
 
@@ -203,6 +210,162 @@ fn nts012_no_move_while_the_text_has_a_mistake() {
     let editor = game(&mut rt);
     write(&mut rt, &editor, "1. e4 *");
     write(&mut rt, &editor, "1. e4 zz");
+    let spoken = |rt: &Runtime<Gallery>| -> Vec<String> {
+        let all = rt.elements().into_iter();
+        all.filter_map(|e| e.text).collect()
+    };
+    let before = spoken(&rt);
+    let _ = rt.take_announcements();
     assert!(!play(&mut rt, &editor, ["e7", "e5"]));
     assert_eq!(text(&mut rt, &editor), "1. e4 zz");
+    let announced = !rt.take_announcements().is_empty();
+    assert!(
+        announced || spoken(&rt) != before,
+        "the page does not say that the move is taken back"
+    );
+}
+
+/// A notation on a page: how its text is known, another right text that names "Zebra", and a wrong one.
+struct Sample {
+    page: &'static str,
+    reads: fn(&str) -> bool,
+    right: String,
+    wrong: &'static str,
+}
+
+fn plain(page: &'static str, reads: fn(&str) -> bool, right: &str, wrong: &'static str) -> Sample {
+    let right = right.to_owned();
+    Sample {
+        page,
+        reads,
+        right,
+        wrong,
+    }
+}
+
+fn samples() -> Vec<Sample> {
+    let persons = vec![
+        Person::new("a", Sex::Male).named("Zebra"),
+        Person::new("b", Sex::Female).named("Yak"),
+        Person::new("c", Sex::Female).named("Xerus"),
+    ];
+    let family = Pedigree::new(
+        persons,
+        vec![Union::new("a", "b").children(["c"])],
+        Vec::new(),
+    );
+    vec![
+        plain(
+            "timing",
+            |t| TimingDiagram::from_wavejson(t).is_ok(),
+            r#"{ "signal": [ { "name": "Zebra", "wave": "01" } ] }"#,
+            "{",
+        ),
+        plain(
+            "phylogeny",
+            |t| Phylogeny::parse(t).is_ok(),
+            "((Zebra:1,Yak:2):1,Xerus:3);",
+            "((A",
+        ),
+        plain(
+            "alignment",
+            |t| Alignment::parse(t).is_ok(),
+            ">Zebra\nMKV-LA\n>Yak\nMKVILA",
+            ">one\nMKV\n>two\nMKVILA",
+        ),
+        plain(
+            "pedigree",
+            |t| Pedigree::read(t).is_ok(),
+            family.unwrap().write().trim_end(),
+            "",
+        ),
+        plain(
+            "json-tree",
+            |t| JsonDocument::parse(t, &JsonLimits::default()).is_ok(),
+            r#"{ "Zebra": 1, "Yak": 2 }"#,
+            "{",
+        ),
+        plain(
+            "algorithms",
+            |t| Algorithm::parse(t).is_ok(),
+            r"\begin{algorithmic} \State Zebra \end{algorithmic}",
+            r"\begin{algorithmic} \If{b \end{algorithmic}",
+        ),
+        plain("documents", |_| true, "# Zebra", ""),
+        plain("references", |_| true, "# Zebra", ""),
+    ]
+}
+
+/// Whether "Zebra" is said or shown by a part of the page that is not the editor.
+fn drawn(rt: &Runtime<Gallery>, editor: &str) -> bool {
+    let all = rt.elements();
+    let field = all
+        .iter()
+        .find(|e| e.key.as_deref() == Some(&format!("{editor}/text")));
+    let [left, top, width, height] = field.expect("the field").rect;
+    let within = format!("{editor}/");
+    all.iter().any(|e| {
+        let (x, y) = (e.rect[0] + e.rect[2] / 2.0, e.rect[1] + e.rect[3] / 2.0);
+        let inside = x >= left && x <= left + width && y >= top && y <= top + height;
+        let words = [&e.text, &e.accessible_name, &e.description];
+        let named = words.into_iter().flatten().any(|t| t.contains("Zebra"));
+        named && !inside && !e.path.contains(&within)
+    })
+}
+
+/// `NTS-010`, `NTS-011`, NJ1.1, NJ1.2: the drawing follows its text, and with a mistake the last one stays.
+#[test]
+fn nts010_the_drawing_follows_the_text() {
+    for sample in samples() {
+        let id = sample.page;
+        let mut rt = open(id);
+        let all = editors(&rt);
+        let editor = all
+            .into_iter()
+            .find(|e| (sample.reads)(&text(&mut rt, e)))
+            .unwrap_or_else(|| panic!("no such text on {id}"));
+        assert!(!drawn(&rt, &editor), "{id} begins with another drawing");
+        write(&mut rt, &editor, &sample.right);
+        assert_eq!(text(&mut rt, &editor), sample.right, "{id}");
+        assert!(drawn(&rt, &editor), "{id}: the drawing does not follow");
+        if !sample.wrong.is_empty() {
+            write(&mut rt, &editor, sample.wrong);
+            assert!(drawn(&rt, &editor), "{id}: the last drawing is gone");
+        }
+        click(&mut rt, &format!("{editor}/reset"));
+        assert!(!drawn(&rt, &editor), "{id}: the first drawing is not back");
+    }
+}
+
+/// `NTS-010`: the list of works follows the file of the works.
+#[test]
+fn nts010_the_works_follow_their_file() {
+    let limits = BibliographyLimits::default();
+    let mut rt = open("bibliography");
+    let mut found = None;
+    for editor in editors(&rt) {
+        let file = text(&mut rt, &editor);
+        let read = Bibliography::read(&file, &limits);
+        if let Some(works) = read.ok().filter(|r| !r.bibliography.entries().is_empty()) {
+            found = Some((editor, file, works.bibliography));
+            break;
+        }
+    }
+    let (editor, file, works) = found.expect("a file of works");
+    let titles = works.entries().iter().filter_map(|e| e.field("title"));
+    let changed = titles.fold(file.clone(), |t, title| t.replace(title, "Zebra"));
+    assert_ne!(changed, file, "no title stands in the file as it is read");
+    assert!(!drawn(&rt, &editor));
+    write(&mut rt, &editor, &changed);
+    assert!(drawn(&rt, &editor), "the list does not follow");
+}
+
+/// `NTS-021`: a protein is read from one text, as the page shows it.
+#[test]
+fn nts021_a_protein_is_read_from_one_text() {
+    let mut rt = open("membrane");
+    let read = editors(&rt)
+        .iter()
+        .any(|e| Membrane::read(&text(&mut rt, e)).is_ok());
+    assert!(read, "no text of the page is a protein");
 }

@@ -128,9 +128,10 @@ fn story_view(s: &Story, _: &mut Cx<Story>) -> El {
     col().w_full().h_full().child((s.build)(&s.kit))
 }
 
-/// `DSL-007`, J3.2: every button in the stories has 44 by 44 points for touch, with its margin.
+/// `DSL-007`, J3.2: every control in the stories has 44 by 44 points for touch, with its margin.
 #[test]
-fn dsl007_buttons_for_touch() {
+fn dsl007_controls_for_touch() {
+    let roles = ["button", "checkbox", "switch", "radio", "segment", "tab"];
     let kit = Kit::neutral(false).with_touch_controls(true);
     let mut seen = 0;
     for story in stories() {
@@ -141,16 +142,17 @@ fn dsl007_buttons_for_touch() {
         let mut rt = Runtime::new(state, story_view, (1000.0, 900.0), Env::new(false, SHARP));
         rt.frame(0.0);
         settle(&mut rt);
-        for e in rt.elements().iter().filter(|e| e.role == "button") {
-            let margins = [
-                e.margin[0].max(0.0),
-                e.margin[1].max(0.0),
-                e.margin[2].max(0.0),
+        for e in rt.elements().iter().filter(|e| roles.contains(&e.role)) {
+            // A citation is a word of its sentence (`BIB-057`).
+            if e.key.as_deref().is_some_and(|k| k.contains("/place/")) {
+                continue;
+            }
+            // Left, top, right and bottom.
+            let margin = e.margin.map(|m| m.max(0.0));
+            let size = [
+                e.rect[2] + margin[0] + margin[2],
+                e.rect[3] + margin[1] + margin[3],
             ];
-            let around = [margins[0] + margins[2], margins[1] + e.margin[3].max(0.0)];
-            // The order of the margins does not matter for the sum of a symmetric one.
-            let most = around[0].max(around[1]);
-            let size = [e.rect[2] + most, e.rect[3] + most];
             assert!(
                 size[0] >= 43.9 && size[1] >= 43.9,
                 "{}: {:?} {:?}",
@@ -161,7 +163,7 @@ fn dsl007_buttons_for_touch() {
             seen += 1;
         }
     }
-    assert!(seen > 20, "only {seen} buttons");
+    assert!(seen > 20, "only {seen} controls");
 }
 
 struct Panels {

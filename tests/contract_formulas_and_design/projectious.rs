@@ -784,3 +784,43 @@ fn pth015_the_documentation_shows_the_theme() {
         "no page shows the feature, the fonts, the families and the choice"
     );
 }
+
+/// `PTH-008`: every token group that the library has is in one of the two lists, so a new one needs a decision.
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn pth008_no_token_group_is_forgotten() {
+    // `groups.assigned` but for `Design`, then `groups.derived`.
+    let known = [
+        "ChartTokens",
+        "PlanningTokens",
+        "GridTokens",
+        "GridFormatTokens",
+        "PatternTokens",
+        "DocumentTokens",
+        "GraphTokens",
+        "ViewerTokens",
+        "CodeTokens",
+        "EditorTokens",
+        "MapTokens",
+        "ChessTokens",
+        "ChemistryTokens",
+        "CanvasTokens",
+        "PeopleTokens",
+    ];
+    let view = root().join("src/view");
+    let mut all = files(&view.join("tokens"), &[".rs"], &[]);
+    all.extend(Some(view.join("tokens.rs")).filter(|p| p.is_file()));
+    let mut found = Vec::new();
+    for path in all {
+        let text = std::fs::read_to_string(&path).unwrap();
+        for line in text.lines().filter_map(|l| l.strip_prefix("pub struct ")) {
+            let name = line.split(|c: char| !c.is_ascii_alphanumeric()).next();
+            found.extend(name.filter(|n| n.ends_with("Tokens")).map(str::to_owned));
+        }
+    }
+    for name in known {
+        assert!(found.iter().any(|f| f == name), "{name} is not there");
+    }
+    found.retain(|f| !known.contains(&f.as_str()));
+    assert!(found.is_empty(), "without a decision: {found:?}");
+}

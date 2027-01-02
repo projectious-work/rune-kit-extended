@@ -11,7 +11,7 @@ use rune_kit_extended::view::document::{DocumentLimits, LinkTarget};
 use rune_kit_extended::view::messages::BibliographyMessages;
 use rune_kit_extended::view::tokens::Design;
 
-use crate::common::{is_control, keyed, window};
+use crate::common::{Ink, SHARP, is_control, keyed, window};
 use crate::support::{click, focused, has, names, nodes, press, settle};
 
 const SIZE: (f32, f32) = (900.0, 700.0);
@@ -334,6 +334,8 @@ fn bib057_controls_fit_a_phone() {
     let buttons: Vec<_> = all
         .iter()
         .filter(|e| is_control(e) && e.role == "button")
+        // A citation is a word of its sentence.
+        .filter(|e| !e.key.as_deref().is_some_and(|k| k.contains("/place/")))
         .collect();
     assert!(buttons.len() >= 4, "two to copy and two ways back");
     for (i, a) in buttons.iter().enumerate() {
@@ -409,4 +411,49 @@ fn bib023_the_list_shows_a_title_as_text() {
             .iter()
             .all(|n| !n.contains("Head "))
     );
+}
+
+/// The picture of one element.
+fn look(rt: &mut Runtime<Page>, key: &str) -> Vec<[u8; 3]> {
+    rt.pointer_move(1.0, 699.0);
+    settle(rt);
+    let [left, top, width, height] = keyed(rt, key).rect.map(|v| (v * SHARP).round() as usize);
+    let ink = Ink::of(rt);
+    let all = (top..top + height).flat_map(|y| (left..left + width).map(move |x| (x, y)));
+    let all = all.filter(|(x, y)| *x < ink.width && *y < ink.height);
+    all.map(|(x, y)| ink.at(x, y)).collect()
+}
+
+/// `BIB-050`, BJ1: the work that was led to looks different, and so does the citation after the way back.
+#[test]
+fn bib050_the_marks_can_be_seen() {
+    let mut rt = page("First [@k0], then [@k1].", &shelf(2));
+    let work = look(&mut rt, "c/work/0");
+    press_link(&mut rt, "#cite-0-0");
+    // The mark is more than the ring of the focus.
+    for _ in 0..12 {
+        if focused(&rt).starts_with("c/work/0") {
+            press(&mut rt, Key::Tab);
+        }
+    }
+    assert!(!focused(&rt).starts_with("c/work/0"), "{}", focused(&rt));
+    assert!(look(&mut rt, "c/work/0") != work, "the work has no mark");
+
+    let mut rt = page("First [@k0], then [@k1].", &shelf(2));
+    let all = Ink::of(&mut rt);
+    press_link(&mut rt, "#cite-0-0");
+    click(&mut rt, "c/work/0/back/0");
+    rt.pointer_move(1.0, 699.0);
+    settle(&mut rt);
+    let [left, top, width, height] = keyed(&rt, "c/place/0").rect;
+    let now = Ink::of(&mut rt);
+    let changed = now.edges(|x, y| {
+        let (px, py) = (x as f32 / SHARP, y as f32 / SHARP);
+        let near = px >= left - 4.0
+            && px <= left + width + 4.0
+            && py >= top - 4.0
+            && py <= top + height + 4.0;
+        near && now.at(x, y) != all.at(x, y)
+    });
+    assert!(changed.is_some(), "the citation has no mark");
 }

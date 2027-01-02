@@ -616,10 +616,12 @@ fn dsl021_increased_contrast_gets_no_weaker() {
                 c.border_focus,
                 c.std_border,
             ]
-            .map(|color| contrast(color, c.bg_base, c.bg_base))
+            .into_iter()
+            .flat_map(|color| [c.bg_base, c.page].map(|ground| contrast(color, ground, c.bg_base)))
+            .collect::<Vec<f32>>()
         };
-        for (i, (new, old)) in all(&done).iter().zip(all(&strong)).enumerate() {
-            assert!(*new >= old - 0.01, "color {i}: {new} after {old}");
+        for (i, (new, old)) in all(&done).into_iter().zip(all(&strong)).enumerate() {
+            assert!(new >= old - 0.01, "color {i}: {new} after {old}");
         }
         let edges = |kit: &Kit| contrast(kit.c.border_base, kit.c.bg_base, kit.c.bg_base);
         assert!(edges(&done) > edges(&Design::look(kit)));

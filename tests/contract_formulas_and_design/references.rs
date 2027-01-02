@@ -376,3 +376,16 @@ fn xrf040_at_most_a_hundred_faults() {
         assert!(!format!("{:?}", all.faults()).contains("Secret"));
     }
 }
+
+/// `XRF-023`: in a formula only `\ref` and `\eqref` are references.
+#[test]
+fn xrf023_references_in_a_formula() {
+    for text in [r"so $x = @thm:a$ here", r"so $x = \cref{thm:a}$ here"] {
+        assert!(mentions(text).is_empty(), "{text}");
+    }
+    for text in [r"so $x = \ref{thm:a}$ here", r"so $x = \eqref{thm:a}$ here"] {
+        let found = mentions(text);
+        assert_eq!(found.len(), 1, "{text}");
+        assert_eq!(found[0].labels, ["thm:a"], "{text}");
+    }
+}

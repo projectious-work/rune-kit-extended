@@ -154,6 +154,17 @@ fn foi003_empty_groups_show_a_box() {
         assert!(inked(tex) > plain + 2.0, "{tex} shows no box");
         assert_eq!(open(tex).state.draft.tex(), tex);
     }
+    // The two lines of a fraction stand above and below its bar.
+    let mut rt = open(r"\frac{}{}");
+    let [left, top, width, height] = rect(&rt, "f/preview");
+    let ink = Ink::of(&mut rt);
+    let inside = ink.within([left + 2.0, top + 2.0, width - 4.0, height - 4.0]);
+    let edges = inside.expect("an empty fraction shows nothing");
+    assert!(
+        edges[3] - edges[1] > 8.0,
+        "no boxes in a fraction: {edges:?}"
+    );
+    assert!(inked(r"\sqrt{}") > inked(r"\sqrt{\,}"), "no box in a root");
     let (empty, bare) = (inked("{}^{14}C"), inked("^{14}C"));
     assert!((empty - bare).abs() <= 1.0, "{empty} and {bare}");
 }
@@ -552,12 +563,15 @@ fn foi040_a_root_with_keys_alone() {
     }
     let around = stops.iter().position(|k| k == FIELD);
     let round = &stops[..around.unwrap_or(stops.len())];
-    let toolbar = round.iter().filter(|k| k.starts_with("f/signs"));
+    let toolbar = round
+        .iter()
+        .filter(|k| k.starts_with("f/signs") || k.starts_with("f/groups"));
     assert_eq!(toolbar.count(), 1, "{stops:?}");
 
     for _ in 0..12 {
         press(&mut rt, Key::Tab);
-        if focused(&rt).starts_with("f/signs") {
+        let at = focused(&rt);
+        if at.starts_with("f/signs") || at.starts_with("f/groups") {
             break;
         }
     }
@@ -638,4 +652,46 @@ fn foi060_the_debug_output_holds_no_formula() {
             "{debug}"
         );
     }
+}
+
+/// `FOI-010`: the place of a mistake has a line below it, so that it is not marked by color alone.
+#[test]
+fn foi010_the_place_of_a_mistake_is_underlined() {
+    let field = |tex: &str| {
+        let mut rt = open(tex);
+        let [left, top, width, height] = rect(&rt, FIELD);
+        let inner = [left + 2.0, top + 2.0, width - 4.0, height - 4.0];
+        (Ink::of(&mut rt), inner)
+    };
+    // No letter of this text reaches below the line on which it stands.
+    let (ink, inner) = field("aaaaaaaa + b");
+    let base = ink.within(inner).expect("no text")[3];
+    let (ink, [left, top, width, height]) = field(r"\foobar + aaaaaaaa");
+    let inside = |x: usize, y: usize| {
+        let (x, y) = (x as f32 / 2.0, y as f32 / 2.0);
+        x > left && x < left + width && y > top && y < top + height
+    };
+    let colored = |x: usize, y: usize| inside(x, y) && is_colored(ink.at(x, y));
+    let mark = ink.edges(colored).expect("no mark");
+    let columns = (0..ink.width).filter(|x| {
+        let low = (0..ink.height).filter(|y| *y as f32 / 2.0 > base + 0.5);
+        low.into_iter().any(|y| colored(*x, y))
+    });
+    let under = columns.count() as f32 / 2.0;
+    assert!(
+        under > (mark[2] - mark[0]) / 3.0,
+        "{under} points of a line below {mark:?}"
+    );
+}
+
+/// `FOI-030`: the limit of a text that is opened counts bytes, not letters.
+#[test]
+fn foi030_the_limit_counts_bytes() {
+    let text = |letters: usize| format!("x\\text{{{}}}", "ä".repeat(letters));
+    assert_eq!(text(1996).len(), 4000);
+    let mut draft = FormulaDraft::new(MathStyle::Text);
+    draft.open(&text(1996)).unwrap();
+    assert_eq!(draft.tex(), text(1996));
+    let refused = draft.open(&text(1997)).unwrap_err();
+    assert_eq!(refused.code(), "limit_exceeded");
 }

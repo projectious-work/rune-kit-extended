@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use rune_kit_extended::rune::{Color, Cx, El, Env, Runtime, col};
 use rune_kit_extended::rune_kit::{Kit, KitExt};
 use rune_kit_extended::view::stories::{Story, stories};
-use rune_kit_extended::view::tokens::GridTokens;
+use rune_kit_extended::view::tokens::{
+    ChartTokens, DocumentTokens, GraphTokens, GridTokens, PatternTokens, PlanningTokens,
+};
 
 use crate::colors::near;
 use crate::common::{Ink, SHARP, keyed};
@@ -45,7 +47,7 @@ const GROUPS: [(&str, &str, &str); 6] = [
     ),
 ];
 
-const SIZES: [&str; 11] = [
+const SIZES: [&str; 13] = [
     "label_width",
     "row_height",
     "guide_width",
@@ -57,6 +59,8 @@ const SIZES: [&str; 11] = [
     "area_share",
     "bar_height",
     "content_width",
+    "edge_width",
+    "edge_strong",
 ];
 
 #[allow(clippy::disallowed_methods)]
@@ -355,5 +359,57 @@ fn tcs019_a_story_gives_the_same_picture_twice() {
             Ink::of(&mut draw(&two, &kit)),
         );
         assert!(one.same(&two), "{id}");
+    }
+}
+
+/// The colors and the sizes of a group, by the names of their fields.
+type Values = (Vec<(&'static str, Color)>, Vec<(&'static str, f32)>);
+
+fn values(kit: &Kit) -> [Values; 6] {
+    macro_rules! values {
+        ($kit:expr, $group:ident: $($color:ident),*; $($size:ident),*) => {{
+            let tokens = $group::derive($kit);
+            (
+                vec![$((stringify!($color), tokens.$color)),*],
+                vec![$((stringify!($size), tokens.$size)),*],
+            )
+        }};
+    }
+    [
+        values!(kit, PatternTokens: section_label, step_done, step_current, step_upcoming, step_error, empty_icon, error_icon; label_width),
+        values!(kit, GridTokens: header_bg, header_text, line, stripe, row_hover, selection, focus, pending, error, pinned_edge, total_bg, total_text; row_height),
+        values!(kit, ChartTokens: background, axis, grid_line, label, sequential_low, sequential_high, diverging_low, diverging_middle, diverging_high, gain, loss, missing, crosshair, selection, annotation; guide_width, axis_width, outline_width, line_width, strong_width, marker_size),
+        values!(kit, PlanningTokens: working, non_working, label, task, summary, milestone, baseline, open, dependency, today, conflict, preview, pending; bar_height),
+        values!(kit, DocumentTokens: outline_text, outline_current, outline_marker, search_match, search_current, embed_frame, embed_error; content_width),
+        values!(kit, GraphTokens: node_bg, node_border, node_text, edge, edge_label, group_bg, highlight, error; edge_width, edge_strong),
+    ]
+}
+
+/// `TCS-016`, `TCS-018`: each swatch has the color of its field, and each size a bar of its length, at most 200 points.
+#[test]
+fn tcs016_swatches_and_bars_have_the_values() {
+    let kit = test_kit();
+    for ((group, id, _), (colors, sizes)) in GROUPS.into_iter().zip(values(&kit)) {
+        let rt = draw(&story(id), &kit);
+        for (field, color) in colors {
+            let fill = keyed(&rt, &format!("{id}/{field}/swatch")).fill;
+            assert!(near(fill, color), "{group}.{field}: {fill:?}");
+        }
+        for (field, size) in sizes {
+            let row = keyed(&rt, &format!("{id}/{field}")).rect;
+            let long = size.min(200.0);
+            let bar = rt.elements().into_iter().any(|e| {
+                let middle = e.rect[1] + e.rect[3] / 2.0;
+                let inside = middle >= row[1] && middle <= row[1] + row[3];
+                inside && e.fill.a > 0.0 && (e.rect[2] - long).abs() < 0.6
+            });
+            assert!(bar, "{group}.{field} has no bar of {long} points");
+        }
+    }
+    let series = ChartTokens::derive(&kit).series;
+    let rt = draw(&story(GROUPS[2].1), &kit);
+    for (i, color) in series.into_iter().enumerate() {
+        let fill = keyed(&rt, &format!("{}/series/swatch-{i}", GROUPS[2].1)).fill;
+        assert!(near(fill, color), "series {i}: {fill:?}");
     }
 }

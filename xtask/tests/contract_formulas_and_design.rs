@@ -271,6 +271,16 @@ fn dsl011_a_literal_size_is_named() {
     let hidden = "const WIDE: f32 = 7.0;\nfn a(e: El) -> El { e.gap(WIDE) }";
     let (passes, words) = with_file(&copy, "src/view/grid/zz_new.rs", hidden);
     assert!(!passes, "a constant of f32: {words}");
+    for body in [
+        "const WIDE: [f32; 2] = [7.0, 9.0];\nfn a(e: El) -> El { e.radii(WIDE) }",
+        "fn a() -> Duration { Duration::from_millis(200) }",
+        "fn a(t: Spring) -> Spring { t.tween(0.2) }",
+        "fn a(e: El, c: Color) -> El { e.border(2.0, c) }",
+        "fn a(e: El, c: Color) -> El { e.outline(2.0, 1.0, c) }",
+    ] {
+        let (passes, words) = with_file(&copy, "src/view/grid/zz_new.rs", body);
+        assert!(!passes, "{body}: {words}");
+    }
 }
 
 /// `DSL-011`: what the rule leaves out is no violation.

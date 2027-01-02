@@ -729,3 +729,21 @@ fn bib041_limits_of_a_text() {
     assert!(read(&"[@k0] ".repeat(50_000), &one).is_ok());
     assert_eq!(limit(read(&"[@k0] ".repeat(50_001), &one)), "citations");
 }
+
+/// `BIB-004`, `BIB-040`: too many fields are named as such, with the line of the entry, and the next one is read.
+#[test]
+fn bib004_too_many_fields_are_named() {
+    let limits = BibliographyLimits {
+        fields: 2,
+        ..BibliographyLimits::default()
+    };
+    let source = "@book{a, title={A}}\n@book{b, title={B}, note={B}, url={C}}\n@book{c, title={C}}";
+    let reading = Bibliography::read(source, &limits).unwrap();
+    let many = BibliographyProblem::TooManyFields;
+    assert!(
+        reading.faults.iter().any(|f| is(f, &many) && f.line == 2),
+        "{:?}",
+        reading.faults
+    );
+    assert!(reading.bibliography.get("a").is_some() && reading.bibliography.get("c").is_some());
+}

@@ -11,18 +11,27 @@ use rune_kit_extended::model::bibliography::{
 use rune_kit_extended::model::biology::{Alignment, Membrane, Pedigree, Phylogeny};
 use rune_kit_extended::model::chemistry::{Equation, Scheme, Structure};
 use rune_kit_extended::model::chess::{ChessGame, ChessLimits, ChessPosition};
-use rune_kit_extended::model::chords::{Chord, Naming, Song, Tab};
+use rune_kit_extended::model::chords::{Chord, ChordError, Naming, Song, Tab};
 use rune_kit_extended::model::drawing::{BitFields, TimingDiagram};
 use rune_kit_extended::model::math::{Formula, MathStyle};
 use rune_kit_extended::model::references::{ReferenceFault, References};
 use rune_kit_extended::model::viewers::{JsonDocument, JsonLimits};
 use rune_kit_extended::rune_kit::Kit;
-use rune_kit_extended::view::graph::DiagramState;
+use rune_kit_extended::view::graph::{DiagramProblem, DiagramState};
 use rune_kit_extended::view::messages::{
     AlgorithmMessages, ChordMessages, MathMessages, NotationMessages,
 };
 
 type Say<'a> = &'a dyn Fn(&str) -> String;
+
+/// The texts at which options are asked for: the sample, or what the help writes where the contract shows no text.
+fn samples(aid: &Aid) -> Vec<String> {
+    if !aid.sample.is_empty() {
+        return vec![aid.sample.to_owned()];
+    }
+    let hints = (aid.hints)(&english).into_iter();
+    hints.map(|h| h.insert.unwrap_or(h.write)).collect()
+}
 
 /// One notation of the catalog: a text that is right, and its aid.
 struct Aid {
@@ -322,10 +331,12 @@ fn check_options(name: &str, text: &str, caret: usize, options: &[SourceOption])
 fn nts001_options_stand_at_the_caret() {
     for aid in aids() {
         let mut offered = 0;
-        for caret in places(aid.sample) {
-            let options = (aid.suggest)(aid.sample, caret, &english);
-            check_options(aid.name, aid.sample, caret, &options);
-            offered += options.len();
+        for text in samples(&aid) {
+            for caret in places(&text) {
+                let options = (aid.suggest)(&text, caret, &english);
+                check_options(aid.name, &text, caret, &options);
+                offered += options.len();
+            }
         }
         assert!(offered > 0, "{} offers nothing", aid.name);
     }
@@ -389,7 +400,44 @@ fn check_mistake(name: &str, text: &str, mistake: &SourceMistake) {
     }
 }
 
-/// `NTS-002`, NJ1.2: each sample is read; a wrong text has a mistake in words.
+/// What can be wrong with a text of Mermaid.
+fn problems() -> [DiagramProblem; 5] {
+    [
+        DiagramProblem::Nothing,
+        DiagramProblem::Unsupported,
+        DiagramProblem::TooDeep,
+        DiagramProblem::TooManyItems,
+        DiagramProblem::TooComplex,
+    ]
+}
+
+/// `NTS-002`: the problems of a diagram and the errors of a song and a scheme are mistakes too, with the line where it is
+/// known.
+#[test]
+fn nts002_diagrams_songs_and_schemes_have_mistakes() {
+    let text = "flowchart LR\n  a --> b\n";
+    for problem in problems() {
+        check_mistake("mermaid", text, &problem.mistake(text, &english));
+    }
+    let text = "{title: A song}\nwords § here\nlast";
+    let error = ChordError::UnknownSign {
+        line: 2, sign: '§'
+    };
+    let mistake = error.mistake(text, ChordMessages::default().fault(&error));
+    check_mistake("song", text, &mistake);
+    let at = mistake.at.expect("the reader knows the line");
+    assert!(
+        at.start >= 16 && at.end <= 16 + "words § here\n".len(),
+        "{at:?}"
+    );
+    let Err(error) = Scheme::parse("") else {
+        panic!("an empty text is a scheme");
+    };
+    check_mistake("scheme", "", &error.mistake("", &english));
+}
+
+/// `NTS-002`, NJ1.2: each sample is read; a wrong text has a mistake in words. That a protein and a family refuse a control
+/// character is a reading: the contract gives no wrong text for them.
 #[test]
 fn nts002_a_wrong_text_has_a_mistake_in_words() {
     for aid in aids() {
@@ -457,10 +505,17 @@ fn said() -> BTreeSet<String> {
     };
     for aid in aids() {
         let _ = (aid.hints)(&say);
-        for caret in places(aid.sample) {
-            let _ = (aid.suggest)(aid.sample, caret, &say);
+        for text in samples(&aid) {
+            for caret in places(&text) {
+                let _ = (aid.suggest)(&text, caret, &say);
+                // The text up to here has other mistakes at each place.
+                let _ = (aid.mistake)(&text[..caret], &say);
+            }
         }
         let _ = (aid.mistake)(aid.wrong, &say);
+    }
+    for problem in problems() {
+        let _ = problem.mistake("flowchart LR\n", &say);
     }
     all.into_inner()
 }
@@ -508,13 +563,15 @@ fn nts003_the_help_takes_the_words_of_the_application() {
 #[test]
 fn nts004_no_options_for_a_long_text() {
     for aid in aids() {
-        let caret = places(aid.sample).into_iter().find(|c| {
-            let options = (aid.suggest)(aid.sample, *c, &english);
-            !options.is_empty()
+        let found = samples(&aid).into_iter().find_map(|text| {
+            let caret = places(&text).into_iter().find(|c| {
+                let options = (aid.suggest)(&text, *c, &english);
+                !options.is_empty()
+            });
+            caret.map(|caret| (text, caret))
         });
-        let caret = caret.expect(aid.name);
-        let fill = " ".repeat(100_001 - aid.sample.len());
-        let text = format!("{}{fill}", aid.sample);
+        let (sample, caret) = found.expect(aid.name);
+        let text = format!("{sample}{}", " ".repeat(100_001 - sample.len()));
         assert!(
             (aid.suggest)(&text, caret, &english).is_empty(),
             "{}",

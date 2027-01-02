@@ -561,3 +561,46 @@ fn xrf071_markdown_of_the_editor_keeps_labels() {
         before = line;
     }
 }
+
+/// `XRF-040`: a label of 100 letters names its part, a longer one stays as it is written.
+#[test]
+fn xrf040_limit_of_a_label_of_a_part() {
+    for (length, known) in [(100, true), (101, false)] {
+        let label = "x".repeat(length);
+        let source = format!("> [!theorem] Long {{#{label}}}\n> It holds.");
+        let rt = open(&source, Some(rules()), (1600.0, 600.0));
+        let named = rt.state.document.references().get(&label).is_some();
+        assert_eq!(named, known, "{length}");
+        assert_eq!(packed(&rt).contains(&label), !known, "{length}");
+    }
+}
+
+/// `XRF-070`: a cell with the focus shows what was written, every other cell the numbers and words.
+#[test]
+fn xrf070_the_cell_with_the_focus_shows_its_signs() {
+    let editor = editor(
+        "> [!theorem] {#thm:a}\n\n| A | B |\n| --- | --- |\n| by @thm:a here | and @thm:a there |",
+    );
+    let id = editor.document().blocks()[1].id.0;
+    let kit = Kit::neutral(false);
+    let mut rt = window(Desk { kit, editor }, desk, (900.0, 900.0));
+    for (cell, other) in [
+        (
+            ["by@thm:ahere", "byTheorem1here"],
+            ["and@thm:athere", "andTheorem1there"],
+        ),
+        (
+            ["and@thm:athere", "andTheorem1there"],
+            ["by@thm:ahere", "byTheorem1here"],
+        ),
+    ] {
+        let column = usize::from(cell[0].starts_with("and"));
+        click(&mut rt, &format!("b/cell/{id}/1/{column}"));
+        let text = packed(&rt);
+        assert!(text.contains(cell[0]) && !text.contains(cell[1]), "{text}");
+        assert!(
+            text.contains(other[1]) && !text.contains(other[0]),
+            "{text}"
+        );
+    }
+}

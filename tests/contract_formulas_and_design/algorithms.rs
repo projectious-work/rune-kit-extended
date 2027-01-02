@@ -12,7 +12,7 @@ use rune_kit_extended::view::export::Exportable;
 use rune_kit_extended::view::math::math_words;
 use rune_kit_extended::view::messages::AlgorithmMessages;
 
-use crate::common::{Ink, Show, drawing, show};
+use crate::common::{Ink, Show, drawing, in_order, show};
 use crate::support::{names, rect};
 
 const SIZE: (f32, f32) = (800.0, 600.0);
@@ -734,4 +734,54 @@ fn alg041_keywords_come_from_the_messages() {
         assert!(items[1].contains("stop"));
         assert!(items[2].contains(messages.words(StepKind::EndWhile).0));
     }
+}
+
+/// `ALG-010`: every command that stands within a line is read, and none of them stays as it is written.
+#[test]
+fn alg010_commands_within_a_line_are_read() {
+    let shown = |text: &str| -> String {
+        let all = pieces(read(text).lines()[0].text());
+        all.into_iter()
+            .map(|(_, t)| t)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    for name in [
+        "text",
+        "mbox",
+        "textrm",
+        "textnormal",
+        "textbf",
+        "emph",
+        "textit",
+        "texttt",
+        "textsc",
+        "textproc",
+    ] {
+        let words = shown(&format!("\\State before \\{name}{{held}} after"));
+        in_order(&words, &["before", "held", "after"]);
+        assert!(
+            !words.contains('\\') && !words.contains(name),
+            "{name}: {words}"
+        );
+    }
+    for name in [
+        "ldots", "dots", "TRUE", "FALSE", "AND", "OR", "NOT", "TO", "True", "And", "To",
+    ] {
+        let words = shown(&format!("\\State before \\{name} after"));
+        in_order(&words, &["before", "after"]);
+        let between = words.replace("before", "").replace("after", "");
+        assert!(!between.trim().is_empty(), "{name} shows nothing");
+        assert!(!words.contains('\\'), "{name}: {words}");
+    }
+}
+
+/// `ALG-012`: a fault in an argument that begins on a later line has the line of its command.
+#[test]
+fn alg012_an_argument_counts_to_its_command() {
+    let brace = fault("\\State a\n\\If\n{b\n\\State c");
+    assert!(
+        matches!(brace, (AlgorithmFault::MissingBrace, 2)),
+        "{brace:?}"
+    );
 }
