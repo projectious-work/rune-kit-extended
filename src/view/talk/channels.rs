@@ -347,7 +347,7 @@ impl<S: 'static> ChannelList<S> {
         };
         col()
             .key(format!("{}/talks", state.key))
-            .role("list")
+            .role("tree")
             .label(messages.talks.clone())
             .focus_group()
             .focus_group_memory(true)
@@ -385,7 +385,8 @@ impl<S: 'static> ChannelList<S> {
         let id = section.id.clone();
         row()
             .key(format!("{}/section/{}", state.key, section.id.key_part()))
-            .role("button")
+            .role("treeitem")
+            .level(1)
             .label(label)
             .expanded(!folded)
             .self_stretch()
@@ -477,7 +478,9 @@ impl<S: 'static> ChannelList<S> {
         let id = talk.id.clone();
         let base = row()
             .key(format!("{}/talk/{}", state.key, talk.id.key_part()))
-            .role("button")
+            .role("treeitem")
+            .level(2)
+            .a11y_selected(chosen)
             .label(said(talk, name, kit, messages))
             .self_stretch()
             .items_center()

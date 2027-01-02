@@ -81,7 +81,7 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 
 - **TLK-070** The list SHALL show sections of talks with their kind, last words, time and unread messages. Messages for the user and muted
   talks SHALL differ by more than color. A folded section SHALL show the sum of what is unread in it. Identities SHALL be unique in the list;
-  otherwise it SHALL be refused.
+  otherwise it SHALL be refused. For screen readers the list SHALL be a tree of sections and talks.
 - **TLK-071** The user SHALL be able to move through the list by the arrow keys, to fold sections, and to filter by name. The filter SHALL
   also find what is folded.
 

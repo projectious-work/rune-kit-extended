@@ -115,7 +115,7 @@ pub(super) fn reactions<S: 'static>(
             .label(messages.reactions.clone())
             .flex_wrap()
             .items_center()
-            .gap(layout.space.control)
+            .gap(layout.space.related)
             .children(all)
             .children(more),
     )

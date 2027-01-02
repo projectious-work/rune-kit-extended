@@ -796,7 +796,7 @@ fn run_lists(app: Lists) -> Runtime<Lists> {
 fn tlk070_the_list_says_what_is_unread() {
     let mut rt = run_lists(lists());
     save(&mut rt, (360.0, 600.0), "talks", "list-light");
-    let all = names(&mut rt, "button");
+    let all = names(&mut rt, "tree-item");
     for name in [
         "Sales, 3 unread, 1 for you",
         "Kassel, 1200 unread",
@@ -817,7 +817,7 @@ fn tlk070_the_list_says_what_is_unread() {
     };
     assert_eq!(rt.state.opened.last(), Some(&fold));
     assert!(rt.find("l/talk/sales").is_none());
-    assert!(names(&mut rt, "button").contains(&"Channels, 1203 unread".to_owned()));
+    assert!(names(&mut rt, "tree-item").contains(&"Channels, 1203 unread".to_owned()));
 }
 
 #[test]

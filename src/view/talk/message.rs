@@ -356,6 +356,19 @@ pub(super) fn message<S: 'static>(
         .then(|| part("edited", quiet(kit, messages.edited.clone()).single_line()));
     let press = press_of(link, message);
     let cut = state.is_cut(&message.id);
+    let status = state_line(link, &key, (message, look, thin.is_some()), tools);
+    // What can be pressed stands apart from the rest and from each other.
+    let controls: Vec<El> = [marks, answers, status].into_iter().flatten().collect();
+    let controls = (!controls.is_empty()).then(|| {
+        let apart = (layout.space.related - layout.space.control).max(0.0);
+        let controls = col()
+            .self_stretch()
+            .items_start()
+            .gap(layout.space.related)
+            .pt(apart)
+            .children(controls);
+        part("controls", controls)
+    });
     let body = col()
         .grow(1.0)
         .shrink()
@@ -371,14 +384,7 @@ pub(super) fn message<S: 'static>(
             tools,
         ))
         .children(edited)
-        .children(marks)
-        .children(answers)
-        .children(state_line(
-            link,
-            &key,
-            (message, look, thin.is_some()),
-            tools,
-        ))
+        .children(controls)
         .children(details(link, state, (message, look), tools))
         .children(delete_line(link, state, (&key, &message.id), tools))
         .children(readers(link, state, message, tools));
