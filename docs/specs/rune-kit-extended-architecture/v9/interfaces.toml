@@ -449,7 +449,7 @@ depends_on = ["model.base", "model.bibliography", "view.tokens", "view.messages"
 [[feature]]
 name = "patterns"
 enables = []
-modules = []
+modules = ["model.form", "view.patterns"]
 rune_kit_features = ["menu"]
 
 [[feature]]
