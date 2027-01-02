@@ -5,6 +5,7 @@ use crate::engine::{Group, Machine, Mode};
 use crate::host::Run;
 use crate::list::{IGNORE_DEPTH, Language, Pending, Purpose};
 use crate::meaning::{Kind, Meaning};
+use crate::noad::{Atom, Field, Noad};
 use crate::node::{
     BoxNode, Discretionary, GlueKind, Insertion, KernKind, LeaderKind, Node, RUNNING, Rule, Whatsit,
 };
@@ -55,6 +56,8 @@ impl Machine<'_> {
                 let escape = self.escape();
                 self.error(&format!("Missing {escape}endgroup inserted"))
             }
+            Some(Group::MathShift) => self.missing_dollar(),
+            Some(Group::MathLeft) => self.missing_right(),
             Some(_) => {
                 self.back_input()?;
                 self.back(Token::sign(cat::END, '}'))?;
@@ -93,6 +96,18 @@ impl Machine<'_> {
             }
             Some(Group::Discretionary) => self.next_part(),
             Some(Group::Insert) => self.end_insert(),
+            Some(Group::Math) => self.end_math_group(),
+            Some(Group::VCenter) => self.end_vcenter(),
+            Some(Group::MathChoice) => self.end_choice(),
+            Some(Group::MathShift) => {
+                self.braces = self.braces.wrapping_add(1);
+                self.error("Extra }, or forgotten $")
+            }
+            Some(Group::MathLeft) => {
+                self.braces = self.braces.wrapping_add(1);
+                let escape = self.escape();
+                self.error(&format!("Extra }}, or forgotten {escape}right"))
+            }
             Some(Group::Align) => self.missing_row_end(),
             Some(Group::NoAlign) => self.end_no_align(),
             Some(Group::Output) => self.end_output(),
@@ -137,7 +152,7 @@ impl Machine<'_> {
     }
 
     /// The size and the brace.
-    fn scan_spec(&mut self, group: Group, purpose: Purpose) -> Run<()> {
+    pub fn scan_spec(&mut self, group: Group, purpose: Purpose) -> Run<()> {
         let spec = self.scan_size_spec()?;
         self.pending.push(Pending::Box(purpose, spec));
         self.values.open(group)?;
@@ -155,7 +170,7 @@ impl Machine<'_> {
                 let n = self.scan_register()?;
                 self.values.get_box(n)
             }
-            Prim::LastBox if self.is_page_taken() => {
+            Prim::LastBox if self.is_page_taken() || self.is_math() => {
                 self.illegal_case()?;
                 None
             }
@@ -245,6 +260,11 @@ impl Machine<'_> {
                     self.append_to_vlist(node)?;
                     self.cur.nodes.extend(moved);
                     return self.build_if_on_page();
+                }
+                if self.is_math()
+                    && let Node::Box(b) = node
+                {
+                    return self.append_math_box(b);
                 }
                 self.cur.factor = 1000;
                 self.append(node)
@@ -364,7 +384,7 @@ impl Machine<'_> {
         Ok(())
     }
 
-    fn indentation(&self) -> Node {
+    pub fn indentation(&self) -> Node {
         Node::Box(Rc::new(BoxNode {
             width: self.values.dimen(at::PARINDENT),
             nested: 1,
@@ -389,7 +409,7 @@ impl Machine<'_> {
         if self.cur.nodes.is_empty() {
             self.pop_nest();
         } else {
-            self.break_paragraph()?;
+            self.break_paragraph(false)?;
         }
         self.normal_paragraph();
         self.streams.count = 0;
@@ -483,7 +503,7 @@ impl Machine<'_> {
         let Some(b) = self.values.get_box(n) else {
             return Ok(());
         };
-        if b.vertical == self.is_horizontal() {
+        if self.is_math() || b.vertical == self.is_horizontal() {
             return self.error("Incompatible list can't be unboxed");
         }
         if matches!(prim, Prim::UnHCopy | Prim::UnVCopy) {
@@ -545,6 +565,10 @@ impl Machine<'_> {
         let Some(Pending::Discretionary(part)) = self.pending.pop() else {
             return Ok(());
         };
+        if part == 2 && self.is_math() && !list.is_empty() {
+            let escape = self.escape();
+            return self.error(&format!("Illegal math {escape}discretionary"));
+        }
         let long = part == 2 && list.len() > MOST_WHOLE;
         if let Some(Node::Discretionary(d)) = self.cur.nodes.last_mut() {
             match part {
@@ -720,6 +744,14 @@ impl Machine<'_> {
             if !self.cur.inner && self.cur.language > 0 {
                 text.push_str(&format!(", current language {}", self.cur.language));
             }
+        } else if self.is_math() {
+            if let Some(fraction) = &self.cur.fraction {
+                text.push_str("this will be denominator of:");
+                let atom = Atom::Fraction(fraction.clone());
+                text.push_str(&self.nodes_text(&[Noad::node(atom, Field::Empty)]));
+            } else {
+                return;
+            }
         } else {
             let depth = match self.cur.depth {
                 d if d <= IGNORE_DEPTH => "ignored".to_string(),
@@ -737,6 +769,9 @@ impl Machine<'_> {
 
     /// The commands that build lists; true if this was one.
     pub fn build(&mut self, prim: Prim) -> Run<bool> {
+        if self.build_math(prim)? {
+            return Ok(true);
+        }
         let vertical = self.cur.mode == Mode::Vertical;
         if vertical && prim.begins_paragraph() {
             self.back_input()?;

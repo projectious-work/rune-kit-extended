@@ -4,6 +4,7 @@ use crate::arith::{Glue, Scaled};
 use crate::engine::{Machine, Mode};
 use crate::host::{Run, Stop};
 use crate::meaning::Kind;
+use crate::noad::Fraction;
 use crate::node::{LeaderKind, Node};
 use crate::pack::Spec;
 use crate::param::at;
@@ -38,6 +39,10 @@ pub(crate) struct List {
     pub first_language: Language,
     /// The number of the language that counts now.
     pub language: u8,
+    /// In a formula: the fraction whose lower part is read, and the place of the last `\left` or
+    /// `\middle`.
+    pub fraction: Option<Box<Fraction>>,
+    pub bracket: Option<usize>,
 }
 
 impl List {
@@ -52,6 +57,8 @@ impl List {
             line,
             first_language: Language::default(),
             language: 0,
+            fraction: None,
+            bracket: None,
         }
     }
 }
@@ -75,6 +82,20 @@ pub(crate) enum Pending {
     Discretionary(u8),
     /// The number of the `\insert`, or nothing for `\vadjust`.
     Insert(Option<u32>),
+    /// The part of the last atom that is read.
+    Field(Place),
+    /// How many of the four parts of `\mathchoice` are done.
+    Choice(u8),
+    /// `\eqno`, or `\leqno` if true.
+    Number(bool),
+}
+
+/// A part of an atom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Place {
+    Nucleus,
+    Sup,
+    Sub,
 }
 
 impl Machine<'_> {
@@ -158,6 +179,8 @@ impl Machine<'_> {
             (Mode::Vertical, true) => "internal vertical mode",
             (Mode::Horizontal, false) => "horizontal mode",
             (Mode::Horizontal, true) => "restricted horizontal mode",
+            (Mode::Math, false) => "display math mode",
+            (Mode::Math, true) => "math mode",
             (Mode::None, _) => "no mode",
         }
     }

@@ -27,10 +27,23 @@ const CLOCK: Clock = Clock {
 };
 
 fn start(source: &str, job: &str, limits: Limits) -> Outcome {
-    let all: [(&str, &[u8]); 4] = [
+    let all: [(&str, &[u8]); 14] = [
         ("cases-sub.tex", include_bytes!("cases/cases-sub.tex")),
         ("cmr10.tfm", include_bytes!("cases/cmr10.tfm")),
         ("cmti10.tfm", include_bytes!("cases/cmti10.tfm")),
+        (
+            "formula-setup.tex",
+            include_bytes!("cases/formula-setup.tex"),
+        ),
+        ("cmr7.tfm", include_bytes!("cases/cmr7.tfm")),
+        ("cmr5.tfm", include_bytes!("cases/cmr5.tfm")),
+        ("cmmi10.tfm", include_bytes!("cases/cmmi10.tfm")),
+        ("cmmi7.tfm", include_bytes!("cases/cmmi7.tfm")),
+        ("cmmi5.tfm", include_bytes!("cases/cmmi5.tfm")),
+        ("cmsy10.tfm", include_bytes!("cases/cmsy10.tfm")),
+        ("cmsy7.tfm", include_bytes!("cases/cmsy7.tfm")),
+        ("cmsy5.tfm", include_bytes!("cases/cmsy5.tfm")),
+        ("cmex10.tfm", include_bytes!("cases/cmex10.tfm")),
         ("ligtest.tfm", include_bytes!("cases/ligtest.tfm")),
     ];
     let files = all.map(|(name, content)| (name.to_string(), content.to_vec()));
@@ -90,7 +103,7 @@ macro_rules! cases {
     )*};
 }
 
-cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs pages tables);
+cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs pages tables formulas);
 
 #[test]
 fn broken_tables() {
@@ -103,6 +116,38 @@ fn broken_tables() {
         chosen(&outcome.log),
         include_str!("cases/broken-tables.expected")
     );
+}
+
+#[test]
+fn broken_formulas() {
+    let outcome = start(
+        include_str!("cases/broken-formulas.tex"),
+        "broken",
+        Limits::default(),
+    );
+    assert_eq!(
+        chosen(&outcome.log),
+        include_str!("cases/broken-formulas.expected")
+    );
+}
+
+/// Formulas in each other use the stack of the program.
+#[test]
+fn deep_formulas_stop_or_fit() {
+    for (before, after) in [
+        ("{x\\over ", "}"),
+        ("\\left(x\\over", "\\right)"),
+        ("\\radical\"270370{", "}"),
+        ("\\hbox{$", "$}"),
+        ("\\displaystyle\\mathop{", "}\\limits^{a}"),
+    ] {
+        for deep in [50, 1_000] {
+            let (before, after) = (before.repeat(deep), after.repeat(deep));
+            let text = format!("\\input formula-setup \\setbox1=\\hbox{{${before}x{after}$}}\\end");
+            let outcome = start(&text, "deep", Limits::default());
+            assert_eq!(matches!(outcome.stop, Stop::Limit(_)), deep > 50);
+        }
+    }
 }
 
 const BRACES: &str = "\\catcode`\\{=1 \\catcode`\\}=2 \\catcode`\\#=6 ";

@@ -163,6 +163,7 @@ impl Machine<'_> {
             Prim::IfVMode => self.cur.mode == Mode::Vertical,
             Prim::IfInner => self.cur.inner,
             Prim::IfHMode => self.cur.mode == Mode::Horizontal,
+            Prim::IfMMode => self.cur.mode == Mode::Math,
             Prim::IfVoid | Prim::IfHBox | Prim::IfVBox => {
                 let n = self.scan_register()?;
                 match self.values.get_box(n) {

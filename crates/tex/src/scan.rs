@@ -328,7 +328,7 @@ impl Machine<'_> {
         }
     }
 
-    fn optional_space(&mut self) -> Run<()> {
+    pub fn optional_space(&mut self) -> Run<()> {
         self.next_expanded()?;
         if self.now.is_sign(cat::SPACE) {
             return Ok(());
@@ -463,7 +463,7 @@ impl Machine<'_> {
 
     /// A size, in the unit `mu` or a usual one; `fil` only if it may be infinite. `start` is the
     /// number before the unit, if it was read. Gives the order of infinity too.
-    fn scan_size(&mut self, mu: bool, fil: bool, start: Option<i32>) -> Run<(Scaled, u8)> {
+    pub fn scan_size(&mut self, mu: bool, fil: bool, start: Option<i32>) -> Run<(Scaled, u8)> {
         let mut fraction = 0;
         let mut negative = false;
         let whole = if let Some(n) = start {

@@ -4,7 +4,7 @@ use crate::arith::{Glue, Scaled};
 use crate::engine::{Machine, Shape};
 use crate::host::Run;
 use crate::meaning::Kind;
-use crate::node::{Discretionary, KernKind, Node};
+use crate::node::{BoxNode, Discretionary, KernKind, Node};
 use crate::pack::{Spec, badness};
 use crate::param::at;
 use std::rc::Rc;
@@ -64,7 +64,7 @@ const NONE: Best = Best {
 };
 
 /// The widths of the lines.
-struct Lines {
+pub(crate) struct Lines {
     shape: Option<Shape>,
     /// The last line that differs from those after it.
     last_special: i32,
@@ -75,7 +75,7 @@ struct Lines {
 
 impl Lines {
     /// Indentation and width of a line.
-    fn of(&self, line: i32) -> (Scaled, Scaled) {
+    pub fn of(&self, line: i32) -> (Scaled, Scaled) {
         if line > self.last_special {
             return self.second;
         }
@@ -145,7 +145,7 @@ impl Search<'_> {
             match node {
                 Node::Glue(g, _) => add_glue(&mut out, g, 1),
                 Node::Penalty(_) => {}
-                Node::Kern(w, KernKind::Explicit) => out[0] += i64::from(*w),
+                Node::Kern(w, KernKind::Explicit) | Node::Math(w, _) => out[0] += i64::from(*w),
                 _ => break,
             }
         }
@@ -332,6 +332,8 @@ impl Search<'_> {
             from: [0; 6],
         }];
         let nodes = self.nodes;
+        // Spaces within formulas are no place to break.
+        let mut free = true;
         for (i, node) in nodes.iter().enumerate() {
             if self.active.is_empty() {
                 return false;
@@ -343,14 +345,21 @@ impl Search<'_> {
                         Some(n) => n.stays(),
                         None => false,
                     };
-                    if legal {
+                    if legal && free {
                         self.try_break(Some(i), 0, false);
                     }
                     add_glue(&mut self.sums, g, 1);
                 }
                 Node::Penalty(p) => self.try_break(Some(i), *p, false),
                 Node::Kern(w, KernKind::Explicit) => {
-                    if matches!(nodes.get(i + 1), Some(Node::Glue(..))) {
+                    if free && matches!(nodes.get(i + 1), Some(Node::Glue(..))) {
+                        self.try_break(Some(i), 0, false);
+                    }
+                    self.sums[0] += i64::from(*w);
+                }
+                Node::Math(w, end) => {
+                    free = *end;
+                    if free && matches!(nodes.get(i + 1), Some(Node::Glue(..))) {
                         self.try_break(Some(i), 0, false);
                     }
                     self.sums[0] += i64::from(*w);
@@ -404,7 +413,7 @@ fn from_list(list: &Shape, n: i32) -> i32 {
 }
 
 impl Machine<'_> {
-    fn lines(&self) -> Lines {
+    pub fn lines(&self) -> Lines {
         let width = self.values.dimen(at::HSIZE);
         let hang = self.values.dimen(at::HANGINDENT);
         let after = self.values.int(at::HANGAFTER);
@@ -473,7 +482,8 @@ impl Machine<'_> {
     }
 
     /// Ends the paragraph: breaks it and puts its lines into the vertical list.
-    pub fn break_paragraph(&mut self) -> Run<()> {
+    /// Gives the last line; `display` if a display follows.
+    pub fn break_paragraph(&mut self, display: bool) -> Run<Option<Rc<BoxNode>>> {
         let line = self.cur.line;
         let language = self.cur.first_language;
         let mut nodes = self.pop_nest();
@@ -483,12 +493,17 @@ impl Machine<'_> {
         nodes.push(Node::Penalty(NEVER));
         nodes.push(self.param_glue(at::PARFILLSKIP));
         self.packing = Some(line);
-        let result = self.break_nodes(nodes, language);
+        let result = self.break_nodes(nodes, language, display);
         self.packing = None;
         result
     }
 
-    fn break_nodes(&mut self, mut nodes: Vec<Node>, language: crate::list::Language) -> Run<()> {
+    fn break_nodes(
+        &mut self,
+        mut nodes: Vec<Node>,
+        language: crate::list::Language,
+        display: bool,
+    ) -> Run<Option<Rc<BoxNode>>> {
         let mut said = false;
         let mut background = [0; 6];
         for index in [at::LEFTSKIP, at::RIGHTSKIP] {
@@ -569,7 +584,7 @@ impl Machine<'_> {
             next = breaks[b].before;
         }
         ends.reverse();
-        self.set_lines(nodes, &ends, &lines, first_line)
+        self.set_lines(nodes, &ends, &lines, first_line, display)
     }
 
     /// Makes a box of each line and puts them into the vertical list.
@@ -579,7 +594,9 @@ impl Machine<'_> {
         ends: &[Option<usize>],
         lines: &Lines,
         first_line: i32,
-    ) -> Run<()> {
+        display: bool,
+    ) -> Run<Option<Rc<BoxNode>>> {
+        let mut last_line = None;
         let mut rest = nodes.into_iter().enumerate().peekable();
         let count = i32::try_from(ends.len()).unwrap_or(i32::MAX);
         let mut start: Vec<Node> = Vec::new();
@@ -607,7 +624,7 @@ impl Machine<'_> {
                 if last {
                     match &mut node {
                         Node::Glue(..) => break,
-                        Node::Kern(w, _) => *w = 0,
+                        Node::Kern(w, _) | Node::Math(w, _) => *w = 0,
                         Node::Discretionary(d) => {
                             hyphenated = true;
                             start = std::mem::take(&mut d.after);
@@ -630,22 +647,34 @@ impl Machine<'_> {
             let mut moved = Vec::new();
             let mut b = self.hpack(list, Spec::Exactly(width), Some(&mut moved))?;
             b.shift = indent;
-            self.append_to_vlist(Node::Box(Rc::new(b)))?;
+            let b = Rc::new(b);
+            last_line = Some(b.clone());
+            self.append_to_vlist(Node::Box(b))?;
             self.cur.nodes.extend(moved);
             if i + 1 < count {
-                let penalty =
-                    self.line_penalty(first_line.saturating_add(i), i + 1, count, hyphenated);
+                let penalty = self.line_penalty(
+                    first_line.saturating_add(i),
+                    i + 1,
+                    count,
+                    (hyphenated, display),
+                );
                 if penalty != 0 {
                     self.append(Node::Penalty(penalty))?;
                 }
             }
         }
         self.cur.lines = first_line.saturating_sub(1).saturating_add(count);
-        Ok(())
+        Ok(last_line)
     }
 
     /// The penalty for a page that ends after line `n` of `count`.
-    fn line_penalty(&self, line: i32, n: i32, count: i32, hyphenated: bool) -> i32 {
+    fn line_penalty(
+        &self,
+        line: i32,
+        n: i32,
+        count: i32,
+        (hyphenated, display): (bool, bool),
+    ) -> i32 {
         let int = |index| self.values.int(index);
         let mut penalty = match self.values.shape(1) {
             Some(list) => from_list(&list, line),
@@ -656,9 +685,14 @@ impl Machine<'_> {
             None if n == 1 => int(at::CLUBPENALTY),
             None => 0,
         });
-        penalty = penalty.wrapping_add(match self.values.shape(3) {
+        let (widows, widow) = if display {
+            (4, at::DISPLAYWIDOWPENALTY)
+        } else {
+            (3, at::WIDOWPENALTY)
+        };
+        penalty = penalty.wrapping_add(match self.values.shape(widows) {
             Some(list) => from_list(&list, count - n),
-            None if n + 1 == count => int(at::WIDOWPENALTY),
+            None if n + 1 == count => int(widow),
             None => 0,
         });
         if hyphenated {

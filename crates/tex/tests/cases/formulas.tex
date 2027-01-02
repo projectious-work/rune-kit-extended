@@ -1,0 +1,17 @@
+\input formula-setup
+\def\S#1{\setbox1=\hbox{$#1$}\showbox1 }
+\def\D#1{\setbox1=\hbox{$\displaystyle#1$}\showbox1 }
+\S{a+b=c_i^2} \S{x'} \S{x'^3} \S{f_i f^2 f^2_i {f}_2} \D{\sum_{i=0}^n i^2=\frac{n(n+1)}2} \S{\sum_i^n \int_0^1 \int\limits_a^b}
+\D{\int_0^1 \int\nolimits_a \int^a} \S{\sqrt{x+\sqrt{\frac ab}}} \D{\sqrt{x}^2_3} \S{\hat a\hat{ab}\vec v^2_1\widehat{abcdef}\hat f} 
+\S{\left(\frac ab\middle|c\right]_2} \D{\left<{{{a\atop b}\over c}\over{d\over{e\over f}}}\right.} \S{\underline{x+y}\overline{a_2}}
+\S{\vcenter{\hbox{a}\hbox{b}}+\mathchoice{a}{b}{c}{d}_{\mathchoice{a}{b}{c}{d}_{\mathchoice{a}{b}{c}{d}}}}
+\S{a\mskip3mu plus 1fil b\mkern5mu c\nonscript\mkern3mu d_{a\nonscript\mskip4mu b\mskip2mu c}} \S{\fam4 fiAV\Gamma\mathop{fi}x}
+\S{a\above3pt b} \S{a\abovewithdelims()2pt b} \S{a\overwithdelims<>b}\S{a\atopwithdelims[.b} \S{+a++b=+c(+d)-}
+\setbox2=\hbox{$a b$}\copy2 \S{\copy2 \raise2pt\box2^3}
+Text here $a+b$ and then a formula $$x^2+\frac{a}{b}$$ and the text $x=y+z+w=b$ $$x\eqno(1)$$ $$x\leqno(1)$$
+next $$\halign{#&#\cr a&b\cr\noalign{\hrule}c&d\cr}$$ follows \showlists\par\showlists
+\noindent Text $$\displayindent=5pt \displaywidth=50pt aaaaaaaaaaaaaaa\eqno x$$\W{\the\prevgraf}\par
+\S{\left[\textstyle\int\middle|\mathop{x}^2\cdot b\right)\mathop y^2} \D{\sum\mathchoice{a\over b}{}{}{}x} \D{\left\{\left(\vcenter{\vskip80pt}\right|\middle*\vcenter{\vskip80pt}\right\}}
+\parindent=0pt \mathsurround=1pt
+Longer text with many formulas $\sum_i x_i=\left/b\right) (c+d)\alpha j$ from brown jumps people fox people from people over $a+b=c$ and so on until $x$.\par\showlists
+\end

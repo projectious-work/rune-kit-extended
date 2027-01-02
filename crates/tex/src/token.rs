@@ -93,7 +93,8 @@ pub(crate) mod frozen {
     pub const CR: Cs = Cs(8);
     pub const END_TEMPLATE: Cs = Cs(9);
     pub const END_CELL: Cs = Cs(10);
-    pub const COUNT: u32 = 11;
+    pub const RIGHT: Cs = Cs(11);
+    pub const COUNT: u32 = 12;
 }
 
 /// What a control sequence is called.

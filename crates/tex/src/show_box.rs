@@ -2,10 +2,10 @@
 
 use crate::arith::{Glue, Scaled, scaled_text};
 use crate::engine::Machine;
+use crate::noad::{Atom, Field, Limits, Noad};
 use crate::node::{BoxNode, GlueKind, KernKind, LeaderKind, Node, RUNNING, Sign, Whatsit};
-use crate::param::{GLUE_NAMES, REGISTERS, at};
+use crate::param::{GLUE_NAMES, MU_NAMES, REGISTERS, at};
 use crate::scan::size_text;
-use crate::write::push_visible;
 
 fn rule_size(size: Scaled) -> String {
     if size == RUNNING {
@@ -43,7 +43,7 @@ impl Machine<'_> {
             .get(usize::from(font))
             .map_or_else(String::new, |f| self.cs_text(f.cs));
         out.push(' ');
-        push_visible(sign, &mut out);
+        self.push_sign(sign, &mut out);
         out
     }
 
@@ -73,6 +73,9 @@ impl Machine<'_> {
         if b.shift != 0 {
             out.push_str(", shifted ");
             out.push_str(&scaled_text(b.shift));
+        }
+        if b.display {
+            out.push_str(", display");
         }
         out
     }
@@ -118,7 +121,7 @@ impl Machine<'_> {
                     view.out.push('|');
                 }
                 for c in &l.from {
-                    push_visible(*c, &mut view.out);
+                    self.push_sign(*c, &mut view.out);
                 }
                 if l.right {
                     view.out.push('|');
@@ -183,6 +186,7 @@ impl Machine<'_> {
             Node::Kern(w, kind) => view.out.push_str(&match kind {
                 KernKind::Font => format!("\\kern{}", scaled_text(*w)),
                 KernKind::Explicit => format!("\\kern {}", scaled_text(*w)),
+                KernKind::Mu => format!("\\mkern{}mu", scaled_text(*w)),
                 KernKind::Accent => format!("\\kern {} (for accent)", scaled_text(*w)),
             }),
             Node::Insert(i) => {
@@ -197,7 +201,104 @@ impl Machine<'_> {
                 self.show_list(&i.list, '.', view);
             }
             Node::Penalty(n) => view.out.push_str(&format!("\\penalty {n}")),
+            Node::Math(w, end) => {
+                view.out
+                    .push_str(if *end { "\\mathoff" } else { "\\mathon" });
+                if *w != 0 {
+                    view.out
+                        .push_str(&format!(", surrounded {}", scaled_text(*w)));
+                }
+            }
+            Node::Style(n) => view.out.push_str(match n / 2 {
+                0 => "\\displaystyle",
+                1 => "\\textstyle",
+                2 => "\\scriptstyle",
+                _ => "\\scriptscriptstyle",
+            }),
+            Node::Choice(lists) => {
+                view.out.push_str("\\mathchoice");
+                for (list, mark) in lists.iter().zip(['D', 'T', 'S', 's']) {
+                    self.show_list(list, mark, view);
+                }
+            }
+            Node::Noad(noad) => self.show_noad(noad, view),
         }
+    }
+
+    fn show_noad(&self, noad: &Noad, view: &mut View) {
+        let sign = |family: u8, c: char| {
+            let mut text = format!("\\fam{family} ");
+            self.push_sign(c, &mut text);
+            text
+        };
+        let text = match &noad.atom {
+            Atom::Ord => "\\mathord".to_string(),
+            Atom::Op(limits) => match limits {
+                Limits::ByStyle => "\\mathop".to_string(),
+                Limits::Above => "\\mathop\\limits".to_string(),
+                Limits::Beside => "\\mathop\\nolimits".to_string(),
+            },
+            Atom::Bin => "\\mathbin".to_string(),
+            Atom::Rel => "\\mathrel".to_string(),
+            Atom::Open => "\\mathopen".to_string(),
+            Atom::Close => "\\mathclose".to_string(),
+            Atom::Punct => "\\mathpunct".to_string(),
+            Atom::Inner => "\\mathinner".to_string(),
+            Atom::Over => "\\overline".to_string(),
+            Atom::Under => "\\underline".to_string(),
+            Atom::VCenter => "\\vcenter".to_string(),
+            Atom::Radical(code) => format!("\\radical\"{code:X}"),
+            Atom::Accent(family, c) => format!("\\accent{}", sign(*family, *c)),
+            Atom::Left(code) => format!("\\left\"{code:X}"),
+            Atom::Middle(code) => format!("\\middle\"{code:X}"),
+            Atom::Right(code) => format!("\\right\"{code:X}"),
+            Atom::Fraction(f) => {
+                let line = f.line.map_or("= default".to_string(), scaled_text);
+                let mut text = format!("\\fraction, thickness {line}");
+                for (side, code) in [("left", f.left), ("right", f.right)] {
+                    if code != 0 {
+                        text.push_str(&format!(", {side}-delimiter \"{code:X}"));
+                    }
+                }
+                view.out.push_str(&text);
+                self.show_list_or_braces(&f.above, '\\', view);
+                self.show_list_or_braces(&f.below, '/', view);
+                return;
+            }
+        };
+        view.out.push_str(&text);
+        for (field, mark) in [(&noad.nucleus, '.'), (&noad.sup, '^'), (&noad.sub, '_')] {
+            match field {
+                Field::Empty => {}
+                Field::Char(family, c) | Field::Text(family, c) => {
+                    self.show_line(&sign(*family, *c), mark, view);
+                }
+                Field::Box(b) => {
+                    self.show_list(&[Node::Box(b.clone())], mark, view);
+                }
+                Field::List(list) => self.show_list_or_braces(list, mark, view),
+            }
+        }
+    }
+
+    fn show_list_or_braces(&self, list: &[Node], mark: char, view: &mut View) {
+        if list.is_empty() {
+            self.show_line("{}", mark, view);
+        } else {
+            self.show_list(list, mark, view);
+        }
+    }
+
+    /// One line that belongs to the node above it.
+    fn show_line(&self, text: &str, mark: char, view: &mut View) {
+        if view.prefix.len() >= view.depth {
+            view.out.push_str(" []");
+            return;
+        }
+        view.out.push('\n');
+        view.out.push_str(&view.prefix);
+        view.out.push(mark);
+        view.out.push_str(text);
     }
 
     fn show_glue(&self, glue: &Glue, kind: &GlueKind, view: &mut View) {
@@ -209,6 +310,17 @@ impl Machine<'_> {
                 view.out
                     .push_str(&format!("\\glue(\\{name}) {}", glue_text(glue)));
             }
+            GlueKind::Mu => {
+                let text = crate::scan::glue_text(*glue, "mu");
+                view.out.push_str(&format!("\\glue(\\mskip) {text}"));
+            }
+            GlueKind::MuParam(index) => {
+                let index = index.saturating_sub(REGISTERS) as usize;
+                let name = MU_NAMES.get(index).copied().unwrap_or("");
+                view.out
+                    .push_str(&format!("\\glue(\\{name}) {}", glue_text(glue)));
+            }
+            GlueKind::NonScript => view.out.push_str("\\glue(\\nonscript)"),
             GlueKind::Leaders(leaders, inner) => {
                 view.out.push_str(match leaders {
                     LeaderKind::Aligned => "\\leaders ",
@@ -271,7 +383,7 @@ impl Machine<'_> {
             match node {
                 Node::Char(f, c) => {
                     self.short_font(*f, font, out);
-                    push_visible(*c, out);
+                    self.push_sign(*c, out);
                 }
                 Node::Ligature(l) => {
                     self.short_font(l.font, font, out);
@@ -291,7 +403,8 @@ impl Machine<'_> {
                     self.short_text(&d.before, font, out);
                     self.short_text(&d.after, font, out);
                 }
-                Node::Glue(..) | Node::Kern(..) | Node::Penalty(_) => {}
+                Node::Math(..) => out.push('$'),
+                _ => {}
             }
         }
     }

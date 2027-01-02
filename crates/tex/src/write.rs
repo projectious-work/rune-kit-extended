@@ -45,16 +45,21 @@ pub(crate) fn push_visible(sign: char, out: &mut String) {
 }
 
 impl Machine<'_> {
+    /// One sign for the log, where `\newlinechar` ends the line.
+    pub fn push_sign(&self, sign: char, out: &mut String) {
+        let newline = self.values.int(at::NEWLINECHAR);
+        if i64::from(u32::from(sign)) == i64::from(newline) {
+            out.push('\n');
+        } else {
+            push_visible(sign, out);
+        }
+    }
+
     /// A text with the signs of control made visible and `\newlinechar` as the end of a line.
     pub fn printed(&self, text: &str) -> String {
-        let newline = self.values.int(at::NEWLINECHAR);
         let mut out = String::with_capacity(text.len());
         for c in text.chars() {
-            if i64::from(u32::from(c)) == i64::from(newline) {
-                out.push('\n');
-            } else {
-                push_visible(c, &mut out);
-            }
+            self.push_sign(c, &mut out);
         }
         out
     }

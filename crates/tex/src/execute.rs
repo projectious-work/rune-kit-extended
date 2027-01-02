@@ -31,7 +31,30 @@ impl Machine<'_> {
         if let Some(cs) = self.tok.as_control() {
             self.about = cs;
         }
+        if self.is_math() {
+            match self.now {
+                Meaning::Sign(
+                    k @ (cat::BEGIN | cat::MATH | cat::SUP | cat::SUB | cat::LETTER | cat::OTHER),
+                    c,
+                ) => return self.math_token(k, c),
+                Meaning::Char(c) => {
+                    let c = char::from_u32(c).unwrap_or('\0');
+                    return self.math_token(cat::OTHER, c);
+                }
+                Meaning::MathChar(c) => return self.math_given(c),
+                Meaning::EndCell => return self.missing_dollar(),
+                _ => {}
+            }
+        }
         let letter = match self.now.clone() {
+            Meaning::Sign(cat::SUP | cat::SUB, _) | Meaning::MathChar(_) => {
+                return self.missing_dollar();
+            }
+            Meaning::Sign(cat::MATH, _) if self.is_horizontal() => return self.begin_math(),
+            Meaning::Sign(cat::MATH, _) => {
+                self.back_input()?;
+                return self.begin_paragraph(true);
+            }
             Meaning::Sign(cat::BEGIN, _) => return self.values.open(Group::Simple),
             Meaning::Sign(cat::END, _) => return self.right_brace(),
             Meaning::Sign(cat::SPACE, _) => {

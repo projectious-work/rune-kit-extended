@@ -72,7 +72,7 @@ impl Machine<'_> {
             return Ok(());
         }
         let mut text = String::from("Missing character: There is no ");
-        crate::write::push_visible(sign, &mut text);
+        self.push_sign(sign, &mut text);
         text.push_str(&format!(" in font {}!\n", self.font(font).full_name()));
         self.log_line(&text)
     }
@@ -416,7 +416,7 @@ impl Machine<'_> {
     }
 
     /// Carries out the assignments that follow; ends with the first other token read.
-    fn do_assignments(&mut self) -> Run<()> {
+    pub fn do_assignments(&mut self) -> Run<()> {
         loop {
             self.next_not_space_or_relax()?;
             if !self.is_assignment() {

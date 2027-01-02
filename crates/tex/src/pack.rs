@@ -114,7 +114,7 @@ impl Machine<'_> {
             Node::Box(b) => b.width,
             Node::Unset(u) => u.b.width,
             Node::Rule(r) => r.width.max(0),
-            Node::Kern(w, _) => *w,
+            Node::Kern(w, _) | Node::Math(w, _) => *w,
             _ => 0,
         }
     }
@@ -132,7 +132,7 @@ impl Machine<'_> {
             Node::Box(b) => (b.width, b.height - b.shift, b.depth + b.shift),
             Node::Unset(u) => (u.b.width, u.b.height, u.b.depth),
             Node::Rule(r) => (r.width, rule_or_zero(r.height), rule_or_zero(r.depth)),
-            Node::Kern(w, _) => (*w, 0, 0),
+            Node::Kern(w, _) | Node::Math(w, _) => (*w, 0, 0),
             _ => (0, 0, 0),
         }
     }
@@ -378,7 +378,7 @@ impl Machine<'_> {
     }
 }
 
-fn nested(node: &Node) -> u32 {
+pub(crate) fn nested(node: &Node) -> u32 {
     let most = |list: &[Node]| list.iter().map(nested).max().unwrap_or(0);
     match node {
         Node::Box(b) => b.nested,

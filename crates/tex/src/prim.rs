@@ -238,6 +238,43 @@ pub(crate) enum Prim {
     CrCr,
     NoAlign,
     Omit,
+    MathChar,
+    Delimiter,
+    MathOrd,
+    MathOp,
+    MathBin,
+    MathRel,
+    MathOpen,
+    MathClose,
+    MathPunct,
+    MathInner,
+    Underline,
+    Overline,
+    DisplayLimits,
+    Limits,
+    NoLimits,
+    Radical,
+    MathAccent,
+    VCenter,
+    DisplayStyle,
+    TextStyle,
+    ScriptStyle,
+    ScriptScriptStyle,
+    NonScript,
+    MathChoice,
+    Above,
+    Over,
+    Atop,
+    AboveWithDelims,
+    OverWithDelims,
+    AtopWithDelims,
+    Left,
+    Middle,
+    Right,
+    MSkip,
+    MKern,
+    EqNo,
+    LeqNo,
 }
 
 /// Every command with its name.
@@ -477,6 +514,43 @@ pub(crate) const PRIMS: &[(&str, Prim)] = &[
     ("crcr", Prim::CrCr),
     ("noalign", Prim::NoAlign),
     ("omit", Prim::Omit),
+    ("mathchar", Prim::MathChar),
+    ("delimiter", Prim::Delimiter),
+    ("mathord", Prim::MathOrd),
+    ("mathop", Prim::MathOp),
+    ("mathbin", Prim::MathBin),
+    ("mathrel", Prim::MathRel),
+    ("mathopen", Prim::MathOpen),
+    ("mathclose", Prim::MathClose),
+    ("mathpunct", Prim::MathPunct),
+    ("mathinner", Prim::MathInner),
+    ("underline", Prim::Underline),
+    ("overline", Prim::Overline),
+    ("displaylimits", Prim::DisplayLimits),
+    ("limits", Prim::Limits),
+    ("nolimits", Prim::NoLimits),
+    ("radical", Prim::Radical),
+    ("mathaccent", Prim::MathAccent),
+    ("vcenter", Prim::VCenter),
+    ("displaystyle", Prim::DisplayStyle),
+    ("textstyle", Prim::TextStyle),
+    ("scriptstyle", Prim::ScriptStyle),
+    ("scriptscriptstyle", Prim::ScriptScriptStyle),
+    ("nonscript", Prim::NonScript),
+    ("mathchoice", Prim::MathChoice),
+    ("above", Prim::Above),
+    ("over", Prim::Over),
+    ("atop", Prim::Atop),
+    ("abovewithdelims", Prim::AboveWithDelims),
+    ("overwithdelims", Prim::OverWithDelims),
+    ("atopwithdelims", Prim::AtopWithDelims),
+    ("left", Prim::Left),
+    ("middle", Prim::Middle),
+    ("right", Prim::Right),
+    ("mskip", Prim::MSkip),
+    ("mkern", Prim::MKern),
+    ("eqno", Prim::EqNo),
+    ("leqno", Prim::LeqNo),
 ];
 
 impl Prim {
@@ -564,6 +638,49 @@ impl Prim {
                     | P::Space
                     | P::NoBoundary
             )
+    }
+
+    /// Whether only a formula can hold it.
+    pub fn needs_math(self) -> bool {
+        use Prim as P;
+        matches!(
+            self,
+            P::MathChar
+                | P::Delimiter
+                | P::MathOrd
+                | P::MathOp
+                | P::MathBin
+                | P::MathRel
+                | P::MathOpen
+                | P::MathClose
+                | P::MathPunct
+                | P::MathInner
+                | P::Underline
+                | P::Overline
+                | P::DisplayLimits
+                | P::Limits
+                | P::NoLimits
+                | P::Radical
+                | P::MathAccent
+                | P::VCenter
+                | P::DisplayStyle
+                | P::TextStyle
+                | P::ScriptStyle
+                | P::ScriptScriptStyle
+                | P::NonScript
+                | P::MathChoice
+                | P::Above
+                | P::Over
+                | P::Atop
+                | P::AboveWithDelims
+                | P::OverWithDelims
+                | P::AtopWithDelims
+                | P::Left
+                | P::Middle
+                | P::Right
+                | P::MSkip
+                | P::MKern
+        )
     }
 
     /// Whether it ends a paragraph.

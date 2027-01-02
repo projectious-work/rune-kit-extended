@@ -1,6 +1,7 @@
 //! What lists and boxes are made of.
 
 use crate::arith::{Glue, Scaled};
+use crate::noad::Noad;
 use crate::token::Tokens;
 use std::rc::Rc;
 
@@ -32,6 +33,8 @@ pub(crate) struct BoxNode {
     pub list: Vec<Node>,
     /// How many boxes lie in each other in it.
     pub nested: u32,
+    /// Whether it is a formula on a line of its own, or its number.
+    pub display: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +51,8 @@ pub(crate) enum KernKind {
     /// From `\kern` or `\/`.
     Explicit,
     Accent,
+    /// `\mkern`
+    Mu,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +68,11 @@ pub(crate) enum GlueKind {
     Plain,
     /// A parameter such as `\parskip`: its place in the table.
     Param(u32),
+    /// `\mskip`, and a parameter such as `\thinmuskip` in a formula that was set.
+    Mu,
+    MuParam(u32),
+    /// `\nonscript`
+    NonScript,
     Leaders(LeaderKind, Box<Node>),
 }
 
@@ -139,6 +149,12 @@ pub(crate) enum Node {
     Glue(Glue, GlueKind),
     Kern(Scaled, KernKind),
     Penalty(i32),
+    /// The edge of a formula in a paragraph, with `\mathsurround`; true at its end.
+    Math(Scaled, bool),
+    /// What formulas consist of until they are set.
+    Noad(Box<Noad>),
+    Style(u8),
+    Choice(Box<[Vec<Node>; 4]>),
 }
 
 impl Node {
@@ -148,7 +164,10 @@ impl Node {
 
     /// Whether a line may not begin after it was dropped: letters, boxes and the like.
     pub fn stays(&self) -> bool {
-        !matches!(self, Node::Glue(..) | Node::Kern(..) | Node::Penalty(_))
+        !matches!(
+            self,
+            Node::Glue(..) | Node::Kern(..) | Node::Penalty(_) | Node::Math(..)
+        )
     }
 
     /// The number that `\lastnodetype` gives.
@@ -167,6 +186,8 @@ impl Node {
             Node::Kern(..) => 12,
             Node::Penalty(_) => 13,
             Node::Unset(_) => 14,
+            Node::Math(..) => 10,
+            Node::Noad(_) | Node::Style(_) | Node::Choice(_) => 15,
         }
     }
 }

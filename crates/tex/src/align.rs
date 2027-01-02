@@ -168,6 +168,11 @@ impl Machine<'_> {
         let rows = prim == Prim::HAlign;
         let (depth, factor) = (self.cur.depth, self.cur.factor);
         let braces = std::mem::replace(&mut self.braces, PREAMBLE);
+        self.check_display_align()?;
+        let depth = match self.outer.last() {
+            Some(list) if self.is_math() => list.depth,
+            _ => depth,
+        };
         self.push_nest(
             if rows {
                 Mode::Vertical
@@ -497,10 +502,21 @@ impl Machine<'_> {
         let model = self.final_columns(&mut align, rows)?;
         let list = std::mem::take(&mut self.cur.nodes);
         let (depth, factor) = (self.cur.depth, self.cur.factor);
+        let display = matches!(self.outer.last(), Some(l) if l.mode == Mode::Math);
+        let indent = if display {
+            self.values.dimen(at::DISPLAYINDENT)
+        } else {
+            0
+        };
         let mut out = Vec::with_capacity(list.len());
         for node in list {
             out.push(match node {
-                Node::Unset(row) => Node::Box(Rc::new(set_row(*row, &model, rows))),
+                Node::Unset(row) => {
+                    let mut b = set_row(*row, &model, rows);
+                    b.shift = indent;
+                    b.display = display;
+                    Node::Box(Rc::new(b))
+                }
                 Node::Rule(mut rule) => {
                     for (size, whole) in [
                         (&mut rule.width, model.width),
@@ -511,12 +527,22 @@ impl Machine<'_> {
                             *size = whole;
                         }
                     }
-                    Node::Rule(rule)
+                    let rule = Node::Rule(rule);
+                    if indent == 0 {
+                        rule
+                    } else {
+                        let mut b = self.hpack(vec![rule], Spec::NATURAL, None)?;
+                        b.shift = indent;
+                        Node::Box(Rc::new(b))
+                    }
                 }
                 node => node,
             });
         }
         self.pop_nest();
+        if display {
+            return self.end_display_align(out, depth);
+        }
         (self.cur.depth, self.cur.factor) = (depth, factor);
         self.cur.nodes.append(&mut out);
         self.check_length(self.cur.nodes.len())?;

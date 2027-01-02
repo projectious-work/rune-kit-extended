@@ -210,6 +210,30 @@ pub(crate) mod at {
     pub const EVERYCR: u32 = REGISTERS + 7;
     pub const EVERY_EOF: u32 = REGISTERS + 9;
     /// The font, which has no name as a parameter but belongs to a group like one.
+    pub const FAM: u32 = REGISTERS + 44;
+    pub const BINOPPENALTY: u32 = REGISTERS + 9;
+    pub const RELPENALTY: u32 = REGISTERS + 10;
+    pub const PREDISPLAYPENALTY: u32 = REGISTERS + 11;
+    pub const POSTDISPLAYPENALTY: u32 = REGISTERS + 12;
+    pub const DELIMITERFACTOR: u32 = REGISTERS + 18;
+    pub const PREDISPLAYDIRECTION: u32 = REGISTERS + 60;
+    pub const DISPLAYWIDOWPENALTY: u32 = REGISTERS + 7;
+    pub const MATHSURROUND: u32 = REGISTERS + 1;
+    pub const NULLDELIMITERSPACE: u32 = REGISTERS + 11;
+    pub const SCRIPTSPACE: u32 = REGISTERS + 12;
+    pub const PREDISPLAYSIZE: u32 = REGISTERS + 13;
+    pub const DISPLAYWIDTH: u32 = REGISTERS + 14;
+    pub const DISPLAYINDENT: u32 = REGISTERS + 15;
+    pub const DELIMITERSHORTFALL: u32 = REGISTERS + 10;
+    pub const ABOVEDISPLAYSKIP: u32 = REGISTERS + 3;
+    pub const BELOWDISPLAYSKIP: u32 = REGISTERS + 4;
+    pub const ABOVEDISPLAYSHORTSKIP: u32 = REGISTERS + 5;
+    pub const BELOWDISPLAYSHORTSKIP: u32 = REGISTERS + 6;
+    pub const THINMUSKIP: u32 = REGISTERS + 0;
+    pub const MEDMUSKIP: u32 = REGISTERS + 1;
+    pub const THICKMUSKIP: u32 = REGISTERS + 2;
+    pub const EVERYMATH: u32 = REGISTERS + 2;
+    pub const EVERYDISPLAY: u32 = REGISTERS + 3;
     pub const FONT: u32 = REGISTERS + 100;
     /// The first of the 48 fonts of formulas: text, script and scriptscript.
     pub const FAMILIES: u32 = REGISTERS + 101;

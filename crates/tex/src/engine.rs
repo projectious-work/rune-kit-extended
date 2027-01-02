@@ -23,6 +23,7 @@ use std::rc::Rc;
 pub(crate) enum Mode {
     Vertical,
     Horizontal,
+    Math,
     /// While `\write` expands its text.
     None,
 }
@@ -48,6 +49,14 @@ pub(crate) enum Group {
     Insert,
     /// `\begingroup`
     SemiSimple,
+    /// A part of an atom.
+    Math,
+    VCenter,
+    MathChoice,
+    /// `$`
+    MathShift,
+    /// `\left`
+    MathLeft,
 }
 
 impl Group {
@@ -65,6 +74,11 @@ impl Group {
             Group::Discretionary => 10,
             Group::Insert => 11,
             Group::SemiSimple => 14,
+            Group::Math => 9,
+            Group::VCenter => 12,
+            Group::MathChoice => 13,
+            Group::MathShift => 15,
+            Group::MathLeft => 16,
         }
     }
 }
@@ -554,6 +568,7 @@ impl<'h> Machine<'h> {
             (frozen::FI, Prim::Fi),
             (frozen::END_GROUP, Prim::EndGroup),
             (frozen::CR, Prim::Cr),
+            (frozen::RIGHT, Prim::Right),
         ] {
             self.values.set_cs(cs, Meaning::Prim(prim), true);
         }

@@ -537,15 +537,20 @@ impl Machine<'_> {
         self.hyphens.used = true;
         let mut out = Vec::with_capacity(list.len());
         let mut at = 0;
+        // Not within formulas.
+        let mut free = true;
         while let Some(node) = list.get(at) {
             if let Node::Whatsit(w) = node
                 && let Whatsit::Language(l) = **w
             {
                 language = l;
             }
+            if let Node::Math(_, end) = node {
+                free = *end;
+            }
             out.push(node.clone());
             at += 1;
-            if matches!(node, Node::Glue(..)) {
+            if free && matches!(node, Node::Glue(..)) {
                 at = self.next_word(&list, at, &mut language, &mut out)?;
             }
         }

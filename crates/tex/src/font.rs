@@ -39,6 +39,8 @@ pub(crate) struct Font {
     joins: Vec<[u8; 4]>,
     kerns: Vec<Scaled>,
     pub params: Vec<Scaled>,
+    /// The parts of the signs that grow.
+    recipes: Vec<[u8; 4]>,
     pub hyphen: i32,
     pub skew: i32,
     /// The sign that stands for the edge of a word, and where its program begins.
@@ -97,6 +99,7 @@ impl Font {
             skew: -1,
             edge: None,
             edge_start: None,
+            recipes: Vec::new(),
         }
     }
 
@@ -140,7 +143,10 @@ impl Font {
             .map(|i| words.word(start + 4 * i))
             .collect::<Option<Vec<_>>>()?;
         let kerns = table(take(nk), nk)?;
-        take(ne);
+        let start = take(ne);
+        let recipes = (0..ne)
+            .map(|i| words.word(start + 4 * i))
+            .collect::<Option<Vec<_>>>()?;
         let start = take(np);
         let mut params = Vec::new();
         for i in 0..np {
@@ -173,7 +179,7 @@ impl Font {
             .last()
             .filter(|j| j[0] == 255)
             .map(|j| usize::from(j[2]) << 8 | usize::from(j[3]));
-        Some(Font {
+        let font = Font {
             cs,
             name: name.to_string(),
             size,
@@ -187,7 +193,9 @@ impl Font {
             skew: -1,
             edge,
             edge_start,
-        })
+            recipes,
+        };
+        font.is_sound().then_some(font)
     }
 
     fn sign(&self, c: char) -> Option<&Sign> {
@@ -218,6 +226,39 @@ impl Font {
 
     pub fn has_edge_program(&self) -> bool {
         self.edge_start.is_some()
+    }
+
+    /// The parts of a sign that grows: top, middle, bottom and what repeats.
+    pub fn recipe(&self, c: char) -> Option<[u8; 4]> {
+        let (tag, rest) = self.tag(c);
+        let recipe = self.recipes.get(usize::from(rest));
+        recipe.filter(|_| tag == 3).copied()
+    }
+
+    /// Whether the lists of larger signs end, and all the signs they name are there.
+    fn is_sound(&self) -> bool {
+        let is_there = |c: u8| self.sign(char::from(c)).is_some();
+        let good = |s: &Sign| match s.tag {
+            2 => is_there(s.rest),
+            3 => self
+                .recipes
+                .get(usize::from(s.rest))
+                .is_some_and(|r| is_there(r[3]) && r[..3].iter().all(|c| *c == 0 || is_there(*c))),
+            _ => true,
+        };
+        if !self.signs.iter().filter(|s| s.exists).all(good) {
+            return false;
+        }
+        (0..=255_u8).all(|first| {
+            let mut c = first;
+            for _ in 0..=self.signs.len() {
+                match self.tag(char::from(c)) {
+                    (2, next) => c = next,
+                    _ => return true,
+                }
+            }
+            false
+        })
     }
 
     /// What happens between two signs. No left sign is the edge of the word.
