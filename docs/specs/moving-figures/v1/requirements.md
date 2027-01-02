@@ -40,6 +40,7 @@ Normative, *EARS* style. IDs `MVF-NNN` are unique in this slug and never reused.
 
 - **Performance efficiency (time behaviour):** on the reference desktop 95 of 100 frames need at most 16.7 ms of the
   application and at most 16.7 ms of the GPU for 200 moving figures with 40 joints each.
+  This is a goal; its proof is the measuring on the Mac, which is still to come.
 - **Reliability (fault tolerance):** 0 crashes for each cut of a file and 5,000 changed files (`MVF-033`).
 
 ## Security and data

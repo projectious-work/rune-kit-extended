@@ -1,6 +1,6 @@
 # Interface catalog of free-cameras (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-scene"
 
 [camera]
@@ -9,7 +9,17 @@ Flight = "{ speed, soft, level }; new(speed), level(), is_moving(), step(&mut Ca
 Chase = "{ distance, up, above, soft }; new(distance), step(&mut Camera3, at, ahead, seconds)"
 
 [view]
-SceneView3 = "flying(), guided()"
+SceneView3 = "flying(), guided(), each takes and gives a SceneView3"
 Tool = "Fly"
 SceneMessages = "fly, fly_how"
 keys = "<key>/fly"
+
+# What the names mean. Lengths are in units of the scene, times in seconds, angles in radians.
+[meaning]
+Camera3 = "lean: to the right, 0 is upright. between(): a camera at place that looks at target; nothing if both are the same. ahead(): where it looks, with the length 1. turn_head(): to the left and up. go(): to the right, up and ahead as the camera sees it. What is not finite or leads beyond 1e6 leaves it as it was."
+Flight = "new(): soft 0.12, not level. speed: units in a second. soft: after this time exp(-1) of a change of speed is left; 0 changes it at once. level: up is then the y axis, and ahead goes along the floor. wish: right, up and ahead, each from -1 to 1, together at most the length 1. is_moving(): whether it still has speed."
+Chase = "new(): up 0.35, above 1, soft 0.2. The camera looks at the place of what it follows, raised by above, from behind at distance, from above by the angle up. at and ahead are those of now; what it follows went there evenly since the last step. The first step puts the camera there at once. soft as in Flight. A distance that is not above zero changes nothing."
+seconds = "from 0 to 3600; a step with another time changes nothing"
+flying = "The toolbar has the tool Fly. SceneState3::set_tool(Tool::Fly) chooses it."
+guided = "No key, no pointer and no button moves the camera; the toolbar has no tools for it. Choosing and the list stay."
+keys_of_fly = "W, S and the arrows up and down: ahead and back. A, D and the arrows left and right: to the sides. E, Q: up and down. One press goes 6 percent of the distance to the target, with Shift four times as far. Alt with an arrow turns the head."

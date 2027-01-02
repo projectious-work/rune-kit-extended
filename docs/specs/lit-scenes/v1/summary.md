@@ -33,7 +33,7 @@ Bodies can have pictures, be smooth, rough or of metal, and glow. A scene can ha
 | Step | State | Deviation |
 |---|---|---|
 | Code and its tests | done | None |
-| Speed on the Mac | not started | It is measured with `scene-speed` before the freeze |
+| Speed on the Mac | not started | The figures are goals until it is measured with `scene-speed` |
 | Trial of this part by people | not started | None |
 
 ## What you or others have to do

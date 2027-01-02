@@ -42,9 +42,8 @@ The package `rune-kit-extended-scene`: materials, places in pictures and colors 
 
 ## Open points
 
-| Point | Who decides | By when |
-|---|---|---|
-| Are the figures of the section Quality met on the reference desktop? | Bernhard, by running `scene-speed` on the Mac | Before the contract is frozen |
+None. The figures of the section Quality are goals: they are measured on the Mac with `scene-speed`, which is still to come. If one
+is missed, the code gets faster or the contract gets a new version.
 
 ## Release and rollback
 

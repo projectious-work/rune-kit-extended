@@ -1,6 +1,6 @@
 # Interface catalog of moving-figures (feature v1). All items are additive.
 catalog_version = 1
-architecture_catalog = "docs/specs/rune-kit-extended-architecture/v7/interfaces.toml"
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
 package = "rune-kit-extended-scene"
 
 [joints]
@@ -34,3 +34,21 @@ MAX_KEYS = 4000000
 
 [errors]
 codes = ["limit_exceeded", "bad_number", "bad_shape", "bad_file", "unsupported"]
+
+# What the names mean. Times are in seconds, lengths in units of the scene, turns are quaternions x, y, z, w.
+[meaning]
+Place3 = "Where a joint is, relative to its parent: first its scale, then its turn, then at. default() is at the origin, without a turn, with the scale 1. turn may have any length above zero. In a pose, a turn of all zeros turns nothing; in a rig it is refused. mix(): part 0 is the place itself, 1 the other; turns go the shorter way and have the length 1 afterwards."
+Rig = "parent is the number of a joint before it. find(): the first with the name. branch(): for each joint, whether it is the given one or hangs on it. places(): the columns x axis, y axis, z axis and origin of each joint in the space of the figure. A joint that the pose does not name is at rest."
+Pose = "one Place3 for each joint of the rig, in its order. mix_some() leaves the joints without true as they are."
+Skin = "joints: for each number that the mesh uses, the number of the joint in the rig. made: the pose in which the mesh was made. posture_at(): takes places as Rig::places gives them."
+with_skin = "for each corner four numbers of joints and four weights. Weights below zero count as zero; a corner without any weight follows its first joint."
+Posture = "If only a few of its joints mirror the mesh, the parts on them show their inside."
+Track = "joint: its number in the rig. times: rising, the first not below zero. keys: one entry for each time, or three for Curve: the speed in, the value, the speed out, as in glTF."
+Clip = "length() is the time of its last key. What no track changes is at rest."
+Player = "speed: seconds of motion in a second, 1 at first; below zero it plays backwards, and play() then starts at the end. over: seconds of going over from the pose that shows now; 0 changes at once. It goes over by the part 3 p^2 - 2 p^3 of the time p from 0 to 1. again: repeats the clip, else it stops at its end. is_done(): true for a clip that stopped and if none runs. A time that is not finite changes nothing."
+Model = "Every node of the file is a joint of rig. objects(): one object for each part, in their order, at the place; its id is prefix and the number of the part from 0. bounds(): the box around all parts, or nothing without parts."
+ModelPart = "joint: to which it is fixed if it has no skin. name: that of the node, else a number."
+ModelLimits = "default(): FileLimits::default(), 268435456 pixels of all pictures, MAX_KEYS keys of all motions, each counted as often as it is used"
+load_model = "file gives the bytes of a file that this one names, picture decodes PNG or JPEG; either may give nothing. What is not there or not decoded: a buffer ends with an error, a picture is left out."
+left_out = ["lights", "morph targets", "more than four joints at a corner", "moved pictures", "second places in pictures", "pictures", "pictures of shade", "lines, points and strips"]
+refused = "limit_exceeded: more than a limit. bad_number: not finite or beyond 1e6. bad_shape: a joint before its parent, a turn of all zeros, a skin with a joint that the rig does not have, a track without rising times or with another number of keys, a posture on a mesh without a skin or with fewer joints than the mesh uses. bad_file and unsupported: a broken file, and one that needs what the package does not have."

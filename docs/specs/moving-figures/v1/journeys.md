@@ -17,3 +17,6 @@
 | `MVF-002`, `MVF-004` | test | `tests/lit.rs` with a software driver, J2 |
 | `MVF-010`, `MVF-011`, `MVF-012` | test | Unit tests of `solid/motion.rs` |
 | `MVF-030`, `MVF-031`, `MVF-032`, `MVF-033` | test | `tests/model.rs`, J1 |
+
+The time behaviour of the section Quality has no test. Its proof is the measuring on the Mac with
+`scripts/scene-gallery.sh speed`, which is still to come.

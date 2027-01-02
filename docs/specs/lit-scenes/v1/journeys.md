@@ -20,3 +20,6 @@
 | `LSC-030`, `LSC-032`, `LSC-033`, `LSC-034`, `LSC-035`, `LSC-040` | test | `tests/lit.rs` |
 | `LSC-031`, `LSC-051`, `LSC-052` | test | Unit tests of `draw/light.rs`, `draw/gpu/surfaces.rs` and `draw/wgsl.rs`, J2 |
 | `LSC-041`, `LSC-050` | test | `tests/figures.rs` |
+
+The time behaviour of the section Quality has no test. Its proof is the measuring on the Mac with
+`scripts/scene-gallery.sh speed`, which is still to come.

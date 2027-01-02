@@ -63,6 +63,7 @@ Normative, *EARS* style. IDs `LSC-NNN` are unique in this slug and never reused.
 
 - **Performance efficiency (time behaviour):** on the reference desktop 95 of 100 frames need at most 16.7 ms of the
   application and at most 16.7 ms of the GPU for 10,000 textured objects with sun, shadows and 64 lamps.
+  This is a goal; its proof is the measuring on the Mac, which is still to come.
 - **Performance efficiency (resource utilization):** 0 paintings while nothing changes (`SCV-003`).
 
 ## Security and data
