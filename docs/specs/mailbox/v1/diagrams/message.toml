@@ -24,7 +24,7 @@ source = "MBX-060"
 
 [[node]]
 id = "shown"
-name = "Message shows without outside pictures"
+name = "Message shows, pictures blocked"
 column = 2
 row = 1
 new = true

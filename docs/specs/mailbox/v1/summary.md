@@ -17,13 +17,7 @@ fetches, sends and stores the messages; the library shows them and reports what 
 
 ![A list with an open message](design/letter-light.png)
 
-![Several messages are selected](design/selected-light.png)
-
-![The message opens below the list](design/below-dark.png)
-
 ![The list on a phone](design/phone-light.png)
-
-![A message that cannot go yet](design/draft-light.png)
 
 ![The way of an opened message](diagrams/message.toml)
 
@@ -53,22 +47,6 @@ The library takes the message as it came.
 | Messages have no colors or layout of their own | HTML is turned into text with headings, lists, tables and pictures. |
 | The application names the actions | The library knows only flag, read and unread by itself. |
 | A name that holds another address is not shown in the list | The user sees the real address at once. |
-
-## Terms and idea explained
-
-- **Thread:** a message and the answers to it, which stand together in one row.
-- **Snooze:** the message goes and comes back later. The application does that.
-
-An example: a message bears the name of the boss, but comes from a stranger. The list shows the address of the stranger, and the open message
-warns.
-
-## Status
-
-| Step | State | Deviation |
-|---|---|---|
-| List, reading pane and form | done | None |
-| Security test together with the other new parts | not started | None |
-| Trial on a phone | not started | None |
 
 ## Promises
 

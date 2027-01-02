@@ -76,9 +76,11 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
 
 ## Quality
 
+- **MBX-080** With 100,000 messages in threads, all selected, read and flagged, each frame SHALL be built in under 120 ms, in a build without optimization.
+
 | Characteristic (*ISO/IEC 25010*) | Value | Requirement |
 |---|---|---|
-| Performance efficiency: capacity | **MBX-080** With 100,000 messages in threads, all selected, read and flagged, each frame is built in under 120 ms, in a build without optimization | `MBX-080` |
+| Performance efficiency: capacity | With 100,000 messages in threads, all selected, read and flagged, each frame is built in under 120 ms, in a build without optimization | `MBX-080` |
 | Performance efficiency: capacity | 40 messages, 80 recipients, 40 files and a draft with 40 recipients, all with hostile texts in every place at once, are drawn in under 15 seconds each, in a build without optimization | `MBX-075` |
 
 ## Security and data

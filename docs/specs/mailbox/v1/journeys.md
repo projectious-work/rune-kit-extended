@@ -32,4 +32,4 @@
 | `MBX-034`, `MBX-062`, `MBX-070`, `MBX-071`, `MBX-072`, `MBX-073`, `MBX-074`, `MBX-075` | test | `tests/mailbox/letter.rs`, `tests/slow_names.rs` |
 | `MBX-100`, `MBX-102`, `MBX-104`, `MBX-106`, `MBX-108` | test | `tests/mailbox/draft.rs` |
 | `MBX-110`, `MBX-111`, `MBX-112` | test | `tests/german_texts.rs`, `tests/gallery_mailbox.rs`, `tests/mobile_gallery.rs` |
-| all of `MBX` that a user or host can see | acceptance test | Written from this contract alone by a session that does not know the code (`SDD-035`) |
+| `MBX-001` to `MBX-112` | test | Acceptance tests that a session without knowledge of the code writes from this contract alone (`SDD-035`) |
