@@ -21,10 +21,10 @@ codes = ["bad_number", "bad_shape"]
 
 # What the names mean.
 [meaning]
-set_poses = "The first pose is for the object at the index first of objects(), the next for the one after it. Afterwards at and turn of these objects are those of the poses, and everything else of them stays. An empty list changes nothing."
+set_poses = "The first pose is for the object at the index first of objects(), the next for the one after it. Afterwards at and turn of these objects are those of the poses, and everything else of them stays. An empty list changes nothing if first is at most the number of objects."
 Pose3 = "at: where the origin of the shape is. turn: a quaternion x, y, z, w; its length does not matter."
 Pose2 = "at: where the middle of the object is. turn: in radians, clockwise."
-with_levels = "For each coarser mesh the greatest distance between its surface and that of the mesh, in units of the mesh; equal distances in a row are fine. It replaces levels from before. triangle_count(), bounds() and picking stay those of the mesh itself."
+with_levels = "For each coarser mesh the greatest distance between its surface and that of the mesh, in units of the mesh; equal distances in a row are fine. It replaces levels from before. with_uvs, with_colors and with_skin drop all levels, so with_levels comes last. triangle_count(), bounds() and picking stay those of the mesh itself."
 point = "A point of the view at scale 1, not a pixel of the screen."
 FRAMES = "how many frames count; without it 120"
 PIXELS = "pixels for each point of a view of 1200 x 800 points; without it 2"
@@ -32,10 +32,11 @@ PIXELS = "pixels for each point of a view of 1200 x 800 points; without it 2"
 # Codes of SceneError.
 [refusals]
 bad_number = "a number in a pose or a distance of a level that is not finite or beyond 1,000,000"
-bad_shape = "poses for more objects than follow from first on; a quaternion whose squared length is below 0.000001; a distance of a level below 0 or below the one before; a level that follows joints where the mesh does not, or the other way round; a level that needs more joints than the mesh"
+bad_shape = "poses for more objects than follow from first on, also an empty list with first above the number of objects, and also if a number is bad too; a quaternion whose squared length is below 0.000001; a distance of a level below 0 or below the one before; a level that follows joints where the mesh does not, or the other way round; a level that needs more joints than the mesh"
 
-# What the programs print: a line on the program and the computer, this line, and one line for each scene or page.
-# Columns stand between " | ".
+# What the programs print: this line, and one line for each scene or example. Columns stand between " | ".
+# scene-speed prints a line on itself, the system, the build and the pixels before it. A page without examples has "-"
+# in the column example.
 [output]
 scene-speed = "scene | host ms | view ms | paint ms | gpu ms | cpu p95 ms | gpu p95 ms | frames/s possible"
 gallery_speed = "page | example | frame ms | p95 | scroll ms | p95 | shapes"
