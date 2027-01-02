@@ -267,6 +267,41 @@ fn ltx033_a_quick_look_and_help_while_writing() {
     save(&mut rt, "latex", "open.png", (2.0 * SIZE.0, 2.0 * SIZE.1));
 }
 
+/// `LTX-033`: a drawing at the caret shows with the styles from before the document, and the editor
+/// says what it leaves out and why it cannot show one.
+#[cfg(feature = "drawings")]
+#[test]
+fn ltx033_a_drawing_shows_at_the_caret() {
+    let text = |inner: &str| {
+        format!(
+            "\\documentclass[11pt]{{article}}\n\\usepackage[T1]{{fontenc}}\n\\usepackage{{tikz}}\n\
+             \\tikzset{{box/.style={{draw, fill=blue!20}}}}\n\\title{{An offer}}\n\
+             \\begin{{document}}\nWords.\n\\begin{{tikzpicture}}\n{inner}\n\\end{{tikzpicture}}\n\\end{{document}}"
+        )
+    };
+    let mut rt = host(false);
+    let mut show = |inner: &str, file: &str| {
+        rt.state.letter = LatexState::new("offer.tex", text(inner));
+        rt.state.letter.go_to(9);
+        settle(&mut rt);
+        settle(&mut rt);
+        save(&mut rt, "latex", file, (2.0 * SIZE.0, 2.0 * SIZE.1));
+        names(&mut rt).join("\n")
+    };
+    let good = "\\node[box] (a) {Start};\n\\node[box] (b) at (4,0) {End};\n\\draw[->] (a) -- (b);";
+    let said = show(good, "drawing.png");
+    assert!(said.contains("Nodes: 2, lines: 1"), "{said}");
+    assert!(
+        !said.contains("Not all of it") && !said.contains("No quick look"),
+        "{said}"
+    );
+    let said = show(
+        "\\node[box] (a) {Start};\n\\draw[->] (a) -- (b",
+        "drawing-fault.png",
+    );
+    assert!(said.contains("No quick look at this drawing: "), "{said}");
+}
+
 /// Each sign of a book of five thousand lines shows at once.
 #[test]
 fn a_long_text_is_typed_quickly() {

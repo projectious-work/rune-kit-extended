@@ -51,6 +51,8 @@ mod tree;
 
 pub use data::{GraphItem, GraphLink, GraphNode};
 pub use diagram::{DiagramLimits, DiagramProblem, DiagramState, DiagramView};
+#[cfg(all(feature = "drawings", feature = "latex"))]
+pub(in crate::view) use drawing::whole_drawing;
 #[cfg(feature = "drawings")]
 pub use drawing::{DrawingEvent, DrawingState, DrawingView, PartShift};
 #[cfg(feature = "node-editor")]

@@ -8,6 +8,19 @@ use crate::model::latex::{
 use crate::model::math::{Formula, MathError, MathStyle};
 use crate::view::patterns::SourceDraft;
 
+/// A drawing at the caret, or why it cannot be drawn without the program.
+#[cfg(feature = "drawings")]
+type Sketch = Result<Sketched, &'static str>;
+
+/// A drawing that could be read.
+#[cfg(feature = "drawings")]
+#[derive(Clone)]
+pub(super) struct Sketched {
+    pub(super) state: std::rc::Rc<crate::view::graph::DrawingState>,
+    /// What the picture does not show, the first of it.
+    pub(super) left_out: Option<&'static str>,
+}
+
 /// The open file of a source, what the last build found, and what the caret stands in. The host keeps
 /// it. Its debug output does not contain the text.
 #[derive(Clone)]
@@ -24,6 +37,8 @@ pub struct LatexState {
     fault: Option<LatexFault>,
     piece: Option<LatexPiece>,
     formula: Option<Result<Formula, MathError>>,
+    #[cfg(feature = "drawings")]
+    sketch: Option<Sketch>,
 }
 
 impl fmt::Debug for LatexState {
@@ -50,6 +65,8 @@ impl LatexState {
             fault: None,
             piece: None,
             formula: None,
+            #[cfg(feature = "drawings")]
+            sketch: None,
         };
         state.fault = check_latex(state.text());
         state.look();
@@ -157,6 +174,12 @@ impl LatexState {
         own.filter_map(|note| Some((note.line?, note)))
     }
 
+    /// The drawing at the caret, or why it cannot be drawn yet.
+    #[cfg(feature = "drawings")]
+    pub(super) fn sketch(&self) -> Option<&Sketch> {
+        self.sketch.as_ref()
+    }
+
     /// The formula or drawing at the caret.
     pub(super) fn piece(&self) -> Option<(&LatexPiece, Option<&Result<Formula, MathError>>)> {
         Some((self.piece.as_ref()?, self.formula.as_ref()))
@@ -205,9 +228,39 @@ impl LatexState {
                 };
                 Some(Formula::parse(&piece.code, style))
             });
+            #[cfg(feature = "drawings")]
+            {
+                let drawing = |piece: &&LatexPiece| piece.kind == LatexPieceKind::Drawing;
+                let drawing = piece.as_ref().filter(drawing);
+                self.sketch =
+                    drawing.map(|piece| sketch(&self.file, self.draft.text(), &piece.code));
+            }
         }
         self.piece = piece;
     }
+}
+
+/// The picture of a drawing, with the styles, colors and macros that stand before the document.
+#[cfg(feature = "drawings")]
+fn sketch(file: &str, text: &str, code: &str) -> Sketch {
+    use crate::model::drawing::Tikz;
+
+    let before = text.split_once("\\begin{document}");
+    let before = before.map_or("", |(before, _)| before);
+    let whole = Tikz::parse(&format!("{before}\n{code}"));
+    let (picture, from) = match whole {
+        Ok(picture) => (picture, before.len()),
+        Err(_) => (Tikz::parse(code).map_err(|error| error.words)?, 0),
+    };
+    let mut left_out = picture.left_out().iter();
+    let left_out = left_out.find(|error| error.at.start >= from);
+    Ok(Sketched {
+        left_out: left_out.map(|error| error.words),
+        state: std::rc::Rc::new(crate::view::graph::DrawingState::new(
+            format!("latex-sketch/{file}"),
+            picture,
+        )),
+    })
 }
 
 /// How a change moved the lines below it.

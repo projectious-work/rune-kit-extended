@@ -18,6 +18,8 @@ german_texts! {
         open_formula: "Diese Formel endet nicht in ihrem Absatz",
         preview: "An der Schreibmarke",
         drawing_later: "Diese Zeichnung erscheint auf den Seiten, sobald sie erstellt sind.",
+        drawing_fault: "Keine Vorschau dieser Zeichnung: {reason}",
+        drawing_part: "Hier ist nicht alles zu sehen: {reason}",
         formula_later: "Keine Vorschau dieser Formel: {reason}",
         not_built: "Noch nicht erstellt",
         no_problems: "Keine Probleme",

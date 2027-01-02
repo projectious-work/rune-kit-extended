@@ -100,7 +100,7 @@ pub(super) fn preview<S: 'static>(
     let shown = match (piece.kind, formula) {
         (LatexPieceKind::Drawing, _) => draws
             .and_then(|draws| draws(&piece.code, kit))
-            .unwrap_or_else(|| quiet(texts.drawing_later.clone())),
+            .unwrap_or_else(|| sketch(link, state, texts, kit).unwrap_or_else(quiet)),
         (_, Some(Ok(formula))) => {
             MathView::new(formula).build(format!("{}/formula", link.key), kit)
         }
@@ -121,6 +121,52 @@ pub(super) fn preview<S: 'static>(
         .child(shown);
     let panel = panel(format!("{}/preview", link.key), texts.preview.clone(), kit);
     Some(panel.child(shown))
+}
+
+/// A drawing as a whole, or a line that says why it does not show.
+#[cfg(feature = "drawings")]
+fn sketch<S: 'static>(
+    link: &Link<S>,
+    state: &LatexState,
+    texts: &LatexMessages,
+    kit: &Kit,
+) -> Result<El, String> {
+    use crate::view::messages::DrawingMessages;
+
+    match state.sketch() {
+        Some(Ok(sketch)) => {
+            let edge = 2.0 * measures(kit).space.control;
+            // Before the first layout the width is not known.
+            let wide = rune::memo::layout_size(&format!("{}/look", link.key))
+                .map_or(HIGH * 2.0, |[wide, _]| wide);
+            let room = [(wide - edge).max(1.0), HIGH - edge];
+            let picture = crate::view::graph::whole_drawing(&sketch.state, room, kit);
+            let left_out = sketch.left_out.map(|words| {
+                let reason = kit.ext::<DrawingMessages>().say(words).to_owned();
+                fill(&texts.drawing_part, &[("reason", &reason)])
+            });
+            let left_out = left_out.map(|line| {
+                let line = words(line).font(caption(kit)).color(kit.c.text_muted);
+                line.wrap()
+            });
+            let gap = measures(kit).space.control;
+            Ok(col()
+                .self_stretch()
+                .gap(gap)
+                .child(picture)
+                .children(left_out))
+        }
+        Some(Err(words)) => {
+            let reason = kit.ext::<DrawingMessages>().say(words).to_owned();
+            Err(fill(&texts.drawing_fault, &[("reason", &reason)]))
+        }
+        None => Err(texts.drawing_later.clone()),
+    }
+}
+
+#[cfg(not(feature = "drawings"))]
+fn sketch<S>(_: &Link<S>, _: &LatexState, texts: &LatexMessages, _: &Kit) -> Result<El, String> {
+    Err(texts.drawing_later.clone())
 }
 
 /// What the last build found.

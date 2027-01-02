@@ -31,8 +31,9 @@ them.
   pages show an earlier text.
 - **LTX-032** WHEN the user asks for it, the editor SHALL report the line of the caret; the page view SHALL show a place that the
   application gives and report a place that the user chooses. Both SHALL work with a pointer, a finger and the keys.
-- **LTX-033** WHILE the caret stands in a formula, the editor SHALL show it set. IF it cannot, THEN it SHALL say why. A drawing SHALL be
-  shown by what the application gives for it.
+- **LTX-033** WHILE the caret stands in a formula, the editor SHALL show it set. IF it cannot, THEN it SHALL say why. A drawing
+  SHALL be shown by what the application gives for it, or else by the reader for TikZ where the library has it, with the styles that
+  stand before the document. The editor SHALL say what of a drawing it leaves out.
 - **LTX-034** WHILE a build runs, the editor SHALL NOT ask for another one.
 - **LTX-035** WHEN the user chooses a problem of another file, the editor SHALL ask the application to open it.
 

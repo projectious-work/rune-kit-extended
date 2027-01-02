@@ -39,6 +39,10 @@ texts! {
         preview: "At the caret",
         /// The quick look cannot show a drawing.
         drawing_later: "This drawing shows on the pages after a build.",
+        /// The quick look cannot show a drawing, whose code it reads; `{reason}`.
+        drawing_fault: "No quick look at this drawing: {reason}",
+        /// The quick look shows a drawing but for a part of it; `{reason}`.
+        drawing_part: "Not all of it shows here: {reason}",
         /// The quick look cannot show a formula; `{reason}`.
         formula_later: "No quick look at this formula: {reason}",
         /// Before the first build.

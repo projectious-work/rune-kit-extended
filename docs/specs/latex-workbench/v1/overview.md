@@ -46,7 +46,6 @@ commands of all packages.
 
 ## Open points
 
-- Drawings of TikZ in the quick look, once their reader is part of the library.
 - Trial on real phones.
 
 ## Release and rollback

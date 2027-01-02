@@ -337,6 +337,7 @@ depends_on = ["model.base", "model.math"]
 id = "view.latex"
 provides = ["LatexEditor", "LatexState", "LatexEvent"]
 depends_on = ["model.base", "model.latex", "model.math", "view.tokens", "view.messages", "view.patterns", "view.math"]
+optional_depends_on = ["model.drawing", "view.graph"]
 
 [[module]]
 id = "model.marks"

@@ -42,7 +42,7 @@ wrong; two presses on it lead to its line.
 |---|---|---|
 | Log, pages and lines, check, suggestions | done | None |
 | Editor and page view | done | None |
-| Drawings of TikZ in the quick look | open | The application can give a reader; that of the library is not ready |
+| Drawings of TikZ in the quick look | done | The application can give its own; otherwise the reader of the library draws them |
 | Security test | not started | None |
 | Trial on real phones | not started | None |
 
