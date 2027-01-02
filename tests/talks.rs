@@ -805,3 +805,79 @@ fn tlk075_an_answer_is_written_below() {
     assert_eq!(rt.state.asked.last(), Some(&sent));
     assert!(!format!("{:?}", rt.state.asked).contains("Tray"));
 }
+
+#[test]
+fn tlk061_signs_that_cannot_be_seen_show_their_code() {
+    let mut app = app();
+    let trick = Person::new(id("x"), "Ann\u{202e}eeL");
+    let words = "offer\u{202e}fdp.exe";
+    let message = TalkMessage::new("x", trick, at("02T08:30"), words);
+    app.talk.push(message).unwrap();
+    let mut rt = run(app);
+    let all = names(&mut rt, "article");
+    assert!(all.iter().any(|name| name.contains("202E")), "{all:?}");
+    assert!(!has(&mut rt, "offer\u{202e}fdp.exe"));
+}
+
+#[test]
+fn tlk083_the_debug_output_holds_no_words() {
+    let text = || TalkText::new("secret").mention("secret", "ann");
+    let message = || id("1");
+    let files = || vec![Attachment::new("f", "secret.pdf")];
+    let address = || "https://secret.example".to_owned();
+    let all = [
+        format!(
+            "{:?}",
+            TalkEvent::Send {
+                text: text(),
+                reply: None,
+                files: files()
+            }
+        ),
+        format!(
+            "{:?}",
+            TalkEvent::Edit {
+                message: message(),
+                text: text()
+            }
+        ),
+        format!(
+            "{:?}",
+            TalkEvent::Link {
+                message: message(),
+                address: address()
+            }
+        ),
+        format!(
+            "{:?}",
+            TalkEvent::Draft(DraftEvent::Suggest {
+                sign: '@',
+                typed: "secret".into()
+            })
+        ),
+        format!(
+            "{:?}",
+            QuestionEvent::Answer {
+                text: text(),
+                files: files()
+            }
+        ),
+        format!(
+            "{:?}",
+            QuestionEvent::Link {
+                message: message(),
+                address: address()
+            }
+        ),
+        format!(
+            "{:?}",
+            QuestionEvent::Draft(DraftEvent::Suggest {
+                sign: '@',
+                typed: "secret".into()
+            })
+        ),
+    ];
+    for text in all {
+        assert!(!text.contains("secret"), "{text}");
+    }
+}

@@ -273,11 +273,8 @@ impl<S: 'static> ChannelList<S> {
                 .padding(layout.space.group)
                 .child(words)
         });
-        let list = state
-            .lines
-            .first()
-            .is_some()
-            .then(|| self.list(s, kit, &messages));
+        let some = !state.lines.is_empty();
+        let list = some.then(|| self.list(s, kit, &messages));
         col()
             .key(state.key.clone())
             .grow(1.0)

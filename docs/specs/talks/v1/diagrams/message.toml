@@ -1,0 +1,62 @@
+[[node]]
+id = "user"
+name = "Person sends"
+type = "person"
+column = 0
+row = 0
+role = "person"
+source = "TLK-050"
+
+[[node]]
+id = "view"
+name = "View reports it"
+column = 1
+row = 0
+new = true
+source = "TLK-050"
+
+[[node]]
+id = "host"
+name = "Application adds it"
+column = 2
+row = 0
+source = "TLK-001"
+
+[[node]]
+id = "sent"
+name = "Message is sent"
+column = 2
+row = 1
+source = "TLK-002"
+
+[[node]]
+id = "failed"
+name = "Message failed"
+column = 1
+row = 1
+source = "TLK-040"
+
+[[link]]
+from = "user"
+to = "view"
+text = "Enter"
+
+[[link]]
+from = "view"
+to = "host"
+text = "Send"
+
+[[link]]
+from = "host"
+to = "sent"
+text = "service took it"
+
+[[link]]
+from = "host"
+to = "failed"
+text = "no connection"
+
+[[link]]
+from = "failed"
+to = "view"
+text = "try again"

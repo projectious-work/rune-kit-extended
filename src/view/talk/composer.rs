@@ -20,13 +20,16 @@ const LIST: [f32; 2] = [280.0, 280.0];
 /// Does something and says whether there was something to do.
 type Does<S> = Rc<dyn Fn(&mut S) -> bool>;
 
+type Tells<S> = Rc<dyn Fn(&mut S, DraftEvent, &mut Tx)>;
+type Sends<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
+
 /// What the field does in the state of the host.
 pub(super) struct Pen<S> {
     /// The key of the view; those of the field begin with it.
     pub(super) key: String,
     pub(super) draft: Rc<dyn Fn(&mut S) -> &mut TalkDraft>,
-    pub(super) tell: Rc<dyn Fn(&mut S, DraftEvent, &mut Tx)>,
-    pub(super) send: Rc<dyn Fn(&mut S, &mut Tx)>,
+    pub(super) tell: Tells<S>,
+    pub(super) send: Sends<S>,
     /// Ends an answer or a change.
     pub(super) leave: Does<S>,
     /// The key Up in an empty field.

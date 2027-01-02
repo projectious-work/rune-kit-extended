@@ -223,7 +223,9 @@ mod tests {
     #[test]
     fn tlk030_a_mention_outside_the_text_names_nobody() {
         let mut text = TalkText::new("Größe");
-        for range in [3..4, 2..90, 4..2, 0..0] {
+        // One that ends before it begins can come from a damaged file.
+        let turned = std::ops::Range { start: 4, end: 2 };
+        for range in [3..4, 2..90, turned, 0..0] {
             text.mentions = vec![TalkMention::new(range, Id::new("x"))];
             assert_eq!(text.pieces(), [(0..7, Piece::Words)]);
         }

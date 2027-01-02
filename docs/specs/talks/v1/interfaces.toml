@@ -1,0 +1,94 @@
+# Interface catalog of talks (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+
+[view]
+modules = ["model.talk", "view.talk"]
+feature = "talks"
+talk = "TalkView::new(fn(&S) -> &TalkState, fn(&mut S) -> &mut TalkState).on_event(Fn(&mut S, TalkEvent, &mut Tx)).title(text, text).back(bool).tools(El).threads(bool).attaches(bool).writes(bool).suggests(signs).signs(Vec<TalkSign>).picture(Fn(&Person, f32) -> Option<El>).build(&S, &Kit, &mut Vec<El>)"
+list = "ChannelList::new(fn(&S) -> &ChannelsState, fn(&mut S) -> &mut ChannelsState).on_event(Fn(&mut S, ChannelEvent, &mut Tx)).filters(bool).build(&S, &Kit)"
+question = "QuestionPage::new(fn(&S) -> &QuestionState, fn(&mut S) -> &mut QuestionState).on_event(Fn(&mut S, QuestionEvent, &mut Tx)).marks_best(bool).writes(bool).attaches(bool).suggests(signs).picture(..).build(&S, &Kit, &mut Vec<El>)"
+files = "AttachmentStrip::new(key, &[Attachment]).opens(bool).saves(bool).removes(bool).retries(bool).on_event(Fn(&mut S, AttachmentEvent, &mut Tx)).build(&Kit), in view.patterns"
+
+[state]
+talk = "TalkState::new(key, me: Id, Zone, TalkLimits)"
+messages = "set_messages(Vec<TalkMessage>, more), push, replace(&Id, TalkMessage), prepend(Vec<TalkMessage>, more) -> Result<(), ModelError>; remove(&Id); older_failed(reason); messages(); message(&Id)"
+reading = "set_now(Instant), set_unread(Option<Id>), set_typing(Vec<Person>), set_reads(Vec<TalkRead>), show(&Id, &mut Tx) -> bool, is_following() -> bool"
+field = "draft(), draft_mut() -> TalkDraft; reply_to(&Id); edit(&Id)"
+draft = "TalkDraft: text(), set(TalkText), files(), attach(Attachment), detach(&Id), suggest(sign, typed, Vec<TalkTarget>), is_empty()"
+list = "ChannelsState::new(key, Zone); set_now, set_sections(Vec<TalkSection>) -> Result<(), ModelError>, sections(), talk(&Id), talk_mut(&Id), chosen(), choose(Option<Id>), fold(&Id, bool)"
+question = "QuestionState::new(key, me: Id, Zone, Question, TalkLimits); set_now, question(), set_question(Question), answers(), set_answers(Vec<Answer>) -> Result<(), ModelError>, order(), set_order(AnswerOrder), draft(), draft_mut()"
+
+# A limit whose value is exceeded; an equal value passes.
+[limits]
+type = "TalkLimits { messages, text_bytes, letters }"
+messages = 10000
+text_bytes = 65536 # of one message
+letters = 8000 # of a message that the user writes
+talks = 10000 # in the list, fixed
+suggestions = 20 # fixed
+
+[message]
+type = "TalkMessage { id, author: Person, sent: Instant, text: TalkText, state, edited, deleted, quote, reactions, files, replies, editable, deletable }"
+state = ["Sending", "Sent", "Read", "Failed(String), the reason"]
+text = "TalkText { text, mentions: Vec<TalkMention { range, target }> }; new(text).mention(label, target)"
+quote = "TalkQuote { id, author, text }"
+reaction = "Reaction { sign, who: Vec<Person>, count }"
+replies = "TalkReplies { count, unread, last }"
+file = "Attachment { id, name, detail, state: AttachmentState }, in model.form"
+file_state = ["Ready", "Running(Option<f32>)", "Failed(String)"]
+signs = ["like", "heart", "laugh", "wow", "sad", "done"]
+
+[talks]
+type = "Talk { id, name, kind, detail, last, unread, mentions, muted, online }"
+kind = ["Channel", "Private", "Direct(Person)", "Group"]
+section = "TalkSection { id, name, talks }"
+
+[questions]
+question = "Question { title, message, votes, mine: Option<bool>, tags }"
+answer = "Answer { message, votes, mine: Option<bool>, best }"
+order = ["Votes", "Newest", "Oldest"]
+
+[event]
+type = "TalkEvent, non-exhaustive"
+Send = "{ text: TalkText, reply: Option<Id>, files: Vec<Attachment> }"
+Edit = "{ message: Id, text: TalkText }"
+Retry = "(Id)"
+Discard = "(Id)"
+Delete = "(Id), after a question"
+React = "{ message: Id, sign: Id, on: bool }"
+Thread = "(Id)"
+Show = "(Id), a message that is not loaded"
+Link = "{ message: Id, address: String }"
+Mention = "{ message: Id, target: Id }"
+File = "{ message: Id, event: AttachmentEvent }"
+Older = "the host calls prepend or older_failed"
+Seen = "(Id)"
+Draft = "(DraftEvent): Typed, Suggest { sign, typed }, Attach, File(AttachmentEvent)"
+Back = "from a thread or a talk"
+
+[channel_event]
+type = "ChannelEvent, non-exhaustive"
+Open = "(Id)"
+Fold = "{ section: Id, folded: bool }"
+
+[question_event]
+type = "QuestionEvent, non-exhaustive"
+Vote = "{ message: Id, vote: Option<bool> }"
+Best = "{ message: Id, on: bool }"
+Answer = "{ text: TalkText, files: Vec<Attachment> }"
+Link = "{ message: Id, address: String }"
+Mention = "{ message: Id, target: Id }"
+File = "{ message: Id, event: AttachmentEvent }"
+Draft = "(DraftEvent)"
+
+[element_keys]
+talk = ["{key}", "{key}/messages", "{key}/day/{n}", "{key}/unread", "{key}/older-load", "{key}/newest", "{key}/typing", "{key}/back", "{key}/write", "{key}/send", "{key}/attach", "{key}/cancel", "{key}/status", "{key}/suggestions", "{key}/draft/file/{id}/{part}"]
+message = ["{key}/message/{id}", "{key}/message/{id}/more", "{key}/message/{id}/menu/{entry}", "{key}/message/{id}/quote", "{key}/message/{id}/replies", "{key}/message/{id}/sign/{sign}", "{key}/message/{id}/react", "{key}/message/{id}/retry", "{key}/message/{id}/discard", "{key}/message/{id}/delete", "{key}/message/{id}/keep", "{key}/message/{id}/file/{file}/{part}"]
+list = ["{key}/filter", "{key}/talks", "{key}/section/{id}", "{key}/talk/{id}"]
+question = ["{key}/page", "{key}/answers", "{key}/order", "{key}/message/{id}/votes", "{key}/message/{id}/up", "{key}/message/{id}/down", "{key}/message/{id}/best", "{key}/message/{id}/mark"]
+file_part = ["name", "save", "retry", "remove"]
+key_parts = "in an identity, % and / are written as %25 and %2F"
+
+[messages]
+type = "TalkMessages in view.messages, read from the kit"
