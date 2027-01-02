@@ -162,6 +162,12 @@ required-features = [
 name = "canvas_strokes"
 required-features = ["canvas"]
 
+# A small server and windows that work together over a real network (co-editing).
+[[example]]
+name = "together"
+path = "examples/together/main.rs"
+required-features = ["canvas", "editors", "patterns"]
+
 # Dependencies without debug information: builds Rune in a fraction of the time (ADR-0007).
 [profile.dev.package."*"]
 debug = false

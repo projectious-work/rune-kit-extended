@@ -1,0 +1,44 @@
+slug = "tikz-reader"
+kind = "feature"
+version = 1
+status = "frozen"
+basis = ["rune-kit-extended-architecture@v8"]
+roadmap = ["F-152"]
+
+[answers]
+figures = false
+options = true
+plan = false
+concept = true
+incident = false
+running = true
+architecture = "One more kind of drawing beside those that are there; the view that shows them does not change."
+module = "It stands in the module for drawings that the architecture names."
+network = "The library opens no connection and reads no file that the code names."
+data = "Nothing is stored; the code stays with the application."
+process = "The code is read at each change, and the drawing follows."
+messages = "Only the application and the library talk to each other."
+code = false
+breaking = "It adds something; applications that do not use it have nothing to change."
+costs = false
+
+[[view]]
+kind = "screen"
+title = "A chart from its code"
+caption = "The code at the right is drawn in the look of the library."
+alt = "At the left a flowchart with three blue boxes and an orange diamond, joined by arrows with the words yes and no. At the right the code of TikZ that it is drawn from."
+file = "design/flowchart.png"
+
+[[view]]
+kind = "screen"
+title = "Something is left out"
+caption = "What is not known is named with its place, and the rest is drawn."
+alt = "At the left a line and a circle. At the right two lines of code, of which the word wobbly is marked, with the cause below the field."
+file = "design/left-out.png"
+
+[[view]]
+kind = "screen"
+title = "On a phone"
+caption = "The drawing fills the width; the code opens with a button."
+alt = "A narrow window with three states of an automaton, loops and arrows between them, and a button that opens the code."
+file = "design/phone.png"
