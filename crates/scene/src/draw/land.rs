@@ -7,12 +7,15 @@ use std::sync::Arc;
 
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
+use self::hidden::Hidden;
 use super::solid::Drawing3;
 use crate::land::ground::{Map, WATER};
 use crate::land::models::{GRADES, TREES, small};
 use crate::land::scan::PARTS;
 use crate::land::woods::{BED, BLOCK, BLOCKS, Block, LAND, PATCH, Plant, bed, litter};
 use crate::land::{LandTimes, Landscape, Weather};
+
+mod hidden;
 
 /// Pictures of shadows, from the nearest to the widest.
 pub(crate) const SHADES: usize = 3;
@@ -237,6 +240,8 @@ pub(crate) struct Walk {
     beds: HashMap<(i32, i32), Bed>,
     /// What lies on the ground near the eye.
     patches: HashMap<(i32, i32), Bed>,
+    /// Blocks of trees that do not show.
+    hidden: Hidden,
     /// The landscape that they belong to.
     number: u64,
     frame: u32,
@@ -511,6 +516,7 @@ impl Walk {
             self.beds.clear();
             self.patches.clear();
             self.groves.clear();
+            self.hidden = Hidden::default();
             self.shades.clear();
         }
         let detail = land.weather.detail;
@@ -588,6 +594,12 @@ impl Walk {
             }
             let near = to_box(eye.at, low, Vec3::new(high.x, high.y, high.z));
             if near > ends[GRADES - 1] {
+                if self
+                    .hidden
+                    .hides(&land.land, number, eye.at, [low, high], near)
+                {
+                    continue;
+                }
                 let count = (stay(full, near) + 0.02) * block.count as f32;
                 let count = (count.ceil() as u32).min(block.count);
                 far.push((near, block.first..block.first + count));

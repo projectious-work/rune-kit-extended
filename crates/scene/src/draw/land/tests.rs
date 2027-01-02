@@ -107,3 +107,50 @@ fn lnd041_near_trees_show_as_if_each_was_looked_at() {
     }
     assert!(some > 300, "{some}");
 }
+
+/// Blocks that are left out are behind a hill or behind much wood, looked at every metre.
+#[test]
+fn lnd042_what_is_left_out_is_hidden() {
+    let land = high(crate::land::tests::land().replant(1_000_000).unwrap());
+    let (country, woods) = (&land.land.country, &land.land.woods);
+    let mut saved = Vec::new();
+    for own in eyes(&land.land) {
+        let eye = Eye::new(Vec3::from_slice(&own.eye[..3]), matrix(&own));
+        let mut hidden = Hidden::default();
+        let (mut all, mut less) = (0, 0);
+        for (number, block) in woods.blocks.iter().enumerate() {
+            let Some((low, high)) = block_box(number, block) else {
+                continue;
+            };
+            let far = to_box(eye.at, low, high);
+            if far < 180.0 || !eye.sees_box(low, high) {
+                continue;
+            }
+            all += block.count;
+            if !hidden.hides(&land.land, number, eye.at, [low, high], far) {
+                continue;
+            }
+            less += block.count;
+            let trees = &woods.trees[block.first as usize..(block.first + block.count) as usize];
+            for tree in trees.iter().step_by(97) {
+                let [x, z] = tree.place();
+                let size = country.trees[usize::from(tree.model)].high * tree.scale();
+                let top = Vec3::new(x, country.fine.height(x, z) + size, z);
+                let (way, long) = ((top - eye.at).normalize(), top.distance(eye.at));
+                let mut wood = 0.0;
+                let shut = (1..long as usize).any(|metre| {
+                    let at = eye.at + way * metre as f32;
+                    let above = at.y - country.fine.height(at.x, at.z);
+                    let cover = country.fine.cover(at.x, at.z);
+                    wood += f32::from(u8::from(above < 16.0)) * cover.wood;
+                    above < 0.0 || wood > 130.0
+                });
+                assert!(shut, "a tree at {x} {z} shows from {:?}", eye.at);
+            }
+        }
+        saved.push((all, less));
+    }
+    println!("trees beyond 180 metres in the view, and those left out: {saved:?}");
+    let half = saved.iter().filter(|(all, less)| less * 2 > *all).count();
+    assert!(half >= 2, "{saved:?}");
+}

@@ -47,8 +47,11 @@ fn cloud_in(at: vec3<f32>) -> f32 {
         return 0.0;
     }
     let puff = textureSampleLevel(grain, again, at.xz / 1900.0 + at.y * vec2<f32>(0.00041, 0.00023) + move_by, 0.0).g;
-    let wisp = textureSampleLevel(grain, again, at.xz / 520.0 - at.y * vec2<f32>(0.0011, 0.0016) + move_by * 2.0, 0.0).b;
-    let own = heap + (puff - 0.62) * 0.55 + (wisp - 0.5) * 0.4;
+    // Two that lean to opposite sides, so that the whole stands upright.
+    let lean = at.y * vec2<f32>(0.0013, 0.0009);
+    let wisp = (textureSampleLevel(grain, again, at.xz / 560.0 - lean + move_by * 2.0, 0.0).b
+        + textureSampleLevel(grain, again, at.zx / 430.0 + lean.yx + move_by * 2.0, 0.0).b) * 0.5;
+    let own = heap + (puff - 0.62) * 0.55 + (wisp - 0.5) * 0.55;
     return smoothstep(0.0, 0.5, own) * smoothstep(0.0, 0.1, up);
 }
 // The light of clouds on the way of the view, and how much of the sky behind them is left.
