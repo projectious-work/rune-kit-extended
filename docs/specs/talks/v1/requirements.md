@@ -67,8 +67,8 @@ Words in capitals follow RFC 2119. Names of types and keys are in `interfaces.to
   SHALL wait, and the view SHALL say so.
 - **TLK-052** An empty message and one above `letters` SHALL NOT be sent. The second SHALL stay in the field, and the view SHALL say by how
   many characters it is too long.
-- **TLK-053** A text that is pasted, dropped, typed or chosen from the suggestions and would hold the window for longer than the measure under "Quality" SHALL be taken
-  back, and the view SHALL say so.
+- **TLK-053** A text that is pasted, dropped, typed or chosen from the suggestions and would hold the window for longer than the measure
+  under "Quality" SHALL be taken back, and the view SHALL say so.
 
 ## Texts of strangers
 

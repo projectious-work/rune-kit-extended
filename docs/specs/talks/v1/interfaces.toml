@@ -40,6 +40,21 @@ file = "Attachment { id, name, detail, state: AttachmentState }, in model.form"
 file_state = ["Ready", "Running(Option<f32>)", "Failed(String)"]
 signs = ["like", "heart", "laugh", "wow", "sad", "done"]
 
+[new]
+message = "TalkMessage::new(id, Person, Instant, text).state(SendState).edited(bool).deleted(bool).quote(TalkQuote).reactions(Vec<Reaction>).files(Vec<Attachment>).replies(TalkReplies).editable(bool).deletable(bool)"
+quote = "TalkQuote::new(Id, author, text)"
+reaction = "Reaction::new(sign, Vec<Person>).count(usize)"
+replies = "TalkReplies::new(count).unread(usize).last(Instant)"
+file = "Attachment::new(id, name).detail(text).state(AttachmentState)"
+mention = "TalkMention::new(Range<usize>, Id)"
+read = "TalkRead::new(Person, Id)"
+target = "TalkTarget::new(id, label).detail(text), or from a Person"
+sign = "TalkSign::icon(id, name, &'static Icon), TalkSign::letters(id, name, letters), TalkSign::standard(&Kit)"
+talk = "Talk::new(id, name, TalkKind).detail(text).last(Instant).unread(count, mentions).muted(bool).online(bool)"
+section = "TalkSection::new(id, name, Vec<Talk>)"
+question = "Question::new(title, TalkMessage).votes(i64, Option<bool>).tags(Vec<String>)"
+answer = "Answer::new(TalkMessage).votes(i64, Option<bool>).best(bool)"
+
 [talks]
 type = "Talk { id, name, kind, detail, last, unread, mentions, muted, online }"
 kind = ["Channel", "Private", "Direct(Person)", "Group"]
