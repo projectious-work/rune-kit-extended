@@ -10,6 +10,7 @@ use rune_kit::{Button, ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 use super::pages::Done;
 use super::{Form, Host};
 use crate::model::base::Id;
+use crate::model::base::effort;
 use crate::model::form::{FieldSpec, FieldState, FormEvent, GroupState};
 use crate::view::messages::{InputMessages, Messages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
@@ -54,8 +55,8 @@ struct Parts<'a> {
 impl Parts<'_> {
     fn name(&self, place: usize) -> String {
         let place = (place + 1).to_string();
-        let item = &self.group.spec().item;
-        fill(&self.texts.group_row, &[("item", item), ("place", &place)])
+        let item = effort::name(&self.group.spec().item);
+        fill(&self.texts.group_row, &[("item", &item), ("place", &place)])
     }
 
     fn button(&self, row: u64, what: &str) -> String {
@@ -90,12 +91,12 @@ impl Form<'_> {
         let mut out = col()
             .key(parts.key.clone())
             .role("group")
-            .label(spec.label.clone())
+            .label(self.room.text(spec.label.clone()))
             .w_full()
             .gap(layout.space.related)
             .items_start()
             .child(
-                text(spec.label.clone())
+                text(self.room.text(spec.label.clone()))
                     .readable(kit)
                     .key("heading")
                     .role("heading")

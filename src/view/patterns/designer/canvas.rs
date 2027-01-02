@@ -503,6 +503,7 @@ fn whole<S: 'static>(link: &Link<S>, draw: &Draw<'_>) -> El {
         .w_full()
         .min_h(layout.size.row)
         .px(layout.space.related)
+        .py(layout.space.control)
         .items_center()
         .radius(layout.shape.control)
         .on_press(TxHandler::new(move |s: &mut S, tx| {
@@ -514,6 +515,8 @@ fn whole<S: 'static>(link: &Link<S>, draw: &Draw<'_>) -> El {
                 .font(roles.style(roles.h3))
                 .color(kit.c.text_base)
                 .wrap()
+                .w_full()
+                .min_w(0.0)
                 .a11y_hidden(),
         );
     let line = if chosen {

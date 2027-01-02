@@ -28,6 +28,7 @@ enum Part {
 
 /// What the settings are of, without what stands in it.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::large_enum_variant, reason = "a designer holds only one")]
 enum Of {
     /// The form, by its name.
     Form(String),
@@ -555,7 +556,7 @@ pub(super) fn view<S: 'static>(link: &Link<S>, draw: &Draw<'_>, s: &S) -> El {
         };
         let (edits, sets) = (link.clone(), link.clone());
         let form = Form::new(draw.key(end), form, &settings.edits[at])
-            .as_settings()
+            .for_settings()
             .wired(
                 Rc::new(move |s: &mut S| &mut edits.settings(s).edits[at]),
                 Rc::new(move |s: &mut S, event, tx: &mut Tx| sets.set(s, part, event, tx)),

@@ -42,6 +42,10 @@ const SETTINGS: f32 = 304.0;
 /// What the user did in a [`FormDesigner`].
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "an event is handled at once and never stored"
+)]
 pub enum FormDesignerEvent {
     /// Proposes a change, which the host applies with [`FormDesign::apply`].
     #[non_exhaustive]

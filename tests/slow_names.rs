@@ -760,7 +760,9 @@ fn designs(text: &str) -> [Option<String>; 2] {
     let options: Vec<_> = options.iter().map(|(id, t)| (&**id, &***t)).collect();
     let fields = (0..COUNT).map(|at| {
         let field = DesignField::new(format!("f{at}"), &text, DesignKind::Choice);
-        field.help(&text).options(&options).into()
+        // The size of a whole design has a limit too.
+        let options = if at < 4 { &options[..] } else { &[] };
+        field.help(&text).options(options).into()
     });
     let section = DesignSection::new("s", &text, fields.collect());
     let design = FormDesign::new(&text, vec![DesignPage::new("p", &text, vec![section])]);

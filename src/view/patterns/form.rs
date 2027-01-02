@@ -22,6 +22,7 @@ use pages::Done;
 
 use super::number_input::{describe_number, number_format};
 use super::people::{self, with_presence};
+use crate::model::base::effort::{self, Room};
 use crate::model::base::{Id, Presence, Spot};
 use crate::model::form::{
     ChoiceOption, FieldError, FieldKind, FieldState, FieldValue, FormEvent, FormLayout, FormState,
@@ -305,6 +306,8 @@ pub struct Form<'a> {
     layout: Option<&'a FormLayout>,
     /// Whether it holds settings, which count at once and have little room.
     settings: bool,
+    /// What the texts of others may cost together.
+    room: Room,
     wire: Option<Box<dyn Wire>>,
 }
 
@@ -318,6 +321,7 @@ impl<'a> Form<'a> {
             submit: None,
             layout: None,
             settings: false,
+            room: Room::new(),
             wire: None,
         }
     }
@@ -347,7 +351,7 @@ impl<'a> Form<'a> {
     /// Shows settings that count at once: without the button that submits, and with groups of one
     /// field on one line each.
     #[cfg(feature = "form-designer")]
-    pub(super) fn as_settings(mut self) -> Form<'a> {
+    pub(super) fn for_settings(mut self) -> Form<'a> {
         self.settings = true;
         self
     }
@@ -447,18 +451,19 @@ impl<'a> Form<'a> {
         let key = format!("{}/field/{}", self.key, spec.id.key_part());
         let error = self.form.shown_error(spec.id.as_str());
         let invalid = error.is_some();
+        let label = self.room.text(spec.label.clone());
         let label = if spec.is_required() {
-            fill(&messages.form_required_label, &[("label", &spec.label)])
+            fill(&messages.form_required_label, &[("label", &label)])
         } else {
-            spec.label.clone()
+            label
         };
         let label_of = |id: &Id| {
             let field = self.form.field(id.as_str());
-            field.map(|f| f.spec().label.clone())
+            field.map(|f| effort::name(&f.spec().label).into_owned())
         };
         let wrapped = Labelled {
             label: (spec.kind != FieldKind::Flag && !self.is_line(field)).then(|| label.clone()),
-            help: spec.help.clone(),
+            help: spec.help.clone().map(|help| self.room.text(help)),
             error: error.map(|e| describe(kit, messages, &e, label_of)),
         };
         let said = |label| Said {
@@ -535,7 +540,7 @@ impl<'a> Form<'a> {
         let mut group = RadioGroup::new().label(label).hide_label().invalid(invalid);
         for option in options {
             let chosen = *field.value() == FieldValue::Choice(Some(option.id.clone()));
-            let item = RadioItem::new(option.label.clone(), chosen).key(format!(
+            let item = RadioItem::new(self.room.text(option.label.clone()), chosen).key(format!(
                 "{}/field/{}/option/{}",
                 self.key,
                 id.key_part(),
