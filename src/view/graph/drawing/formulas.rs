@@ -25,6 +25,7 @@ mod set {
 mod set {
     use super::{Color, El, Kit, TextStyle};
     use crate::view::render::text_size;
+    use crate::view::tokens::Readable;
 
     /// Where the baseline is does not matter much here: all texts are lines of the same height.
     pub(in super::super) fn size(words: &str, style: TextStyle) -> [f32; 3] {
@@ -37,7 +38,10 @@ mod set {
     }
 
     pub(in super::super) fn line(words: &str, style: TextStyle, color: Color, _: &Kit) -> El {
-        rune::text(words.to_owned()).font(style).color(color)
+        rune::text(words.to_owned())
+            .readable_by(color)
+            .font(style)
+            .color(color)
     }
 }
 

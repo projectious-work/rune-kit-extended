@@ -4,6 +4,7 @@ mod editing;
 #[cfg(feature = "marks")]
 mod marked;
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -947,7 +948,11 @@ impl<S: 'static> TopologyView<S> {
                     .items_center()
                     .gap(layout.space.control)
                     .child(sign(Health::Ok, layout.icon.regular, kit))
-                    .child(text(words.no_problems.clone()).color(kit.c.text_base)),
+                    .child(
+                        text(words.no_problems.clone())
+                            .readable(kit)
+                            .color(kit.c.text_base),
+                    ),
             );
         }
         let turn = |at: usize| {
@@ -1044,6 +1049,7 @@ fn list<S: 'static>(state: &TopologyState, hands: &Hands<S>, kit: &Kit) -> El {
     let turn = |page| hands.change(move |state| state.page = page);
     let line = |words: String| {
         text(effort::name(&words))
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_base)
     };

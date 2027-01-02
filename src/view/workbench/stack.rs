@@ -3,6 +3,7 @@
 //! The stored layout stays as it is, so the panels stand beside each other again when there is
 //! room.
 
+use crate::view::tokens::Readable;
 use rune::{El, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -57,6 +58,7 @@ impl<S: 'static> Dashboard<'_, S> {
         let fold = row()
             .key(key("fold"))
             .role("button")
+            .selection_enabled(false)
             .label(fill(name, &[("title", &title)]))
             .expanded(open)
             .focusable(true)
@@ -75,6 +77,7 @@ impl<S: 'static> Dashboard<'_, S> {
             .child(icon(sign, layout.icon.small).color(kit.c.icon_base))
             .child(
                 text(title.clone())
+                    .readable(kit)
                     .font(roles.style(roles.h5))
                     .color(kit.c.text_base)
                     .truncate()

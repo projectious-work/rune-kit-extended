@@ -1,5 +1,6 @@
 //! What the story of docking shows. As with the dashboard, it takes no input.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, text};
 use rune_kit::Kit;
 
@@ -63,6 +64,7 @@ pub(in crate::view) fn story_docking(kit: &Kit) -> El {
             let found = PANELS.iter().find(|(id, ..)| *id == panel.as_str());
             let roles = text_roles(kit);
             text(found.map_or("", |(.., line)| line))
+                .readable(kit)
                 .font(roles.style(roles.body))
                 .color(kit.c.text_base)
         },

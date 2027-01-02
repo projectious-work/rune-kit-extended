@@ -286,9 +286,8 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
         let names: Vec<_> = samples.iter().map(|sample| sample.name).collect();
         let mut choice = SegmentedControl::new(&names, Some(shown.shown))
             .label("Drawing")
-            .key(format!("{key}/pick"))
-            .fit()
-            .scrolls(true);
+            .key(format!("{key}/pick"));
+        choice = layout::slides(k, choice);
         for one in 0..names.len() {
             choice = choice.segment_key(one, format!("{key}/pick/{one}"));
         }
@@ -333,7 +332,7 @@ pub fn page(state: &Gallery, k: &Kit, page: Page) -> El {
     let said = if phone::compact(k).on {
         said
     } else {
-        said.w(space::SAID).grow(1.0)
+        said.w(space::SAID).min_w(space::SAID).grow(1.0)
     };
     // On a phone the buttons stand below the drawing, so that it begins high enough.
     let below = if phone::compact(k).on && !buttons.is_empty() {

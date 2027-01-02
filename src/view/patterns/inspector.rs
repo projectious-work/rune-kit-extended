@@ -1,6 +1,7 @@
 //! `PropertyInspector`: the settings of a [`PropertySheet`] in groups that fold
 //! (`property-inspector`).
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -456,6 +457,7 @@ impl<S: 'static> Draw<'_, S> {
         let heading = if searching {
             // A search shows its matches, so the group cannot fold.
             text(label.to_string())
+                .readable(self.kit)
                 .key(key.clone())
                 .role("heading")
                 .font(self.kit.ty.ui_medium)
@@ -637,6 +639,7 @@ impl<S: 'static> Draw<'_, S> {
             self.kit.ty.ui
         };
         let name = text(label.clone())
+            .readable(self.kit)
             .font(font)
             .color(self.kit.c.text_base)
             .wrap()

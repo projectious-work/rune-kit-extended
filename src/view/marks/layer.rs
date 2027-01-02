@@ -16,7 +16,7 @@ use crate::model::marks::{Mark, MarkAnchor, MarkChange, MarkWords};
 use crate::view::comments::Comments;
 use crate::view::messages::{MarkMessages, fill};
 use crate::view::render::clipped;
-use crate::view::tokens::{Design, caption, measures};
+use crate::view::tokens::{Design, Readable, caption, measures};
 
 /// How many frames the layer waits for something that came after the scene was read.
 const LOOKS: u8 = 4;
@@ -534,6 +534,7 @@ fn failed<S: 'static>(link: &Link<S>, state: &MarksState, kit: &Kit) -> Option<E
             .px(layout.space.group)
             .child(
                 text(words.clone())
+                    .readable(kit)
                     .role("alert")
                     .label(words)
                     .font(caption(kit))

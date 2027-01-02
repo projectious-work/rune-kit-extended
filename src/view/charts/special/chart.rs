@@ -1,9 +1,10 @@
 //! `SpecialChart`: the builder and the layout.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cursor, El, Tx, col, el, row, text};
-use rune_kit::{Kit, SegmentedControl};
+use rune_kit::{Kit, SegmentedControl, SegmentedMetrics};
 
 use super::input::{Link, inside_text, name, values};
 use super::kind::Probe;
@@ -13,23 +14,18 @@ use super::rail::{Carried, SpecialMove};
 use super::sheet::{Axes, Caption, Inks, Paint, Picture, Under, Voice, arc};
 use super::state::{SpecialEvent, SpecialState};
 use super::zoom::ZOOM;
-use crate::model::base::{Loadable, effort};
+use crate::model::base::Loadable;
 use crate::model::plot::{MarkerShape, PlotInput, Primitive, StrokePattern};
 use crate::view::charts::chart::{AXIS_TITLES, LEGEND, TITLE, TOOLBAR};
 use crate::view::charts::grip::{RING, arrows, grip};
 use crate::view::charts::head::{Bar, Tool, head, tool};
-use crate::view::charts::parts::{button, button_width, card, titled};
-use crate::view::charts::table::{data_row, frame, header_row};
+use crate::view::charts::parts::{button, card, titled};
+use crate::view::charts::table::Sheet;
 use crate::view::charts::texts::Texts;
 use crate::view::messages::{MoveMessages, SpecialMessages};
 use crate::view::patterns::loadable;
-use crate::view::render::{Figure, clipped, figures, kept_figures, measure, plane, pointed_by};
+use crate::view::render::{Figure, clipped, figures, kept_figures, plane, pointed_by, text_width};
 use crate::view::tokens::{ChartTokens, caption, edged, ink_on, measures, scrolling, segments};
-
-/// The most that one text widens the columns.
-const WIDEST: f32 = 220.0;
-/// The rows of the table from whose texts the width of its columns follows.
-const MEASURED: usize = 40;
 
 /// A gauge, bullet, funnel, radar, distribution, Marimekko, horizon, record, field, hexagon, polar,
 /// ternary, Smith, dumbbell, event, XY, flow or tally chart of the host's [`SpecialState`], with legend, readout, table and keyboard.
@@ -241,9 +237,7 @@ impl<S: 'static> SpecialChart<S> {
             if live {
                 choice = choice.on_pick(move |s: &mut S, at, tx| link.show_shape(s, at, tx));
             }
-            // The segments are as wide as the widest of them.
-            let one = shapes.iter().map(|s| button_width(kit, s));
-            let wide = one.fold(0.0, f32::max) * shapes.len() as f32;
+            let wide = segments_width(kit, &shapes);
             let choice = scrolling(kit, choice).build(&segments(kit));
             bar = bar.choice(row().max_w_full().child(choice), wide);
         }
@@ -467,58 +461,36 @@ impl<S: 'static> SpecialChart<S> {
 
     fn table(&self, state: &SpecialState, kit: &Kit) -> El {
         let texts = Texts::<SpecialMessages>::of(kit);
-        let headers = state.kind().headers(&state.look(&texts).words);
-        let least = headers.len() as f32 * column(state, &headers, &texts, kit);
-        let (get, row, of) = (Rc::clone(&self.link.get), self.link.row, kit.clone());
-        let title = state.spec().title().to_owned();
-        let header = header_row(kit, &state.key, headers);
-        let count = state.kind().count();
-        let table = frame(&state.key, title, header, count, row, move |s: &S, at| {
-            let state = get(s);
-            let words = state.look(&texts).words;
-            let kind = state.kind();
-            let cells = if at < kind.count() {
-                kind.cells(at, &words)
-            } else {
-                Vec::new()
-            };
-            let cells = cells.into_iter().map(|c| (c.clone(), c)).collect();
-            data_row(&of, &state.key, at, row, cells)
-        });
-        // Where the columns would get too narrow to read, the table scrolls to the side.
-        row_across(&state.key).child(table.min_w(least))
+        Sheet {
+            key: &state.key,
+            label: state.spec().title().to_owned(),
+            titles: state.kind().headers(&state.look(&texts).words),
+            count: state.kind().count(),
+            row: self.link.row,
+            get: Rc::clone(&self.link.get),
+            get_mut: Rc::clone(&self.link.get_mut),
+            widths: |state| &state.widths,
+            widths_mut: |state| &mut state.widths,
+            cells: {
+                let texts = Texts::<SpecialMessages>::of(kit);
+                move |state: &SpecialState, at| {
+                    let kind = state.kind();
+                    let cells = if at < kind.count() {
+                        kind.cells(at, &state.look(&texts).words)
+                    } else {
+                        Vec::new()
+                    };
+                    cells.into_iter().map(|c| (c.clone(), c)).collect()
+                }
+            },
+        }
+        .build(state, kit)
     }
-}
-
-/// The width in which every column shows its header and its first values.
-fn column(
-    state: &SpecialState,
-    headers: &[String],
-    texts: &Texts<SpecialMessages>,
-    kit: &Kit,
-) -> f32 {
-    let (kind, words) = (state.kind(), state.look(texts).words);
-    let cells = (0..kind.count().min(MEASURED)).flat_map(|at| kind.cells(at, &words));
-    let widths = cells
-        .chain(headers.iter().cloned())
-        .map(|c| measure(kit, &effort::name(&c)).0);
-    let widest = widths.fold(0.0, f32::max).ceil();
-    // A long text must not push all others out of sight.
-    widest.min(WIDEST) + 2.0 * measures(kit).space.related
-}
-
-fn row_across(key: &str) -> El {
-    row()
-        .key(format!("{key}/table/across"))
-        .grow(1.0)
-        .self_stretch()
-        .min_w(0.0)
-        .min_h(0.0)
-        .scroll_x()
 }
 
 fn quiet(words: String, kit: &Kit) -> El {
     text(words)
+        .readable(kit)
         .wrap()
         .font(caption(kit))
         .color(kit.c.text_muted)
@@ -539,7 +511,9 @@ fn label(key: String, caption: &Caption, inks: &Inks, kit: &Kit) -> El {
         _ => kit.c.text_base,
     };
     let write = |ink| {
-        let words = text(caption.words.clone()).font(caption.voice.font(kit));
+        let words = text(caption.words.clone())
+            .readable(kit)
+            .font(caption.voice.font(kit));
         words.color(ink).single_line()
     };
     let words = match caption.under {
@@ -697,4 +671,15 @@ fn readout(
 #[cfg(feature = "stories")]
 pub(super) fn picture(state: &SpecialState, kit: &Kit) -> El {
     SpecialChart::<SpecialState>::new(|s| s, |s| s).element(state, kit, false)
+}
+
+/// How wide a control of [`segments`] is that shows `names` and is as wide as they need.
+fn segments_width(kit: &Kit, names: &[impl AsRef<str>]) -> f32 {
+    let own = segments(kit).metrics.segmented;
+    let own = own.unwrap_or_else(|| SegmentedMetrics::kit(kit));
+    // The segments are as wide as the widest of them.
+    let one = names.iter().map(|n| text_width(n.as_ref(), kit.ty.ui));
+    let one = one.fold(0.0, f32::max).ceil() + 2.0 * own.padding_x;
+    let count = names.len() as f32;
+    one * count + own.gap * (count - 1.0).max(0.0) + 2.0 * own.inset
 }

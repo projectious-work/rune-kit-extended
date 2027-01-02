@@ -8,7 +8,7 @@ use crate::model::base::effort::{Room, name};
 use crate::model::latex::{LatexNote, LatexNoteKind, LatexPieceKind};
 use crate::view::math::MathView;
 use crate::view::messages::{LatexMessages, MathMessages, fill};
-use crate::view::tokens::{caption, measures};
+use crate::view::tokens::{Readable, caption, measures, whole_copy};
 
 /// The most problems that the list shows.
 const MOST_ROWS: usize = 200;
@@ -45,6 +45,7 @@ pub(super) fn bar<S: 'static>(
     let old = state.is_old() && !building;
     let note = old.then(|| {
         words(texts.old.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .wrap()
@@ -75,6 +76,7 @@ fn panel(key: String, title: String, kit: &Kit) -> El {
         .gap(layout.space.related)
         .child(
             words(title)
+                .readable(kit)
                 .font(kit.ty.ui_medium)
                 .color(kit.c.text_strong)
                 .wrap(),
@@ -93,6 +95,7 @@ pub(super) fn preview<S: 'static>(
     let layout = measures(kit);
     let quiet = |line: String| {
         words(line)
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .wrap()
@@ -232,6 +235,7 @@ pub(super) fn problems<S: 'static>(
     let more = state.notes().len().saturating_sub(MOST_ROWS);
     let more = (more > 0).then(|| {
         words(fill(&texts.more, &[("count", &more.to_string())]))
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .wrap()
@@ -269,17 +273,18 @@ fn problem<S: 'static>(
     let own = state.is_own(note);
     let line = note.line.map(|line| line.to_string());
     let file = note.file.as_deref().filter(|_| !own);
-    let place = match (file, &line) {
-        (Some(file), Some(line)) => fill(&texts.place, &[("file", &name(file)), ("line", line)]),
-        (Some(file), None) => name(file).into_owned(),
+    let place = |file: Option<&str>| match (file, &line) {
+        (Some(file), Some(line)) => fill(&texts.place, &[("file", file), ("line", line)]),
+        (Some(file), None) => file.to_owned(),
         (None, Some(line)) => fill(&texts.line, &[("line", line)]),
         (None, None) => String::new(),
     };
+    let (whole, place) = (place(file), place(file.map(name).as_deref()));
     let mut said = note.words.clone();
     if let Some(near) = &note.near {
         said = fill(&texts.near, &[("words", &said), ("near", near)]);
     }
-    let said = room.text(said);
+    let (all, said) = (said.clone(), room.text(said));
     let part = row()
         .key(format!("{}/problem/{at}", link.key))
         .self_stretch()
@@ -289,7 +294,8 @@ fn problem<S: 'static>(
         .padding(layout.space.control)
         .child(icon(sign, layout.icon.small).color(color))
         .child(
-            words(said.clone())
+            whole_copy(all, |_| said.clone())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_base)
                 .wrap()
@@ -300,7 +306,8 @@ fn problem<S: 'static>(
         part
     } else {
         part.child(
-            words(place.clone())
+            whole_copy(whole, |_| place.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line(),

@@ -1,5 +1,6 @@
 //! Draws a page.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, el, row, text};
 use rune_kit::Kit;
 
@@ -19,6 +20,7 @@ fn line(kit: &Kit, words: &str, width: f32, face: Face, muted: bool, right: bool
         kit.c.text_base
     };
     let mut words = text(words.to_owned())
+        .readable(kit)
         .font(style(kit, face))
         .color(color)
         .single_line();

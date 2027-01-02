@@ -345,7 +345,6 @@ impl<S: 'static> ChartView<S> {
             return place.child(table(&self.link, state, kit));
         }
         let mut children = vec![self.surface(state, kit, live)];
-        children.extend(notes(state, kit, right));
         children.extend(signs(state, kit, right));
         if live && state.finger && self.link.mover.is_some() {
             children.extend(self.grip(state, kit, right));
@@ -379,7 +378,10 @@ impl<S: 'static> ChartView<S> {
         {
             drawn.extend(arrows(at, RING, &directions(ways)));
         }
-        let mut surface = self.plotted(state, kit).marks(drawn);
+        let mut surface = self
+            .plotted(state, kit)
+            .marks(drawn)
+            .words(notes(state, kit));
         if live {
             let link = self.link.clone();
             surface =

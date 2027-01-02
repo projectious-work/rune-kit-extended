@@ -15,7 +15,7 @@ use super::gesture::{Asks, Doing, Pointer};
 use super::landing::Told;
 use super::menu;
 use super::object::{Carry, ListSizes, ObjectLink, ObjectState, landed};
-use super::paint::{Colors, Painter, aligned};
+use super::paint::{Colors, Painter, aligned, frames};
 use super::panel::{self, CanvasPanel};
 use super::presence;
 use super::remarks;
@@ -676,8 +676,9 @@ pub(super) fn painter<'a, S: 'static>(
     camera: Camera,
     slot: Option<&'a SlotView<S>>,
 ) -> Painter<'a, S> {
+    let state = (link.get)(host);
     Painter {
-        state: (link.get)(host),
+        state,
         kit,
         messages: &link.messages,
         fonts: link.fonts,
@@ -690,6 +691,7 @@ pub(super) fn painter<'a, S: 'static>(
         idle: ObjectState::default(),
         today: link.today,
         still: false,
+        frames: frames(state),
         room: Room::new(),
     }
 }

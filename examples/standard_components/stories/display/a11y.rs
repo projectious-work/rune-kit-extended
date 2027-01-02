@@ -30,12 +30,12 @@ pub(crate) fn list_delegated_a11y(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .center_y()
             .radius(k.radius.sm)
             .fill(fill)
-            .child(text(name).font(k.ty.ui_compact).color(fg))
+            .child(text(name).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(fg))
     });
     col()
         .w(280.0)
         .gap(8.0)
-        .child(text("Workspace files").key("list-heading").role("heading").level(3).font(k.ty.ui_medium).color(k.c.text_strong))
+        .child(text("Workspace files").selectable(true).selection_color(k.selection()).key("list-heading").role("heading").level(3).font(k.ty.ui_medium).color(k.c.text_strong))
         .child(
             col()
                 .key("delegated-list")
@@ -79,7 +79,7 @@ pub(crate) fn list_delegated_a11y(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .children(rows),
         )
         .child(
-            text(format!("Selected: {selected_label}"))
+            text(format!("Selected: {selected_label}")).selectable(true).selection_color(k.selection())
                 .key("delegated-status")
                 .role("status")
                 .font(k.ty.small)
@@ -126,7 +126,7 @@ pub(crate) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .focusable(true)
         .aria_disabled(pending)
         .child(
-            text(if pending { "Saving…" } else { "Save" })
+            text(if pending { "Saving…" } else { "Save" }).selectable(true).selection_color(k.selection())
                 .font(k.ty.ui_medium)
                 .color(if pending { k.c.text_muted } else { k.c.text_strong }),
         );
@@ -148,7 +148,7 @@ pub(crate) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
             .focus_selected(selected)
             .controls("aria-tabpanel")
             .on_press(move |s: &mut G| { s.pick.insert("aria-tab".into(), id.into()); })
-            .child(text(label).font(k.ty.ui_compact).color(if selected { k.c.text_strong } else { k.c.text_weak }))
+            .child(text(label).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(if selected { k.c.text_strong } else { k.c.text_weak }))
     });
 
     let mut combo = rune::text_input(&s.aria_combo_edit, k.ty.ui_compact)
@@ -169,7 +169,7 @@ pub(crate) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
         .gap(12.0)
         .child(
             col().gap(6.0)
-                .child(text("Pending vs disabled buttons").font(k.ty.small_medium).color(k.c.text_weak))
+                .child(text("Pending vs disabled buttons").selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_weak))
                 .child(
                     row().gap(8.0).center_y()
                         .child(pending_btn)
@@ -214,7 +214,7 @@ pub(crate) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                         .radius(k.radius.md)
                         .fill(k.c.layer_01)
                         .border(1.0, k.c.border_weak)
-                        .child(text(panel_copy).font(k.ty.small).color(k.c.text_base).wrap()),
+                        .child(text(panel_copy).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_base).wrap()),
                 ),
         )
         .child(
@@ -245,7 +245,7 @@ pub(crate) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                         .has_popup(rune::HasPopup::Listbox)
                         .controls("aria-popup-list")
                         .on_press(|s: &mut G| s.flip("aria-popup-closed"))
-                        .child(text(if popup_open { "Hide fruit list" } else { "Show fruit list" }).font(k.ty.ui_compact).color(k.c.text_base)),
+                        .child(text(if popup_open { "Hide fruit list" } else { "Show fruit list" }).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base)),
                 ),
         );
 
@@ -271,7 +271,7 @@ pub(crate) fn a11y_aria_properties(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                     }
                     s.flip(id);
                 })
-                .child(text(if selected { format!("✓ {label}") } else { label.to_owned() }).font(k.ty.ui_compact).color(k.c.text_base))
+                .child(text(if selected { format!("✓ {label}") } else { label.to_owned() }).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base))
         });
         root = root.child(
             col()

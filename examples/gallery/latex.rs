@@ -152,7 +152,7 @@ pub fn page(state: &Gallery, k: &Kit) -> El {
     if narrow {
         // One below the other, each with room to work in.
         let low = |part: El, high: f32| col().w_full().h(high).child(part);
-        let parts = [said, low(editor, 560.0), low(pages, 480.0)];
+        let parts = [low(editor, 560.0), said, low(pages, 480.0)];
         return col().w_full().gap(gap).children(parts);
     }
     let main = row()

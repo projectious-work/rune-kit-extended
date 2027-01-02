@@ -17,6 +17,14 @@ mod access;
 mod action_approval;
 mod banner;
 mod breadcrumbs;
+#[cfg(any(
+    feature = "charts-core",
+    feature = "data-grid",
+    feature = "editors",
+    feature = "planning",
+    feature = "viewers"
+))]
+pub(in crate::view) mod columns;
 mod command_palette;
 mod conflict;
 mod connection;

@@ -11,6 +11,7 @@ mod state;
 #[cfg(feature = "stories")]
 mod story;
 mod surface;
+mod widths;
 
 pub use fields::PivotFields;
 #[cfg(feature = "marks")]

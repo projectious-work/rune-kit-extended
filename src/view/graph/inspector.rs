@@ -1,6 +1,7 @@
 //! The panel below a node editor: what is selected, in words, and buttons for all that the pane does by
 //! dragging: moving, linking, copying and deleting.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, Kit, glyphs};
 
@@ -67,6 +68,7 @@ pub(super) fn panel<S: 'static>(
     let layout = measures(kit);
     let (nodes, links) = state.selected();
     let summary = text(effort::brief(summary(state, kit)))
+        .readable(kit)
         .key(format!("{}/summary", state.key))
         .role("status")
         .font(caption(kit))
@@ -223,6 +225,7 @@ fn ports<S: 'static>(
             .gap(layout.space.related)
             .child(
                 text(said(port, &words))
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_base),
             )
@@ -288,7 +291,12 @@ fn targets<S: 'static>(state: &NodeEditorState, from: &PortRef, hands: &Hands<S>
         .role("group")
         .label(title.clone())
         .gap(layout.space.related)
-        .child(text(title).font(caption(kit)).color(kit.c.text_base))
+        .child(
+            text(title)
+                .readable(kit)
+                .font(caption(kit))
+                .color(kit.c.text_base),
+        )
         .child(
             row()
                 .flex_wrap()

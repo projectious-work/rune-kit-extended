@@ -1,5 +1,6 @@
 //! One conversation: what it is about, its comments, and the field for an answer.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, col, el, row, text};
@@ -70,6 +71,7 @@ impl<S: 'static> Cards<S> {
             )
             .child(
                 text(name(words))
+                    .readable(&self.kit)
                     .font(caption(&self.kit))
                     .color(self.kit.c.text_muted)
                     .wrap()
@@ -160,6 +162,7 @@ impl<S: 'static> Cards<S> {
         let about = self.opener(thread, format!("{key}/open"));
         let lost = thread.lost.then(|| {
             text(messages.lost.clone())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.warning.fg)
                 .wrap()
@@ -245,6 +248,7 @@ impl<S: 'static> Cards<S> {
 
     fn alert(&self, words: String) -> El {
         text(words.clone())
+            .readable(&self.kit)
             .role("alert")
             .label(words)
             .font(caption(&self.kit))
@@ -281,6 +285,7 @@ impl<S: 'static> Cards<S> {
             .gap(layout.space.related)
             .child(
                 text(name(&revealed_name(&comment.author)))
+                    .readable(kit)
                     .font(strong)
                     .color(kit.c.text_base)
                     .wrap()
@@ -288,6 +293,7 @@ impl<S: 'static> Cards<S> {
             )
             .child(
                 text(name(&when))
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .wrap()
@@ -419,6 +425,7 @@ impl<S: 'static> Cards<S> {
             .gap(layout.space.related)
             .child(
                 text(words.clone())
+                    .readable(&self.kit)
                     .font(self.kit.ty.ui)
                     .color(self.kit.c.text_base)
                     .wrap(),

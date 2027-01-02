@@ -1,6 +1,7 @@
 //! The parts of a chart around and above its plot: toolbar, legend, tooltip, the labels of the
 //! reference marks and the markers (`CHT-020`, `CHT-030`, `CHT-042`).
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::rc::Rc;
 
@@ -364,6 +365,7 @@ pub(in crate::view) fn card(
     let [left, top] = place([wide, high]);
     let words = |t: String, color| {
         text(t)
+            .readable(kit)
             .font(caption(kit))
             .color(color)
             .single_line()
@@ -381,6 +383,8 @@ pub(in crate::view) fn card(
     let card = col()
         .key(format!("{key}/tooltip"))
         .role("tooltip")
+        // It goes along with the pointer, so nobody can select it.
+        .selection_enabled(false)
         .absolute(left, top)
         .w(wide)
         .px(space.panel)
@@ -451,14 +455,13 @@ const TRIED: usize = 7;
 /// at the right for a y value and at the bottom for an x value, or else at the next place along the
 /// mark where the label covers neither data nor another label. One without such a place is left
 /// out, as are all in a plot too small for them; the description of the chart names them.
-pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
+pub(super) fn notes(state: &ChartState, kit: &Kit) -> Vec<El> {
     let plot = state.plot();
     let (width, height) = plot.scene().size();
     let spec = state.spec();
     let view = plot.viewport();
     let layout = measures(kit);
     let space = layout.space;
-    let [offset, above] = start_beside(kit, state.plot_box[0], width, right);
     let line = measure(kit, "0").1.ceil();
     if width < NOTED[0] || height < NOTED[1] {
         return Vec::new();
@@ -527,10 +530,13 @@ pub(super) fn notes(state: &ChartState, kit: &Kit, right: f32) -> Vec<El> {
         // The edge keeps the text readable over grid lines and areas.
         let key = format!("{}/note/{}", state.key, r.id);
         let label = edged_as(key, kit.c.text_muted, kit.c.bg_base, |ink| {
-            let label = text(label.to_string()).font(caption(kit)).color(ink);
+            let label = text(label.to_string())
+                .readable(kit)
+                .font(caption(kit))
+                .color(ink);
             label.single_line()
         });
-        out.push(label.absolute(offset + rect[0] + space.hairline, above + rect[1]));
+        out.push(label.absolute(rect[0] + space.hairline, rect[1]));
     }
     out
 }
@@ -715,7 +721,11 @@ pub(super) fn entry<S: 'static>(
         .leading(sign)
         .label_with(move |font, _| {
             let long = words.len();
-            let name = text(words).font(font).color(ink).single_line();
+            let name = text(words)
+                .readable_by(ink)
+                .font(font)
+                .color(ink)
+                .single_line();
             if shown {
                 name
             } else {
@@ -786,6 +796,7 @@ pub(super) fn titled_both(
     let gap = (layout.space.control - layout.ring()).max(0.0);
     let words = |t: &str| {
         text(effort::name(t).into_owned())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line()

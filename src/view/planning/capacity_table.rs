@@ -5,19 +5,28 @@ use rune_kit::Kit;
 
 use super::capacity::{Says, Ties, select};
 use super::capacity_state::CapacityState;
-use super::common::{amount, handled, rule};
+use super::common::{amount, handled, rule, with_edge};
 use super::parts::words;
 use super::resource::{COLUMN, NAMES};
 use crate::model::base::effort;
 use crate::view::messages::{Messages, fill};
+use crate::view::patterns::columns;
 use crate::view::tokens::{ChartTokens, measures, overline};
 
-/// One line of the table: the period and its four values. Numbers stand at the right.
-fn line(kit: &Kit, head: bool, height: f32, texts: [String; 5]) -> El {
+/// The widths until the user changes one. The last column takes the rest of the room.
+const WIDTHS: [f32; 5] = [NAMES, COLUMN, COLUMN, COLUMN, COLUMN];
+
+/// The cells of a line of the table: the period and its four values. Numbers stand at the right.
+fn cells(
+    kit: &Kit,
+    head: bool,
+    height: f32,
+    kept: Option<&[f32]>,
+    texts: [String; 5],
+) -> impl Iterator<Item = El> {
     let layout = measures(kit);
-    let widths = [NAMES, COLUMN, COLUMN, COLUMN];
     let role = if head { "columnheader" } else { "cell" };
-    let cells = texts.into_iter().enumerate().map(|(at, text)| {
+    texts.into_iter().enumerate().map(move |(at, text)| {
         let color = if head || at == 4 {
             kit.c.text_muted
         } else {
@@ -35,22 +44,60 @@ fn line(kit: &Kit, head: bool, height: f32, texts: [String; 5]) -> El {
             .px(layout.space.related)
             .role(role)
             .label(text)
-            .child(shown.min_w(0.0).a11y_hidden());
-        let cell = match widths.get(at) {
-            Some(&width) => cell.w(width),
-            None => cell.grow(1.0).min_w(0.0),
+            .child(shown.min_w(0.0).shrink().a11y_hidden());
+        let cell = match kept {
+            Some(kept) => cell.w(kept[at]),
+            None if at == 4 => cell.grow(1.0).w(0.0).min_w(WIDTHS[at]),
+            None => cell.w(WIDTHS[at]),
         };
         if (1..4).contains(&at) {
             cell.justify_end()
         } else {
             cell
         }
-    });
+    })
+}
+
+/// A line of the table below the cells.
+fn line(kit: &Kit, height: f32, cells: Vec<El>) -> El {
     row()
         .role("row")
         .self_stretch()
-        .child(rule(kit).absolute(0.0, height - layout.shape.line).w_full())
-        .children(cells.collect::<Vec<_>>())
+        .child(
+            rule(kit)
+                .absolute(0.0, height - measures(kit).shape.line)
+                .w_full(),
+        )
+        .children(cells)
+}
+
+/// The titles of the columns, with the edges that change their widths.
+fn heads<S: 'static>(link: &Ties<S>, state: &CapacityState, kit: &Kit, titles: [String; 5]) -> El {
+    let kept = state.widths.kept(WIDTHS.len());
+    let cells = cells(kit, true, link.high.head, kept, titles.clone());
+    let cells = cells.zip(titles).enumerate().map(|(at, (cell, title))| {
+        if !link.live {
+            return cell;
+        }
+        let key = format!("{}/table/column/{at}", state.key);
+        let (lays, get_mut) = (link.get_mut, link.get_mut);
+        let wide = (state.widths.now(at, WIDTHS[at]), columns::COLUMN);
+        with_edge(
+            kit,
+            cell,
+            (&key, &title),
+            wide,
+            move |s: &mut S, what, _| {
+                get_mut(s).widths.change(at, what, &WIDTHS);
+            },
+        )
+        .on_layout_tx(move |s: &mut S, [_, _, width, _], tx| {
+            if !lays(s).widths.lay(at, WIDTHS.len(), width) {
+                tx.live_only();
+            }
+        })
+    });
+    line(kit, link.high.head, cells.collect())
 }
 
 /// The values of one period.
@@ -94,7 +141,8 @@ pub(super) fn table<S: 'static>(
         &messages.capacity_utilization,
         &messages.capacity_over,
     ];
-    let mut lines = vec![line(kit, true, link.high.head, head.map(Clone::clone))];
+    let kept = state.widths.kept(WIDTHS.len());
+    let mut lines = vec![heads(link, state, kit, head.map(Clone::clone))];
     let cursor = state.bounds(state.day, link.first)[0];
     let shown = if state.count() == 0 {
         Vec::new()
@@ -103,7 +151,8 @@ pub(super) fn table<S: 'static>(
     };
     for from in shown {
         let bounds = state.bounds(from, link.first);
-        let mut out = line(kit, false, link.high.road, values(says, at, bounds))
+        let cells = cells(kit, false, link.high.road, kept, values(says, at, bounds));
+        let mut out = line(kit, link.high.road, cells.collect())
             .key(format!("{}/table/{from}", state.key))
             .a11y_selected(state.selected && from == cursor);
         if from == cursor {
@@ -123,6 +172,16 @@ pub(super) fn table<S: 'static>(
         });
         lines.push(out);
     }
+    // Columns without room scroll sideways.
+    let wide = kept.unwrap_or(&WIDTHS).iter().sum::<f32>();
+    let lines = col().min_w(wide).grow(1.0).children(lines);
+    let across = row()
+        .key(format!("{}/table/across", state.key))
+        .self_stretch()
+        .min_w(0.0)
+        .scroll_x()
+        .scroll_edge_fade(layout.space.section)
+        .child(lines);
     // The same key as the histogram, so that the focus stays when one replaces the other.
     col()
         .key(format!("{}/grid", state.key))
@@ -136,5 +195,5 @@ pub(super) fn table<S: 'static>(
                 .px(layout.space.related)
                 .a11y_hidden(),
         )
-        .children(lines)
+        .child(across)
 }

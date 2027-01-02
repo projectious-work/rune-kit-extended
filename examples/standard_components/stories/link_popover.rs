@@ -38,7 +38,7 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                         .w_full()
                         .center_y()
                         .justify_between()
-                        .child(text(title).font(k.ty.ui_medium).color(k.c.text_strong))
+                        .child(text(title).selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
                         .child(
                             Button::new("Close")
                                 .variant(ButtonVariant::Ghost)
@@ -48,8 +48,8 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                                 .key("link-popover-close"),
                         ),
                 )
-                .child(text(summary).font(k.ty.small).color(k.c.text_base).wrap())
-                .child(text(coords).key("link-popover-coords").font(k.ty.small.mono()).color(k.c.text_weak)),
+                .child(text(summary).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_base).wrap())
+                .child(text(coords).selectable(true).selection_color(k.selection()).key("link-popover-coords").font(k.ty.small.mono()).color(k.c.text_weak)),
             k.radius.md,
         )
         .key("link-popover-card")
@@ -73,7 +73,7 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
     col()
         .w(380.0)
         .gap(12.0)
-        .child(text("Link popover (Tx::link_rect)").font(k.ty.ui_medium).color(k.c.text_strong))
+        .child(text("Link popover (Tx::link_rect)").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
         .child(
             Markdown::new(LINK_POPOVER_MD)
                 .on_link_tx(|s: &mut G, url, tx| {
@@ -83,8 +83,8 @@ pub(super) fn markdown_link_popover(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 })
                 .build(k),
         )
-        .child(text(status).key("link-popover-status").font(k.ty.small).color(k.c.text_weak))
-        .child(text("Default link menu (right-click or Shift+F10)").font(k.ty.ui_medium).color(k.c.text_strong))
+        .child(text(status).selectable(true).selection_color(k.selection()).key("link-popover-status").font(k.ty.small).color(k.c.text_weak))
+        .child(text("Default link menu (right-click or Shift+F10)").selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_strong))
         .child(
             Markdown::new("Right-click [Rune docs](https://rune.dev/docs) for Open Link / Copy Link, or try [email](mailto:hi@rune.dev).")
                 .selectable(true)

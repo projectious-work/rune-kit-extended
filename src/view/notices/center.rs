@@ -1,5 +1,6 @@
 //! `NoticeCenter`: the messages by day, the newest first.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, ScrollSpec, TextStyle, Tx, col, el, icon, row, text};
@@ -484,6 +485,7 @@ pub(super) fn line(kit: &Kit) -> El {
 pub(super) fn day_heading(kit: &Kit, name: String, first: bool) -> El {
     let space = measures(kit).space;
     text(name)
+        .readable(kit)
         .role("heading")
         .font(kit.ty.small_medium)
         .color(kit.c.text_muted)

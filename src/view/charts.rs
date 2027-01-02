@@ -96,7 +96,7 @@ pub(in crate::view) mod shared {
     pub(in crate::view) use crate::view::charts::grip::{arrows, grip, is_press, on_handle};
     pub(in crate::view) use crate::view::charts::head::{Bar, Tool, head, tool};
     pub(in crate::view) use crate::view::charts::parts::{beside, card};
-    pub(in crate::view) use crate::view::charts::table::{data_row, frame, header_row};
+    pub(in crate::view) use crate::view::charts::table::{Sheet, scroll_table};
 }
 
 #[cfg(feature = "charts-statistical")]

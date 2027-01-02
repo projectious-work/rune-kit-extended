@@ -1,5 +1,6 @@
 //! The words of a pivot and the boxes of its table.
 
+use crate::view::tokens::Readable;
 use rune::{El, TextStyle, col, el, icon, row, text};
 use rune_kit::{Kit, glyphs};
 
@@ -156,11 +157,13 @@ pub(super) fn boxed(
         (false, false) => kit.c.bg_base,
     };
     let label = text(room.line(words))
+        .readable_by(color)
         .font(font)
         .color(color)
         .single_line()
         .truncate()
         .min_w(0.0)
+        .shrink()
         .a11y_hidden();
     let mut content = row()
         .items_center()
@@ -209,11 +212,13 @@ pub(super) fn measure_box(
     };
     let line = |part: &str, words: String, font: TextStyle| {
         text(room.line(words))
+            .readable_by(tokens.header_text)
             .key(format!("{key}/{part}"))
             .font(font)
             .color(tokens.header_text)
             .single_line()
             .truncate()
+            .max_w((at[2] - 2.0 * layout.space.control).max(0.0))
             .a11y_hidden()
     };
     let edge = layout.shape.line;

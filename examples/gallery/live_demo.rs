@@ -9,7 +9,7 @@ use rune_kit_extended::model::plot::Sample;
 use rune_kit_extended::rune_kit::{Button, ControlSize, Kit, SegmentedControl};
 use rune_kit_extended::view::charts::{ChartState, ChartView};
 
-use super::{Gallery, export, space};
+use super::{Gallery, export, layout, space};
 
 const HEIGHT: f32 = 380.0;
 /// The rates that the user chooses from, in samples of each series a second.
@@ -189,11 +189,10 @@ fn button(label: &str, key: &str, k: &Kit, press: fn(&mut LiveDemo)) -> El {
 }
 
 fn controls(demo: &LiveDemo, k: &Kit) -> El {
-    let rate = SegmentedControl::new(&RATE_LABELS, Some(demo.rate))
+    let rate = SegmentedControl::new(&RATE_LABELS, Some(demo.rate));
+    let rate = layout::slides(k, rate)
         .label("Samples of each series")
         .key("live/rate")
-        .fit()
-        .scrolls(true)
         .segment_key(0, "live/rate/10".to_owned())
         .segment_key(1, "live/rate/60".to_owned())
         .segment_key(2, "live/rate/600".to_owned())

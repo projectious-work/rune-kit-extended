@@ -558,3 +558,40 @@ fn not023_a_start_that_is_refused_is_said() {
     assert!(page.events().is_empty());
     assert_eq!(page.chart().start(), T0);
 }
+
+/// A title wraps beside its buttons; where a word of it has no room there, it has a line of its own.
+#[test]
+fn a_title_without_room_stands_above_its_buttons() {
+    let mut stage = page(state());
+    let [_, title, _, high] = stage.rect("chart/title");
+    let [_, bar, _, bar_high] = stage.rect("chart/toolbar");
+    assert!(title < bar + bar_high && bar < title + high, "on one line");
+    // Buttons as large as a finger needs, on a phone.
+    stage.rt.state.touch = true;
+    stage.resize((250, 420));
+    for _ in 0..8 {
+        stage.settle();
+    }
+    let [_, title, _, high] = stage.rect("chart/title");
+    let [_, bar, ..] = stage.rect("chart/toolbar");
+    assert!(title + high <= bar + 0.5, "{title} {high} {bar}");
+}
+
+/// A note goes on in the next line before it reaches the button that deletes it.
+#[test]
+fn a_long_note_wraps_beside_its_button() {
+    let mut state = state();
+    let words = "The newsletter went to all customers of the shop. ".repeat(4);
+    state.set_notes(vec![note("a", 3.0, &words)]).unwrap();
+    let mut stage = page(state);
+    stage.resize((300, 420));
+    for _ in 0..8 {
+        stage.settle();
+    }
+    let [left, _, wide, high] = stage.rect("chart/notes/a/text");
+    let [button, ..] = stage.rect("chart/notes/a/delete");
+    assert!(
+        left + wide <= button + 0.5 && high > 30.0,
+        "{left} {wide} {button} {high}"
+    );
+}

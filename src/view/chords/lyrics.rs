@@ -1,6 +1,7 @@
 //! A line of a song: words with chords over the syllables where they begin.
 
-use rune::{Color, El, TextStyle, col, row, text};
+use crate::view::tokens::Readable;
+use rune::{Color, El, TextSelection, TextStyle, col, row, text};
 use rune_kit::Kit;
 
 use super::shown;
@@ -19,6 +20,60 @@ pub(super) struct Lines<'a> {
     body: TextStyle,
     chord: TextStyle,
     code: TextStyle,
+}
+
+/// The keys of the texts of a line, by which a copy knows them: a chord over words, one before a space, words
+/// that go on, the same with a hyphen that the page added, the last ones before a space, and a beat.
+const CHORD: &str = "chord";
+const ALONE: &str = "chord-alone";
+const WORDS: &str = "words";
+const JOINED: &str = "words-joined";
+const LAST: &str = "words-last";
+const BEAT: &str = "beat";
+/// How a beat without a chord looks.
+const STROKE: &str = "·";
+
+/// What a copy of several texts of a song has: its lines as ChordPro writes them, without the pictures
+/// of the fingerings. `None` for one text, which is copied as it stands there.
+pub(super) fn copied(chosen: &TextSelection) -> Option<String> {
+    let texts: Vec<_> = chosen.texts().iter().filter(|t| t.is_selected()).collect();
+    if texts.len() < 2 {
+        return None;
+    }
+    let mut out = String::new();
+    let mut before = None;
+    for piece in texts {
+        let (key, path) = (piece.key().unwrap_or_default(), piece.path());
+        // The pictures lie in one child of the song, whose own key may hold any word.
+        let part = path.split('/').next().unwrap_or_default();
+        if part.ends_with("%2Ffingerings") || key.ends_with("/steps") {
+            continue;
+        }
+        // Up to the line: a word lies in its syllables and these in a word, a beat in a bar.
+        let above = match key {
+            CHORD | ALONE | WORDS | JOINED | LAST => 3,
+            _ if key.starts_with(BEAT) => 2,
+            _ => 0,
+        };
+        let line = path.rsplitn(above + 1, '/').last();
+        if before.is_some_and(|before| before != line) {
+            out.truncate(out.trim_end().len());
+            out.push('\n');
+        }
+        before = Some(line);
+        let words = piece.text();
+        match key {
+            CHORD => out.extend(["[", words, "]"]),
+            ALONE => out.extend(["[", words, "] "]),
+            WORDS => out.push_str(words),
+            JOINED => out.push_str(words.strip_suffix('-').unwrap_or(words)),
+            _ if above == 0 => out.push_str(words),
+            _ if words == STROKE => out.push_str(". "),
+            _ => out.extend([words, " "]),
+        }
+    }
+    out.truncate(out.trim_end().len());
+    (!out.is_empty()).then_some(out)
 }
 
 /// Words without a space between them, and what stands over them.
@@ -118,6 +173,7 @@ impl<'a> Lines<'a> {
         if pieces.iter().all(|piece| piece.over.is_none()) {
             let words: String = pieces.iter().map(|piece| piece.words.as_str()).collect();
             return text(shown(&words, self.room))
+                .readable_by(ink)
                 .font(self.body)
                 .color(ink)
                 .wrap()
@@ -138,14 +194,16 @@ impl<'a> Lines<'a> {
                 .map(|(at, chunk)| {
                     let within = at + 1 < count;
                     let mut words = chunk.words;
+                    let mut part = if within || !ends { WORDS } else { LAST };
                     if let Some(over) = &chunk.over {
                         let wider = bold(over, size) + gap > letters(&words, size) + space;
                         // The word goes on only behind the chord: a hyphen keeps it together.
                         if within && wider && words.ends_with(char::is_alphabetic) {
                             words.push('-');
+                            part = JOINED;
                         }
                     }
-                    self.chunk(chunk.over, words, gap, alone)
+                    self.chunk(chunk.over, (words, part), gap, alone)
                 })
                 .collect();
             let unit = row().items_end().max_w_full().children(chunks);
@@ -161,15 +219,31 @@ impl<'a> Lines<'a> {
             .a11y_hidden()
     }
 
-    fn chunk(&self, over: Option<String>, words: String, gap: f32, alone: bool) -> El {
-        let over = over.map(|over| self.line(over, self.chord, self.kit.c.text_accent).pr(gap));
+    fn chunk(
+        &self,
+        over: Option<String>,
+        (words, part): (String, &'static str),
+        gap: f32,
+        alone: bool,
+    ) -> El {
+        let over = over.map(|over| {
+            let over = self.line(over, self.chord, self.kit.c.text_accent);
+            // Nothing is selected of an empty text below it, so the chord stands for the space too.
+            let before_space = alone || (words.is_empty() && part == LAST);
+            over.key(if before_space { ALONE } else { CHORD }).pr(gap)
+        });
         // A chord at the end of a line has no words below it, but its place is kept.
-        let words = (!alone).then(|| self.line(words, self.body, self.kit.c.text_base));
+        let words = (!alone).then(|| self.line(words, self.body, self.kit.c.text_base).key(part));
         col().min_w(0.0).max_w_full().children(over).children(words)
     }
 
     fn line(&self, words: String, style: TextStyle, color: Color) -> El {
-        text(words).font(style).color(color).wrap().min_w(0.0)
+        text(words)
+            .readable_by(color)
+            .font(style)
+            .color(color)
+            .wrap()
+            .min_w(0.0)
     }
 
     /// Chords by their bars. All beats of the song are equally wide, so that they stand below each
@@ -180,7 +254,7 @@ impl<'a> Lines<'a> {
         for cell in cells {
             let (words, style, color) = match cell {
                 GridCell::Edge(edge) => {
-                    let edge = self.line(edge.clone(), self.code, quiet);
+                    let edge = self.line(edge.clone(), self.code, quiet).key(BEAT);
                     let gap = measures(self.kit).space.control;
                     // A bar begins with its line, so that a new line of the page does, too.
                     bars.push(vec![edge.pr(gap)]);
@@ -189,13 +263,14 @@ impl<'a> Lines<'a> {
                 GridCell::Chord(chord) => {
                     (chord.name(self.naming), self.chord, self.kit.c.text_accent)
                 }
-                GridCell::Beat => ("·".to_owned(), self.body, quiet),
+                GridCell::Beat => (STROKE.to_owned(), self.body, quiet),
                 GridCell::Words(words) => {
                     (shown(words, self.room), self.body, self.kit.c.text_base)
                 }
             };
             let cell = self.line(words, style, color).min_w(wide);
             if let Some(bar) = bars.last_mut() {
+                let cell = cell.key(format!("{BEAT}-{}", bar.len()));
                 bar.push(cell);
             }
         }
@@ -240,6 +315,7 @@ impl<'a> Lines<'a> {
             shown(line, self.room)
         );
         text(words)
+            .readable(self.kit)
             .font(self.code)
             .color(self.kit.c.text_base)
             .single_line()

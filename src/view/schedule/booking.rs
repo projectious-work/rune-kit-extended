@@ -23,6 +23,8 @@ const WEEK_HOUR: f32 = 14.0;
 /// The room of the names, and where the view has little width.
 const NAMES: f32 = 168.0;
 const FEW_NAMES: f32 = 108.0;
+/// The least width that the hours keep beside them.
+pub(super) const HOURS: f32 = 140.0;
 const NARROW: f32 = 560.0;
 
 /// People, rooms or machines in rows, with their bookings over the hours of a day or a week.
@@ -225,19 +227,26 @@ impl<S: 'static> BookingView<S> {
         grid.focusable(true)
             .on_key(move |s: &mut S, event, tx| keys.key(s, event, tx))
             .on_layout_tx(move |s: &mut S, [_, _, width, _], _| {
-                (measure.get_mut)(s).width = width;
+                let state = (measure.get_mut)(s);
+                state.width = width;
+                state.names.lay(width);
             })
+    }
+}
+
+/// The width of the names until the user changes it.
+pub(super) fn names_of(state: &BookingState) -> f32 {
+    if state.width < NARROW {
+        FEW_NAMES
+    } else {
+        NAMES
     }
 }
 
 /// Works out the sizes from the room and the kit, and keeps them for the handlers.
 fn look<S: 'static>(link: &Ties<S>, state: &BookingState, kit: &Kit) {
     let layout = measures(kit);
-    let names = if state.width < NARROW {
-        FEW_NAMES
-    } else {
-        NAMES
-    };
+    let names = state.names.width(names_of(state), HOURS);
     let small = caption(kit).line_height;
     let room = state.width - names;
     let day = state.zoom == BookingZoom::Day;

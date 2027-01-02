@@ -41,7 +41,7 @@ pub(super) fn text_input_controlled(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     col()
         .gap(12.0)
         .child(TextInput::new(&edit(value)).placeholder("Type here…").build(k))
-        .child(text(["Value: ", value].concat()).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.std_text))
+        .child(text(["Value: ", value].concat()).selectable(true).selection_color(k.selection()).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.std_text))
 }
 
 pub(super) fn text_input_appearances(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
@@ -129,7 +129,7 @@ pub(super) fn text_input_read_only(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 )
                 .build(k),
         )
-        .child(text(status).key("ro-status").font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(status).selectable(true).selection_color(k.selection()).key("ro-status").font(k.ty.small).color(k.c.text_muted).wrap())
 }
 
 pub(super) fn text_input_states(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
@@ -149,7 +149,7 @@ pub(super) fn textarea_playground(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
 pub(super) fn textarea_controlled(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
     grid(12.0, 280.0)
         .child(TextArea::new(&edit("")).placeholder("Type here…").build(k))
-        .child(text("Value: Controlled value").font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.std_text))
+        .child(text("Value: Controlled value").selectable(true).selection_color(k.selection()).font(TextStyle::new(12.0, 440.0).lh(24.0)).color(k.c.std_text))
 }
 
 pub(super) fn textarea_with_field(_: &G, k: &Kit, _: &mut Vec<El>) -> El {
@@ -281,7 +281,7 @@ pub(super) fn textarea_composer(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 )
                 .build(k),
         )
-        .child(text(status).key("composer-status").font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(status).selectable(true).selection_color(k.selection()).key("composer-status").font(k.ty.small).color(k.c.text_muted).wrap())
 }
 
 /// `TextArea::line_home_end(bool)` and `Shift+Insert` paste: opt-in visual line Home/End for
@@ -318,7 +318,7 @@ pub(super) fn textarea_code_keys(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 )
                 .build(k),
         )
-        .child(text(status).key("code-keys-status").font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(status).selectable(true).selection_color(k.selection()).key("code-keys-status").font(k.ty.small).color(k.c.text_muted).wrap())
 }
 
 /// `TextArea::reveal_caret_on_focus(bool)` (`El::reveal_caret_on_focus`): tall scrolled
@@ -377,7 +377,7 @@ pub(super) fn textarea_focus_caret(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 )
                 .build(k),
         )
-        .child(text(status).key("focus-caret-status").font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(status).selectable(true).selection_color(k.selection()).key("focus-caret-status").font(k.ty.small).color(k.c.text_muted).wrap())
 }
 
 pub(super) fn field_text_input(_: &G, k: &Kit, _: &mut Vec<El>) -> El {

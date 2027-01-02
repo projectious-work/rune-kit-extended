@@ -6,6 +6,7 @@ pub(in crate::view) mod code;
 mod draft;
 pub(in crate::view) mod tools;
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{
@@ -576,6 +577,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         options.truncate(MOST_NEXT);
         let quiet = |line: &str| {
             words(line.to_owned())
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .single_line()
@@ -617,7 +619,10 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .label(texts.next.clone())
             .focus_group()
             .scroll_x()
+            .scroll_edge_fade(layout.space.group)
+            // The focus rings need the room that the line takes beyond its column.
             .padding(layout.ring())
+            .mx(-layout.ring())
             .child(row().child(buttons))
     }
 
@@ -635,12 +640,14 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
                 .radius(layout.shape.control)
                 .child(
                     words(hint.write.clone())
+                        .readable(kit)
                         .font(code)
                         .color(kit.c.text_strong)
                         .wrap(),
                 )
                 .child(
                     words(hint.means.clone())
+                        .readable(kit)
                         .font(caption(kit))
                         .color(kit.c.text_muted)
                         .wrap(),
@@ -668,9 +675,11 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             .padding(layout.space.related)
             .radius(layout.shape.control)
             .fill(kit.c.layer_01)
+            .border(layout.shape.line, kit.c.border_muted)
             .children(lines)
             .child(
                 words(texts.keys.clone())
+                    .readable(kit)
                     .font(caption(kit))
                     .color(kit.c.text_muted)
                     .wrap()

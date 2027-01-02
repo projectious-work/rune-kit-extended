@@ -1,5 +1,6 @@
 //! The board: which squares show where, their drawing, and `ChessBoard`, which is played on.
 
+use crate::view::tokens::Readable;
 use rune::{El, col, row, text};
 use rune_kit::Kit;
 
@@ -322,6 +323,7 @@ pub(super) fn framed(board: El, field: Field, names: bool, most: f32, kit: &Kit)
     let name = |said: String| {
         row().grow(1.0).items_center().justify_center().child(
             text(said)
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .a11y_hidden(),
