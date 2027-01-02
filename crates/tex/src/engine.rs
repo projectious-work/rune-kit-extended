@@ -504,6 +504,8 @@ pub(crate) struct Machine<'h> {
     pub fonts: Vec<Font>,
     /// The wider and narrower forms of fonts, by the font and the thousandths.
     pub expanded: HashMap<(u16, i32), u16>,
+    /// The font whose numbers for the margins such a font uses.
+    pub owners: HashMap<u16, u16>,
     pub hyphens: Hyphens,
     /// The tables that are open.
     pub aligns: Vec<Align>,
@@ -578,6 +580,7 @@ impl<'h> Machine<'h> {
             pending: Vec::new(),
             fonts: Vec::new(),
             expanded: HashMap::new(),
+            owners: HashMap::new(),
             hyphens: Hyphens::default(),
             aligns: Vec::new(),
             braces: crate::align::NO_CELL,

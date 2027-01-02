@@ -1,0 +1,26 @@
+% Copies of a font share the fonts that are made wider or narrower with the first one: the last copy
+% that asks for one gives it its name and its margins.
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6
+\font\a=cmr10 \pdfcopyfont\b=\a \pdfcopyfont\c=\a
+\def\margins#1#2{\count1=97 \def\next{\rpcode#1\count1=#2 \advance\count1 by1
+  \ifnum\count1<123 \expandafter\next \fi}\next}
+\margins\a{10} \margins\b{20} \margins\c{30}
+\def\wider#1{\pdffontexpand#1 20 20 1 autoexpand }
+\pdfadjustspacing=2 \pdfprotrudechars=2 \tolerance=9999 \hbadness=10000 \hfuzz=100pt
+\hyphenchar\a=-1 \hyphenchar\b=-1 \hyphenchar\c=-1
+\baselineskip=12pt \showboxbreadth=1000 \showboxdepth=10
+\def\set#1#2{\setbox0=\vbox{\hsize=#2pt #1\noindent We want to see which of the words\par}}
+\wider\a \set\a{150}\showbox0
+\set\a{200}\showbox0
+\wider\b \set\b{150}\showbox0
+\set\b{200}\showbox0
+\set\a{150}\showbox0
+\set\a{200}\showbox0
+\wider\c \set\c{150}\showbox0
+\set\a{152}\showbox0
+\set\c{152}\showbox0
+\set\b{200}\showbox0
+\margins\c{40} \set\c{150}\showbox0
+\set\a{150}\showbox0
+\set\b{150}\showbox0
+\end

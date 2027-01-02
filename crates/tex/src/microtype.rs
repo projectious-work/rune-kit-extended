@@ -3,7 +3,7 @@
 
 use crate::arith::{Glue, Scaled};
 use crate::engine::Machine;
-use crate::font::{EXPANSION, LEFT, RIGHT};
+use crate::font::{EXPANSION, Expansion, Font, LEFT, RIGHT};
 use crate::node::{Discretionary, FontId, GlueKind, KernKind, Node};
 use crate::param::at;
 
@@ -98,9 +98,10 @@ impl Machine<'_> {
             Edge::Ligature(font, sign) => (*font, *sign, true),
             Edge::Nothing | Edge::Other => return Margin::default(),
         };
-        let font = self.font(font);
+        let owner = self.owners.get(&font).copied().unwrap_or(font);
+        let (font, owner) = (self.font(font), self.font(owner));
         let part_of_quad = |code: i32| thousandths(i64::from(font.param(6)) * i64::from(code));
-        let code = |side| font.code(side, sign);
+        let code = |side| owner.code(side, sign);
         Margin {
             size: part_of_quad(code(if left { LEFT } else { RIGHT })),
             // An oddity of pdfTeX: it takes this from ligatures, and the left factor at both edges.
@@ -266,6 +267,59 @@ impl Machine<'_> {
         }
     }
 
+    /// The letter that a kern at the margin belongs to, and the size that the kern has for a font.
+    fn margin_letter(&self, list: &[Node], at: usize) -> Option<(Edge, FontId, bool)> {
+        let Node::Kern(_, KernKind::Margin(left)) = list.get(at)? else {
+            return None;
+        };
+        let edge = if *left {
+            edge_of(list.get(at + 1..)?, true)
+        } else {
+            edge_of(list.get(..at)?, false)
+        };
+        let (Edge::Sign(font, _) | Edge::Ligature(font, _)) = edge else {
+            return None;
+        };
+        Some((edge, font, *left))
+    }
+
+    /// Where the widest or the narrowest font is shared with a copy that has other margins, the
+    /// original counts their difference to what the line can change.
+    pub fn add_margins(&self, list: &[Node], flex: &mut Flex) {
+        for at in 0..list.len() {
+            let Some((edge, font, left)) = self.margin_letter(list, at) else {
+                continue;
+            };
+            let Some(e) = self.font(font).expansion else {
+                continue;
+            };
+            let size = |wider: i32| {
+                let font = *self.expanded.get(&(font, wider)).unwrap_or(&font);
+                let edge = match edge {
+                    Edge::Ligature(_, sign) => Edge::Ligature(font, sign),
+                    Edge::Sign(_, sign) => Edge::Sign(font, sign),
+                    Edge::Nothing | Edge::Other => Edge::Nothing,
+                };
+                i64::from(self.margin_of(&edge, left).size)
+            };
+            let now = size(0);
+            flex.up += now - size(e.stretch);
+            flex.down += now - size(-e.shrink);
+        }
+    }
+
+    /// Gives the kerns at the margins the size that they have for the fonts of a changed line.
+    pub fn renew_margins(&self, list: &mut [Node]) {
+        for at in 0..list.len() {
+            if let Some((edge, _, left)) = self.margin_letter(list, at) {
+                let size = self.margin_of(&edge, left).size;
+                if let Some(Node::Kern(w, _)) = list.get_mut(at) {
+                    *w = -size;
+                }
+            }
+        }
+    }
+
     fn expanded_font(&mut self, id: FontId, sign: char, ratio: f64) -> FontId {
         let font = self.font(id);
         let Some(e) = font.expansion else {
@@ -282,10 +336,30 @@ impl Machine<'_> {
         if wider == 0 {
             return id;
         }
+        self.wider_font(id, wider)
+    }
+
+    /// The font that is this much wider. Copies of a font get those of the first one with the same file
+    /// and size, where it has them: from then on they have the name and the margins of the copy, in
+    /// lines that are already set as well.
+    fn wider_font(&mut self, id: FontId, wider: i32) -> FontId {
         if let Some(found) = self.expanded.get(&(id, wider)) {
             return *found;
         }
-        let mut font = font.clone();
+        let first = self.first_like(id);
+        // The original makes the widest and the narrowest font at once.
+        let at_once = |e: &Expansion| wider == e.stretch || wider == -e.shrink;
+        if first != id && self.font(first).expansion.as_ref().is_some_and(at_once) {
+            self.wider_font(first, wider);
+        }
+        if let Some(found) = self.expanded.get(&(first, wider)).copied() {
+            let cs = self.font(id).cs;
+            self.fonts[usize::from(found)].cs = cs;
+            self.owners.insert(found, id);
+            self.expanded.insert((id, wider), found);
+            return found;
+        }
+        let mut font = self.font(id).clone();
         font.widen(wider);
         let Ok(new) = u16::try_from(self.fonts.len()) else {
             return id;
@@ -294,7 +368,28 @@ impl Machine<'_> {
             return id;
         }
         self.fonts.push(font);
+        self.owners.insert(new, id);
         self.expanded.insert((id, wider), new);
         new
+    }
+
+    /// The first font with the same file and size.
+    fn first_like(&self, id: FontId) -> FontId {
+        let font = self.font(id);
+        let same = |f: &Font| f.wider == 0 && f.size == font.size && f.name == font.name;
+        let first = self.fonts.iter().position(same);
+        first.and_then(|n| u16::try_from(n).ok()).unwrap_or(id)
+    }
+
+    /// Makes the widest and the narrowest font of a copy, which others may share.
+    pub fn bounds_of_font(&mut self, id: FontId) {
+        let bounds = self.font(id).expansion.filter(|e| e.auto);
+        if let Some(e) = bounds.filter(|_| self.first_like(id) != id) {
+            for wider in [e.stretch, -e.shrink] {
+                if wider != 0 {
+                    self.wider_font(id, wider);
+                }
+            }
+        }
     }
 }

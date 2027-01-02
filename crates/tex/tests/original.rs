@@ -107,7 +107,7 @@ macro_rules! cases {
     )*};
 }
 
-cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs pages stretching tables formulas);
+cases!(macros conditions numbers etex errors lexer files boxes ligatures paragraphs pages stretching copies tables formulas);
 
 #[test]
 fn broken_tables() {

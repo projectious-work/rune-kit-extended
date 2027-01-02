@@ -175,7 +175,8 @@ impl Machine<'_> {
         if self.values.int(at::PDFADJUSTSPACING) > 0 {
             let (b, totals) = self.measure(&list);
             let excess = i64::from(width) - i64::from(b.width);
-            let flex = self.flex(&list, &mut None);
+            let mut flex = self.flex(&list, &mut None);
+            self.add_margins(&list, &mut flex);
             let (room, order) = if excess > 0 {
                 (flex.up, totals.stretch().1)
             } else {
@@ -192,6 +193,7 @@ impl Machine<'_> {
                     return Ok(b);
                 }
                 self.expand_fonts(&mut list, ratio);
+                self.renew_margins(&mut list);
             }
         }
         self.hpack(list, Spec::Exactly(width), Some(moved))

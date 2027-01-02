@@ -192,7 +192,7 @@ impl Machine<'_> {
                 self.show_list(&d.after, '|', view);
             }
             Node::Pdf(p) => {
-                let text = self.printed(&crate::pdf::node_text(p));
+                let text = self.printed(&crate::pdf::node_text(p, &self.pdf.objects));
                 view.out.push_str(&text);
             }
             Node::Whatsit(w) => view.out.push_str(&self.whatsit_text(w)),

@@ -260,7 +260,7 @@ const NO_SIZE: Rule = Rule {
 };
 
 /// A whatsit as `\showbox` shows it.
-pub(crate) fn node_text(node: &PdfNode) -> String {
+pub(crate) fn node_text(node: &PdfNode, objects: &[Object]) -> String {
     match node {
         PdfNode::Literal(mode, text) => {
             format!("\\pdfliteral{}{{{text}}}", mode.word())
@@ -278,7 +278,25 @@ pub(crate) fn node_text(node: &PdfNode) -> String {
         PdfNode::Save => "\\pdfsave".to_string(),
         PdfNode::Restore => "\\pdfrestore".to_string(),
         PdfNode::SavePos => "\\pdfsavepos".to_string(),
-        PdfNode::RefObject(n) => format!("\\pdfrefobj{n}"),
+        PdfNode::RefObject(n) => {
+            let at = usize::try_from(*n - 1).ok().and_then(|n| objects.get(n));
+            let Some(Object::Text {
+                attributes,
+                content,
+            }) = at
+            else {
+                return "\\pdfrefobj{\\CLOBBERED.}".to_string();
+            };
+            let stream = attributes.as_ref().map_or(String::new(), |a| {
+                let own = if a.is_empty() {
+                    String::new()
+                } else {
+                    format!(" attr{{{a}}}")
+                };
+                format!("{own} stream")
+            });
+            format!("\\pdfrefobj{stream}{{{content}}}")
+        }
         PdfNode::Form(_, r) => format!("\\pdfrefxform{}", rule_text(r)),
         PdfNode::Image(_, r) => format!("\\pdfrefximage{}", rule_text(r)),
         PdfNode::Annotation(r, text) => format!("\\pdfannot{}{{{text}}}", rule_text(r)),

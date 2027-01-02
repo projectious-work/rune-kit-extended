@@ -218,6 +218,7 @@ impl Machine<'_> {
                     step,
                     auto,
                 });
+                self.bounds_of_font(id);
                 self.optional_space()
             }
             _ => self.copy_font(prim, global),
