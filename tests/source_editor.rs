@@ -8,7 +8,7 @@
 use rune_kit_extended::model::base::{Id, MOST_AIDED, SourceHint, SourceMistake, SourceOption};
 use rune_kit_extended::model::grid::{ColumnSpec, Editor, EntryTable};
 use rune_kit_extended::rune::render::cpu_boot::attach_text;
-use rune_kit_extended::rune::{Cx, El, Env, Key, Mods, Runtime, col};
+use rune_kit_extended::rune::{Cx, El, Env, Ime, Key, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::grid::{EntryEditor, EntryState};
 use rune_kit_extended::view::patterns::{SourceDraft, SourceEditor};
@@ -133,6 +133,50 @@ fn a_word_is_completed_with_the_keys() {
     // One step back is what was typed.
     press_with(&mut rt, Key::Text("z".into()), CTRL);
     assert_eq!(text(&rt), "gr");
+}
+
+/// `EDB-013`: a browser, a phone and an input method give letters without a key.
+#[test]
+fn the_list_stands_at_a_word_typed_without_keys() {
+    let list = |rt: &mut Runtime<App>| {
+        let list = node(rt, "list-box", "Suggestions");
+        [0, 1].map(|i| list["bounds"][i].as_f64().unwrap() as f32)
+    };
+    let mut rt = run("red", true);
+    click(&mut rt, "s/text");
+    press_with(&mut rt, Key::End, CTRL);
+    press(&mut rt, Key::Enter);
+    type_text(&mut rt, "gr");
+    let by_keys = list(&mut rt);
+    // Below the second of two lines, and not at the edge of the field.
+    let [_, y, _, h] = rect(&rt, "input");
+    assert!(
+        by_keys[1] > y + h && by_keys[1] < y + h + 16.0,
+        "{by_keys:?}"
+    );
+    let other = [("red", true), ("red\n", false)];
+    for (text, enter) in other {
+        for settled in [true, false] {
+            let mut rt = run(text, true);
+            click(&mut rt, "s/text");
+            press_with(&mut rt, Key::End, CTRL);
+            if enter && settled {
+                press(&mut rt, Key::Enter);
+            } else if enter {
+                rt.ime(Ime::Commit("\n".into()));
+            }
+            for sign in ["g", "r"] {
+                rt.ime(Ime::Commit(sign.into()));
+                if settled {
+                    settle(&mut rt);
+                }
+            }
+            settle(&mut rt);
+            let found = list(&mut rt);
+            let near = (0..2).all(|i| (found[i] - by_keys[i]).abs() < 2.0);
+            assert!(near, "{text:?} {settled}: {found:?}, not {by_keys:?}");
+        }
+    }
 }
 
 /// `EDB-017`
