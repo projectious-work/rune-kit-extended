@@ -369,7 +369,9 @@ impl<S: 'static> GanttView<S> {
             .fill(kit.c.border_muted);
         let head = col().key(format!("{}/head", state.key)).self_stretch();
         // No room between them, so that the days begin at their names.
+        // The key keeps the focus in the rows when a notice above them comes or goes.
         let both = col()
+            .key(format!("{}/plan", state.key))
             .self_stretch()
             .min_w(0.0)
             .min_h(0.0)
