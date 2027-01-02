@@ -66,6 +66,7 @@ impl Voting {
 
 /// A change of a voting.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum VoteChange {
     /// It begins, and takes the place of the one before.
     Began(Voting),

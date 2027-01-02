@@ -75,6 +75,7 @@ impl Topic {
 
 /// Where the topics of a mind map stand.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MindFlow {
     /// Each topic on the right of the one before it.
     Right,

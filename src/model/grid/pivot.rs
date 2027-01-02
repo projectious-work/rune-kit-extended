@@ -25,6 +25,7 @@ const VERSION: u32 = 1;
 
 /// What a measure shows for the values of the rows behind a cell. Missing values are left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum PivotAggregate {
     /// How many values there are.
     Count,

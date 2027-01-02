@@ -19,6 +19,7 @@ use crate::view::patterns::people::with_presence;
 
 /// What of the editor shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EditorLayout {
     /// Only the source.
     Write,

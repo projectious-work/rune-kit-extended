@@ -12,6 +12,7 @@ use crate::view::tokens::{caption, measures, text_roles};
 
 /// Whether the application can use an access, as the host knows it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AccessState {
     /// The application can use it now.
     Active,
@@ -46,6 +47,26 @@ pub struct Access {
     pub state: AccessState,
     /// Such as since when, or why ending it failed.
     pub detail: Option<String>,
+}
+
+impl Access {
+    /// An access without a detail.
+    pub fn new(
+        id: Id,
+        kind: impl Into<String>,
+        name: impl Into<String>,
+        allows: impl Into<String>,
+        state: AccessState,
+    ) -> Access {
+        Access {
+            id,
+            kind: kind.into(),
+            name: name.into(),
+            allows: allows.into(),
+            state,
+            detail: None,
+        }
+    }
 }
 
 /// The names of the accesses that are active, and their count as a sentence.

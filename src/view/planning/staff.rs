@@ -40,6 +40,7 @@ pub(super) fn hand_of(plan: &Plan, work: &Assignment) -> Option<usize> {
 ///
 /// The identity of a new assignment is free in the plan that the view shows.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct WorkProposal {
     /// Names this proposal in the answer.
     pub number: u64,

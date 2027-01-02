@@ -37,6 +37,7 @@ pub const MOST_GRAMMAR_BYTES: usize = 500_000;
 /// The functions put parts together in the simplest form that means the same: `a, { ",", a }` becomes
 /// one repetition with a comma between.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Syntax {
     /// Nothing at all: a track without a box.
     Nothing,

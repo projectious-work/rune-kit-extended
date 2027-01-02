@@ -6,6 +6,7 @@ use crate::model::base::{Id, ModelError};
 
 /// One step of a user in a [`Tree`].
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TreeChange {
     /// New entries, each with its position among all entries; one beyond the end stands last.
     Add(Vec<(usize, TreeItem)>),

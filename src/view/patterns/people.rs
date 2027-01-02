@@ -365,6 +365,7 @@ pub fn attended(element: El, presence: &Presence, item: &Id, kit: &Kit) -> El {
 
 /// What the user did with the people.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PeopleEvent {
     /// Opened or closed the list.
     Opened(bool),
@@ -396,6 +397,7 @@ pub enum PeopleEvent {
 ///         PeopleEvent::Opened(open) => app.open = open,
 ///         PeopleEvent::Hidden(hidden) => app.presence.set_hidden(hidden),
 ///         PeopleEvent::Chosen(_) => {}
+///         _ => {}
 ///     })
 ///     .build(&Kit::neutral(false), &mut layer);
 /// # Ok::<(), rune_kit_extended::model::base::ModelError>(())
