@@ -2,6 +2,7 @@
 
 mod aid;
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -439,6 +440,7 @@ fn unread(state: &DiagramState, problem: DiagramProblem, kit: &Kit) -> El {
         .child(icon(&glyphs::WARNING, layout.icon.regular).color(kit.c.warning.icon))
         .child(
             text(problem.message(&messages).to_owned())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_base),
         );
@@ -468,7 +470,8 @@ fn source<S: 'static>(state: &DiagramState, kit: &Kit) -> El {
             move |_: &S, at| Cow::Owned(format!("{key}/line/{at}")),
             move |_: &S, at| {
                 let line = lines.get(at).cloned().unwrap_or_default();
-                el().h(height).child(text(line).font(font).color(color))
+                el().h(height)
+                    .child(text(line).readable_by(color).font(font).color(color))
             },
         );
     col()

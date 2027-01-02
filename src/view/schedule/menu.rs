@@ -1,6 +1,7 @@
 //! The menu of an appointment and of a free time, and the question which dates of one that repeats
 //! are meant (`APE-001` to `APE-009`).
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{
     Button, ButtonVariant, DateField, Dialog, Kit, Menu, MenuEntry, MenuItem, context_menu,
@@ -398,6 +399,7 @@ pub(super) fn question<S: 'static>(
         .gap(layout.space.group)
         .child(
             text(own.ask_detail.clone())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_base)
                 .wrap(),

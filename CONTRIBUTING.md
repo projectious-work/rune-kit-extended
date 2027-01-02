@@ -102,7 +102,7 @@ Compare the interface with the last release before you open a pull request that 
 
 ```bash
 cargo install cargo-semver-checks --locked   # once
-cargo semver-checks -p rune-kit-extended --all-features --baseline-rev v0.2.1 --release-type minor
+cargo semver-checks -p rune-kit-extended --all-features --baseline-rev v0.2.2 --release-type minor
 ```
 
 Only one report may stay: `constructible_struct_adds_field` for a struct with `new` or `Default`, the design

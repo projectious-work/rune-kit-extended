@@ -1,5 +1,6 @@
 //! `AccessList` and `AccessSummary`: what the application can reach, and the way to end it.
 
+use crate::view::tokens::Readable;
 use rune::{El, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, glyphs};
 
@@ -309,9 +310,15 @@ impl<'a> AccessSummary<'a> {
             .items_center()
             .gap(space.control)
             .child(sign.build(kit))
-            .child(text(title).font(kit.ty.small).color(kit.c.text_base))
+            .child(
+                text(title)
+                    .readable(kit)
+                    .font(kit.ty.small)
+                    .color(kit.c.text_base),
+            )
             .children((!names.is_empty()).then(|| {
                 text(names)
+                    .readable(kit)
                     .truncate()
                     .shrink()
                     .min_w(0.0)

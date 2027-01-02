@@ -1,5 +1,6 @@
 //! `SpecialChart`: the builder and the layout.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cursor, El, Tx, col, el, row, text};
@@ -489,6 +490,7 @@ impl<S: 'static> SpecialChart<S> {
 
 fn quiet(words: String, kit: &Kit) -> El {
     text(words)
+        .readable(kit)
         .wrap()
         .font(caption(kit))
         .color(kit.c.text_muted)
@@ -509,7 +511,9 @@ fn label(key: String, caption: &Caption, inks: &Inks, kit: &Kit) -> El {
         _ => kit.c.text_base,
     };
     let write = |ink| {
-        let words = text(caption.words.clone()).font(caption.voice.font(kit));
+        let words = text(caption.words.clone())
+            .readable(kit)
+            .font(caption.voice.font(kit));
         words.color(ink).single_line()
     };
     let words = match caption.under {

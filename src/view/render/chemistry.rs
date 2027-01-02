@@ -1,5 +1,6 @@
 //! What formulas and structures need of Rune's drawing interfaces (`chemistry`).
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, LineCap, Shape, StrokeStyle, TextStyle, canvas, col, text};
 
 use crate::model::chemistry::{Ink, Line, MIDDLE, Sketch};
@@ -48,6 +49,7 @@ pub(crate) fn sketched(sketch: Sketch, font: TextStyle, color: impl Fn(Ink) -> C
         let font = style(font, word.size, word.italic);
         let [x, y] = word.at;
         text(word.text)
+            .readable_by(color(word.ink))
             .font(font)
             .color(color(word.ink))
             .single_line()

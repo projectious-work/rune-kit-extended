@@ -4,6 +4,7 @@ use rune::{El, TextStyle, col, text};
 use rune_kit::Kit;
 use rune_kit::headless::{FieldGroup, TextField};
 
+use super::Readable;
 use super::design::caption;
 
 /// Like [`rune_kit::Field`], but help and errors that wrap keep the distance of lines of their text
@@ -20,7 +21,12 @@ impl Labelled {
         let error = self.error.filter(|error| !error.trim().is_empty());
         let style = caption(kit);
         let line = |key: &str, words: String, style: TextStyle| {
-            text(words).key(key).w_full().font(style).wrap()
+            text(words)
+                .readable(kit)
+                .key(key)
+                .w_full()
+                .font(style)
+                .wrap()
         };
         let mut all = FieldGroup::new(col().gap(8.0).w_full().items_start())
             .label_opt(self.label.clone())

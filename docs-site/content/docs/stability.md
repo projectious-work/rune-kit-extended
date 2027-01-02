@@ -8,7 +8,7 @@ icon: shield-check
 From version 1.0.0, your application keeps compiling and keeps reading its stored data
 with every later 1.x version. This page says what that covers and what your code has to do for it.
 
-To move from v0.2.1, follow [Upgrade from v0.2.1](upgrade-from-v0-2-1.md).
+To move from v0.2.1 or v0.2.2, follow [Upgrade from v0.2](upgrade-from-v0-2-1.md).
 
 ## What a version number tells you
 

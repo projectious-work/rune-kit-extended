@@ -1,5 +1,6 @@
 //! The list of the versions.
 
+use crate::view::tokens::Readable;
 use rune::{El, GrowthSpec, Key, KeyEvent, ScrollSpec, Tx, TxHandler, col, row, text};
 use rune_kit::Kit;
 
@@ -60,11 +61,13 @@ pub(super) fn version_row(
     let layout = measures(kit);
     let quiet = |words: &str| {
         text(room.text(words.to_owned()))
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
     };
     let mut lines = col().w_full().min_w(0.0).gap(layout.space.hairline).child(
         text(room.text(version.time.clone()))
+            .readable(kit)
             .font(kit.ty.ui_medium)
             .color(kit.c.text_base)
             .single_line(),

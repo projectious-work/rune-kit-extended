@@ -1,5 +1,6 @@
 //! The parts that both views draw with.
 
+use crate::view::tokens::Readable;
 use rune::{Color, Cursor, Drag, El, Tx, TxHandler, col, el, icon, row, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl,
@@ -45,6 +46,7 @@ pub(super) fn button<S: 'static>(
 /// A line of small text that the element around it says.
 pub(super) fn line(kit: &Kit, value: impl Into<String>) -> El {
     text(effort::name(&value.into()))
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_base)
         .single_line()
@@ -248,6 +250,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
             .child(arrow(1, &own.next, &glyphs::CHEVRON_RIGHT, "next"))
             .children(today);
         let shown = text(effort::name(&bar.shown))
+            .readable(kit)
             .font(roles.style(roles.h5))
             .color(kit.c.text_base)
             .single_line()
@@ -280,6 +283,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
     /// Says that there is more than can be listed.
     pub(super) fn cut(&self, kit: &Kit) -> El {
         text(self.words.own.cut.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .role("status")
@@ -436,6 +440,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
                 .children(buttons.collect::<Vec<_>>())
                 .child(
                     text(said.unwrap_or_default())
+                        .readable(kit)
                         .font(caption(kit))
                         .color(kit.c.text_muted)
                         .wrap()
@@ -491,6 +496,7 @@ impl<S: 'static, T: Planner> Link<S, T> {
             .key(format!("{}/notice/dismiss", state.key()));
         let layout = measures(kit);
         let words = text(said.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.danger.fg)
             .wrap()

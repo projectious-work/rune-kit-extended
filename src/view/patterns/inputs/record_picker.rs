@@ -1,6 +1,7 @@
 //! `RecordPicker`: a list with columns that opens, to choose a record by several of its values
 //! (`record-picker`).
 
+use crate::view::tokens::Readable;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -483,6 +484,7 @@ impl<'a> RecordPicker<'a> {
         let count = count.unwrap_or_else(|| fill(&texts.record_count, &counts));
         body.child(
             text(count)
+                .readable(kit)
                 .key(format!("{}/count", parts.key))
                 .role("status")
                 .font(caption(kit))
@@ -514,6 +516,7 @@ impl<'a> RecordPicker<'a> {
             });
         if found.is_empty() {
             let none = text(texts.record_none.clone())
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(kit.c.text_muted);
             return list
@@ -605,6 +608,7 @@ fn mark(kit: &Kit, chosen: bool) -> El {
 fn headings(kit: &Kit, list: &RecordList) -> El {
     let cells = list.columns().iter().map(|column| {
         let name = text(effort::name(&column.label))
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .truncate();
@@ -640,9 +644,12 @@ fn record_line(kit: &Kit, list: &RecordList, record: &Record, marks: Marks, line
     let mut out = line_frame(kit);
     if line.stacked {
         let name = text(effort::name(record.name()))
+            .readable(kit)
             .font(kit.ty.body)
             .color(strong);
-        let more = text(effort::name(&details)).font(kit.ty.small);
+        let more = text(effort::name(&details))
+            .readable(kit)
+            .font(kit.ty.small);
         out = out.child(
             col()
                 .grow(1.0)
@@ -654,6 +661,7 @@ fn record_line(kit: &Kit, list: &RecordList, record: &Record, marks: Marks, line
         for (at, (column, value)) in list.columns().iter().zip(&record.values).enumerate() {
             let ink = if at == 0 { strong } else { plain };
             let value = text(effort::name(value))
+                .readable(kit)
                 .font(kit.ty.body)
                 .color(ink)
                 .truncate();

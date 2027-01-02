@@ -1,6 +1,7 @@
 //! The legend: what the shapes mean, and the color scale of a heatmap with its ends
 //! (`STA-032`, `STA-042`).
 
+use crate::view::tokens::Readable;
 use rune::{El, el, row, text};
 use rune_kit::Kit;
 
@@ -21,6 +22,7 @@ const RAMP: usize = 9;
 
 fn label(kit: &Kit, words: String) -> El {
     text(words)
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()

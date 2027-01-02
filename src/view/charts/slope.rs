@@ -1,6 +1,7 @@
 //! The slope chart: how each of many things went from one time to another (`PTC-030` to
 //! `PTC-036`).
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -452,7 +453,13 @@ impl SlopeState {
             };
             holder.absolute(x, down).child(label)
         };
-        let words = |t: String, color| text(t).font(caption(kit)).color(color).single_line();
+        let words = |t: String, color| {
+            text(t)
+                .readable(kit)
+                .font(caption(kit))
+                .color(color)
+                .single_line()
+        };
         let head = words(shortened(kit, &self.times[end], wide), kit.c.text_base);
         let mut out = vec![boxed(0.0, head)];
         for (&place, down) in shown.iter().zip(places) {

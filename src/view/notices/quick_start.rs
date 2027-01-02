@@ -1,6 +1,7 @@
 //! `QuickStart`: the first tasks in an application, as a list that the user works through
 //! (`guided-tours`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Tx, col, icon, row, text};
@@ -127,6 +128,7 @@ impl<'a, S: 'static> QuickStart<'a, S> {
         }
         let end = first.is_none().then(|| {
             text(messages.all_done.clone())
+                .readable(kit)
                 .key(format!("{}/all-done", self.key))
                 .role("status")
                 .font(kit.ty.body)
@@ -176,6 +178,7 @@ impl<'a, S: 'static> QuickStart<'a, S> {
             hide
         };
         let title = text(self.title.clone())
+            .readable(kit)
             .role("heading")
             .font(roles.style(roles.h5))
             .color(kit.c.text_base)
@@ -234,7 +237,14 @@ impl<'a, S: 'static> QuickStart<'a, S> {
                 .press_on_return(true)
                 .label_with({
                     let label = task.action.clone();
-                    move |font, ink| text(label).font(font).color(ink).truncate().min_w(0.0)
+                    move |font, ink| {
+                        text(label)
+                            .readable_by(ink)
+                            .font(font)
+                            .color(ink)
+                            .truncate()
+                            .min_w(0.0)
+                    }
                 });
             let begun = QuickStartEvent::Begun(task.id.clone());
             pressed(button, self.report.clone(), begun)

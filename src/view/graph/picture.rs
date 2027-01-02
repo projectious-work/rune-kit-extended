@@ -1,5 +1,6 @@
 //! The elements of a graph: nodes, lines with their arrows, and the words for them.
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeSet;
 
 use rune::{Color, El, Icon, OpticalSize, TextStyle, TxHandler, col, el, icon, row, text};
@@ -248,12 +249,16 @@ fn node(p: &Picture<'_>, look: &Look, texts: &Texts, at: usize) -> El {
                 .child(icon(&glyphs::WARNING, layout.icon.small * p.scale).color(tokens.error));
         }
         if texts.names.contains(&at) {
-            let name = text(effort::name(node.name())).font(p.letters(p.kit.ty.ui_medium));
+            let name = text(effort::name(node.name()))
+                .readable(p.kit)
+                .font(p.letters(p.kit.ty.ui_medium));
             first = first.child(name.color(tokens.node_text).truncate().min_w(0.0));
         }
         body = body.child(first);
         if let Some(detail) = node.second_line().filter(|_| texts.details.contains(&at)) {
-            let detail = text(effort::name(detail)).font(p.letters(caption(p.kit)));
+            let detail = text(effort::name(detail))
+                .readable(p.kit)
+                .font(p.letters(caption(p.kit)));
             body = body.child(detail.color(p.kit.c.text_muted).truncate().min_w(0.0));
         }
     }
@@ -455,7 +460,9 @@ fn chip(
                 sign.child(icon(&glyphs::WARNING, layout.icon.small * p.scale).color(tokens.error));
         }
         if let Some(name) = name {
-            let name = text(effort::name(name)).font(p.letters(caption(p.kit)));
+            let name = text(effort::name(name))
+                .readable(p.kit)
+                .font(p.letters(caption(p.kit)));
             sign = sign.child(name.color(tokens.edge_label).truncate().min_w(0.0));
         }
         body = body.child(sign);

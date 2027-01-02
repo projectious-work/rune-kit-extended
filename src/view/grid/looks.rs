@@ -1,6 +1,7 @@
 //! The colors, bars and marks of cells, the columns that belong together and the pinned rows
 //! (`grid-formats`).
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeMap;
 
 use rune::{Align, Color, El, TextStyle, col, el, icon, row, text};
@@ -247,6 +248,7 @@ pub(super) fn head(
     let half = height / 2.0;
     let quiet = |words: &str| {
         text(words.to_owned())
+            .readable(kit)
             .font(caption(kit))
             .color(tokens.header_text)
             .single_line()

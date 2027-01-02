@@ -1,6 +1,7 @@
 //! What the editor of a text and that of a table have in common: a name with buttons, and a line that
 //! says whether what is written can be drawn.
 
+use crate::view::tokens::Readable;
 use rune::{El, Icon, TxHandler, col, row, text as words};
 use rune_kit::{IconButton, IconButtonVariant, Kit};
 
@@ -28,6 +29,7 @@ pub(in crate::view) fn head(
 ) -> El {
     let layout = measures(kit);
     let name = words(label.to_owned())
+        .readable(kit)
         .font(kit.ty.ui_medium)
         .color(kit.c.text_strong)
         .grow(1.0)
@@ -100,6 +102,7 @@ pub(in crate::view) fn line(key: &str, line: String, wrong: bool, kit: &Kit) -> 
     };
     col().self_stretch().child(
         words(line.clone())
+            .readable(kit)
             .font(caption(kit))
             .color(color)
             .wrap()

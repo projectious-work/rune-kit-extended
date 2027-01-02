@@ -1,5 +1,6 @@
 //! `SignaturePad`: a place to sign by hand, or by name (`special-inputs`).
 
+use crate::view::tokens::Readable;
 use std::fmt;
 use std::rc::Rc;
 
@@ -310,6 +311,7 @@ impl<'a> SignaturePad<'a> {
                     .py(layout.space.hairline)
                     .children(empty.then(|| {
                         text(texts.signature_hint.clone())
+                            .readable(kit)
                             .font(kit.ty.small)
                             .color(kit.c.text_muted)
                     })),

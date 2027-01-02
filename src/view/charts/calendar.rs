@@ -1,6 +1,7 @@
 //! The calendar heatmap: one value per day over months and years, a column for each week
 //! (`calendar-heatmap`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Key, Tx, el, row, text};
@@ -286,6 +287,7 @@ fn month(messages: &Messages, month: i8) -> String {
 
 fn label(kit: &Kit, words: String) -> El {
     text(words)
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()

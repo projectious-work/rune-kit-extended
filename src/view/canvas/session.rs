@@ -1,6 +1,7 @@
 //! What people do together beside drawing: the panel with the timer, the voting and hidden writing, and
 //! the line above the drawing that says how it stands.
 
+use crate::view::tokens::Readable;
 use std::borrow::Cow;
 
 use rune::{El, Icon, LiveRegion, Tx, col, el, icon, row, text};
@@ -319,6 +320,7 @@ fn part(sign: &'static Icon, words: String, strong: bool, kit: &Kit) -> El {
         .child(icon(sign, layout.icon.small).color(ink))
         .child(
             text(words)
+                .readable(kit)
                 .font(kit.ty.ui_medium.features(DIGITS))
                 .color(ink)
                 .single_line(),
@@ -352,6 +354,7 @@ pub(super) fn strip<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) 
     let line = row()
         .key(format!("{}/session-line", link.key))
         .role("button")
+        .selection_enabled(false)
         .label(format!("{}: {}", messages.session, said.join(", ")))
         .expanded(state.panel_is_open(CanvasPanel::Session))
         .focusable(true)
@@ -391,6 +394,7 @@ pub(super) fn strip<S: 'static>(link: &Link<S>, state: &CanvasState, kit: &Kit) 
 pub(super) fn section(name: &str, parts: Vec<El>, kit: &Kit) -> El {
     let layout = measures(kit);
     let heading = text(name.to_owned())
+        .readable(kit)
         .role("heading")
         .font(kit.ty.ui_medium)
         .color(kit.c.text_base);
@@ -406,6 +410,7 @@ pub(super) fn section(name: &str, parts: Vec<El>, kit: &Kit) -> El {
 /// Words that go on below.
 pub(super) fn words(words: impl Into<String>, kit: &Kit) -> El {
     text(words.into())
+        .readable(kit)
         .font(kit.ty.ui)
         .color(kit.c.text_base)
         .wrap()
@@ -415,6 +420,7 @@ pub(super) fn words(words: impl Into<String>, kit: &Kit) -> El {
 /// Words that matter less.
 pub(super) fn quiet(words: impl Into<String>, kit: &Kit) -> El {
     text(words.into())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .wrap()
@@ -458,6 +464,7 @@ pub(super) fn person_line(name: String, number: String, kit: &Kit) -> El {
         .gap(measures(kit).space.related)
         .child(
             text(name)
+                .readable(kit)
                 .font(kit.ty.ui)
                 .color(kit.c.text_base)
                 .truncate()
@@ -465,6 +472,7 @@ pub(super) fn person_line(name: String, number: String, kit: &Kit) -> El {
         )
         .child(
             text(number)
+                .readable(kit)
                 .font(kit.ty.ui)
                 .color(kit.c.text_muted)
                 .single_line(),

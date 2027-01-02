@@ -1,6 +1,6 @@
 ---
-title: Upgrade from v0.2.1
-description: "What to change in an application that used version 0.2.1, and how to go back."
+title: Upgrade from v0.2
+description: "What to change in an application that used version 0.2.1 or 0.2.2, and how to go back."
 weight: 17
 icon: arrow-up
 ---
@@ -8,7 +8,7 @@ icon: arrow-up
 Most applications need a new version number and a few lines in `match` expressions. As a trial, the gallery of v0.2.1 was built
 with this version: 16 lines in 12 files had to change, and the compiler named every place.
 
-The Rune revision, the Rust version and the names of the Cargo features stay the same.
+Versions 0.2.1 and 0.2.2 have the same interface, so this page is for both. The Rune revision, the Rust version and the names of the Cargo features stay the same.
 
 ## Steps
 
@@ -113,5 +113,5 @@ The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/
 ## Going back
 
 Set the old tag again. Dashboards that the new version stored can still be read, and pivot tables too unless a filter in them is
-`IsNot` or `NotContains`. Table arrangements cannot: they now have version 2, and v0.2.1 refuses them with `unsupported_version 2`. Use the copies from step 1, or let users arrange
+`IsNot` or `NotContains`. Table arrangements cannot: they now have version 2, and v0.2 refuses them with `unsupported_version 2`. Use the copies from step 1, or let users arrange
 their tables again. The rows themselves are not affected.

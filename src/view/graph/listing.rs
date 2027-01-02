@@ -1,5 +1,6 @@
 //! The pages of the lists below networks and topologies.
 
+use crate::view::tokens::Readable;
 use rune::{El, TxHandler, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
@@ -84,5 +85,8 @@ pub(super) fn columns(entries: Vec<El>, touches: f32, room: f32, kit: &Kit) -> E
 
 /// A quiet small text.
 pub(super) fn quiet(words: String, kit: &Kit) -> El {
-    text(words).font(caption(kit)).color(kit.c.text_muted)
+    text(words)
+        .readable(kit)
+        .font(caption(kit))
+        .color(kit.c.text_muted)
 }

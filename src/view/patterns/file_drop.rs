@@ -2,6 +2,7 @@
 //! (`advanced-inputs`). It opens and reads no file (`RKA-055`): it hands Rune's handles to the
 //! host.
 
+use crate::view::tokens::Readable;
 use std::fmt;
 use std::rc::Rc;
 
@@ -272,12 +273,22 @@ impl<'a> FileDrop<'a> {
             .radius(layout.shape.panel)
             .fill(kit.c.bg_base)
             .border(layout.shape.line, kit.c.border_base)
-            .child(text(said.clone()).font(kit.ty.body).color(kit.c.text_base))
+            .child(
+                text(said.clone())
+                    .readable(kit)
+                    .font(kit.ty.body)
+                    .color(kit.c.text_base),
+            )
             .child(button.build(kit).key(format!("{key}/browse")));
         if !self.rules.extensions.is_empty() {
             let endings = self.rules.extensions.join(", ");
             let endings = fill(&messages.file_endings, &[("endings", &endings)]);
-            zone = zone.child(text(endings).font(kit.ty.small).color(kit.c.text_muted));
+            zone = zone.child(
+                text(endings)
+                    .readable(kit)
+                    .font(kit.ty.small)
+                    .color(kit.c.text_muted),
+            );
         }
         if over {
             // The edge and the text change, not the color alone.

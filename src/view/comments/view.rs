@@ -1,5 +1,6 @@
 //! The column with the conversations.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, ScrollSpec, Tx, TxHandler, col, text};
@@ -307,6 +308,7 @@ impl<S: 'static> Comments<S> {
                 CommentFilter::All => &messages.none,
             };
             text(words.clone())
+                .readable(kit)
                 .key(format!("{}/empty", state.key))
                 .role("status")
                 .label(words.clone())
@@ -381,6 +383,7 @@ impl<S: 'static> Comments<S> {
             .gap(layout.space.related)
             .children(self.titled.then(|| {
                 text(messages.title.clone())
+                    .readable(kit)
                     .role("heading")
                     .label(messages.title.clone())
                     .font(roles.style(roles.h3))

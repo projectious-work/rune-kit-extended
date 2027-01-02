@@ -1,5 +1,6 @@
 //! `ImageCompare`: two images over each other with a divider to move (`media-views`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Cursor, Drag, El, Phase, PixelsWrap, Tx, col, el, icon, row, text};
@@ -130,6 +131,13 @@ fn name(item: &MediaItem) -> &str {
     item.caption.as_deref().unwrap_or(&item.alt)
 }
 
+fn quiet(words: &str, kit: &Kit) -> El {
+    text(words.to_owned())
+        .readable(kit)
+        .font(caption(kit))
+        .color(kit.c.text_muted)
+}
+
 /// Both images with the divider, a slider to assistive technology; `None` while one is missing.
 fn place(
     key: &str,
@@ -208,12 +216,6 @@ fn place(
         .child(cut(before, 0.0, left))
         .child(divider)
         .child(handle);
-    let side = |words: &str| {
-        text(words.to_owned())
-            .font(caption(kit))
-            .color(kit.c.text_muted)
-            .min_w(0.0)
-    };
     let mut whole = col()
         .key(key.to_owned())
         .w_full()
@@ -224,15 +226,13 @@ fn place(
                 .w_full()
                 .justify_between()
                 .gap(layout.space.group)
-                .children(names.map(side)),
+                .children(names.map(|name| quiet(name, kit).min_w(0.0))),
         );
     if (ratio / other - 1.0).abs() > SAME {
         whole = whole.child(
-            text(messages.compare_sizes.clone())
+            quiet(&messages.compare_sizes, kit)
                 .key(format!("{key}/sizes"))
                 .role("status")
-                .font(caption(kit))
-                .color(kit.c.text_muted)
                 .wrap()
                 .self_stretch(),
         );
