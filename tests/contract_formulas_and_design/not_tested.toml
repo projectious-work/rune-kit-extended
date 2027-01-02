@@ -1,0 +1,16 @@
+# Requirements of this package without a contract test, each with its reason (SDD-035).
+
+["math-typesetting@v1"]
+MTH-005 = "the contract asks for an inspection: the fonts are compared with the originals byte for byte, and no public item gives their bytes"
+
+["notation-source@v1"]
+NTS-014 = "the contract asks for a demonstration at a width of 360 points"
+NTS-030 = "the contract asks for an inspection of the words of every mistake"
+
+["token-contract-and-stories@v3"]
+TCS-002 = "a test sees the one set of features that it is built with; the contract proves it with builds of the feature matrix"
+TCS-008 = "the contract asks for an inspection of the source text"
+
+["color-themes@v2"]
+CTH-002 = "a test that is built with the feature cannot see a program without it; the contract proves it with the feature matrix and a search in the program"
+CTH-019 = "the contract asks for an inspection of the documentation"
