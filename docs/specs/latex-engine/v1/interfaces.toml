@@ -1,0 +1,181 @@
+# Interface catalog of latex-engine (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+
+# The package rune-kit-extended-tex. The crate hands it on as `model::typeset::engine`.
+[engine]
+package = "rune-kit-extended-tex"
+run = "run(host: &mut dyn Host, job: &Job) -> Outcome"
+
+[engine.job]
+type = "Job<'a>: Clone, Copy, Debug, non-exhaustive"
+new = "Job::new(source: &[u8]) -> Job"
+source = "&[u8]: the text of the document"
+name = "&str, default `texput`: what \\jobname gives"
+clock = "Clock { year, month, day, minutes }, all i32, default 1970, 1, 1, 0"
+limits = "Limits, default see limits"
+bytes = "bool, default false"
+format = "Option<&[u8]>, default None"
+
+[engine.host]
+trait = "Host"
+read = "fn read(&mut self, name: &str) -> Option<Vec<u8>>"
+size = "fn size(&mut self, name: &str) -> Option<u64>, with a default that reads the file"
+write = "fn write(&mut self, name: &str, content: &[u8]): empty when the file is opened, then with all of it when it is closed"
+goes_on = "fn goes_on(&mut self) -> bool, default true"
+
+[engine.outcome]
+type = "Outcome: Clone, Debug, PartialEq, non-exhaustive"
+fields = ["log: String", "errors: Vec<String>", "drawing: Drawing", "missing: Vec<String>", "format: Option<Vec<u8>>", "stop: Stop"]
+
+[engine.stop]
+type = "Stop: Clone, Debug, PartialEq, Eq, Error, non-exhaustive"
+End = "the document came to \\end or \\dump"
+NoEnd = "the text ended without \\end"
+Limit = "(&'static str): a key of limits.names or fixed_limits"
+Host = "Host::goes_on answered false"
+Format = "the stored state cannot be used"
+Fatal = "(String): a mistake that cannot be repaired, or as many as errors_most"
+errors_most = 100
+
+# All fields of Job, Limits, Outcome and the drawing types are `pub`. Of a type that is non-exhaustive, take the value from `new` or
+# `default` and set its fields; the drawing types and Clock can be written out.
+[limits]
+type = "Limits: Clone, Copy, Debug, PartialEq, Eq, Default, non-exhaustive"
+steps = "u64, default 500_000_000: tokens read; the work for paragraphs and drawings counts too"
+depth = "usize, default 10_000"
+nested = "usize, default 400"
+list = "usize, default 5_000_000"
+memory = "usize, default 1 GiB: bytes of all lists at a time, roughly; the program can need up to three times as much"
+output = "usize, default 64 MiB"
+
+# Name in Stop::Limit = what may not become larger than the field.
+[limits.names]
+"steps" = "steps, and at most 200_000_000 pairs of breaks in one paragraph"
+"memory" = "memory"
+"output" = "output: the log and all written files together"
+"the length of a list" = "list: tokens of one list"
+"the length of a name" = "list: bytes of one name between \\csname and \\endcsname"
+"files in each other" = "depth: what is being read at a time, when one more file comes"
+"lists in each other" = "depth: what is being read at a time, when one more macro or list comes; also boxes that are being made"
+"conditions in each other" = "depth"
+"expansions in each other" = "nested"
+"values in each other" = "nested"
+"brackets in each other" = "nested: brackets in \\numexpr and the like"
+"drawings" = "a tenth of steps as pieces of work, where an item takes 20; and list: steps of all pages. The name stands only if the run came to its end"
+
+[fixed_limits]
+"groups in each other" = 65_535
+"boxes in each other" = 1_000
+"formulas in each other" = 60
+"fonts" = 9_000
+"columns in one cell" = 255
+"parameters of a font" = 1_048_576
+"patterns" = 4_000_000
+
+[stack]
+optimized = "2 MB"
+otherwise = "16 MB"
+holds_for = "the defaults of limits"
+
+[cut]
+cut_most = 1_500_000_000
+piece = "one comparison of two edges, or what takes as long"
+
+[log]
+left_out = ["the lines about the program, its version, the name of the document and its output file, and the brackets around the document", "the help texts after a mistake", "the place after \\show, \\showthe, \\showbox and \\showlists", "what the traces under left_out would write"]
+files = "a file that is read stands as ( with the name that the host answered, without ./ before it, and ) at its end"
+compare = "without empty lines and without spaces at the ends of lines, as in fixtures/mistake.log"
+
+[engine.drawing]
+module = "drawing"
+Drawing = "pages: Vec<Page>, fonts: Vec<Face>, pictures: Vec<Picture>, places: BTreeMap<String, Place>, outline: Vec<Entry>"
+Page = "width, height: f64, items: Vec<Item>, clips: Vec<Clip>, masks: Vec<Mask>, groups: Vec<Group>, links: Vec<Link>"
+Item = "shape: Figure, paint: Paint, alpha: f32, clip, mask, group: Option<usize> into the lists of the page, mixing: Mixing"
+Figure = "Letter { font: usize, code: u16, at: Transform }, Fill { path: Path, even_odd: bool }, Stroke { path: Path, pen: Pen }, Picture { picture: usize, at: Transform }"
+Paint = "Color([f32; 3]), Shading(Arc<Shading>)"
+Shading = "from, to: Point, circles: Option<[f64; 2]>, stops: Vec<(f64, [f32; 3])>, extend: [bool; 2], at: Transform"
+Pen = "width: f64, cap: u8, join: u8, miter: f64, dashes: Vec<f64>, offset: f64"
+Clip = "path: Path, even_odd: bool, within: Option<usize>"
+Mask = "items: Vec<Item>, by_light: bool"
+Group = "alpha: f32, mask: Option<usize>, mixing: Mixing, within: Option<usize>"
+Mixing = ["Normal", "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn", "HardLight", "SoftLight", "Difference", "Exclusion", "Hue", "Saturation", "Color", "Luminosity"]
+Link = "area: [f64; 4] as left, top, right, bottom, target: Target, border: Option<Border>"
+Border = "width: f64, color: [f32; 3], dashes: Vec<f64>"
+Target = "Page(i32) from 1, Place(String), Address(String), Other(String)"
+Place = "page: usize from 0, at: Point"
+Entry = "title: String, target: Target, level: usize from 0"
+Face = "name: String, glyphs: BTreeMap<u16, Glyph>"
+Glyph = "outline: Path with the size of the font as 1 and y upwards, text: String (empty if unknown), width: f64 in the same size; without outlines the outline is empty and the width 0"
+Picture = "name: String, content: Arc<[u8]>"
+Path = "Vec<Segment>; Segment = Move(Point), Line(Point), Curve(Point, Point, Point), Close; Point = [f64; 2]"
+picture_square = "Figure::Picture fills the square from 0 to 1 with y upwards, which `at` brings to the page"
+pen_numbers = "cap 0 cut, 1 round, 2 square; join 0 sharp, 1 round, 2 cut, as in PDF; the lengths of a pen are those on the page"
+place_names = "a place with a number n has the name #n"
+Transform = "Transform([a, b, c, d, e, f]): x' = a x + c y + e, y' = b x + d y + f; SAME, moved, then, apply, inverse, scale"
+
+# In the crate, with the feature `latex-engine`.
+[model_typeset]
+path = "rune_kit_extended::model::typeset"
+feature = "latex-engine"
+engine = "the package, handed on"
+Sheet = "Sheet::all(&Drawing) -> Vec<Sheet>; width(), height() -> f64; lines() -> &[SheetLine]; links() -> &[Link]; text() -> String"
+SheetLine = "text: String, area: [f64; 4]"
+
+[view_typeset]
+path = "rune_kit_extended::view::typeset"
+feature = "latex-engine"
+new = "SheetView::new(&Sheet)"
+scale = "scale(f32), default 1.0; a value outside 0.01 to 100 becomes the nearest of these, and NaN becomes 1.0"
+label = "label(impl Into<String>): the name for assistive technology; none without it"
+pictures = "pictures(impl Fn(&Arc<[u8]>) -> Option<Pixels> + 'static)"
+on_link = "on_link<S>(impl Fn(&mut S, &Target, &mut Tx) + 'static)"
+build = "build(key: impl Into<String>, kit: &Kit) -> El"
+elements = ["key: role document, as large as the page at its scale", "key/link/<n>: role link, from 0, only with on_link; its name is the number of the page, the name of the place, the address, or the other text"]
+
+[view_viewers]
+feature = "viewers"
+drawn = "PageContent::drawn(text: impl Into<String>, draw: impl Fn(String, f32, &Kit) -> El + 'static) -> PageContent"
+text = "what the page says, for search and assistive technology"
+draw = "gets a key, the size as a share of the page's own one, and the kit, and gives the element; the size of the page comes from the provider, as for pictures"
+
+[files]
+metrics = "<font>.tfm"
+list_of_fonts = "pdftex.map"
+outlines = "the .pfb file that the list names"
+encodings = "the .enc file that the list names"
+virtual = "<font>.vf"
+meanings = "glyphtounicode.tex"
+latex = "the files of a LaTeX distribution; the engine contains none of them"
+
+[stand_in]
+fonts = "ec<kind><size> and tc<kind><size>, with a size of four digits, such as ecrm1000 and tcrm1000"
+kinds = ["rm", "bx", "ti", "sl", "ss", "si", "tt", "rb", "bi", "bl", "cc", "xc", "sc", "oc", "dh", "sx", "so", "it", "st", "tc", "vt", "ui"]
+by = "the font of Latin Modern with the same shape and the nearest size, such as ec-lmr10 for ecrm1095"
+
+[differs]
+signs = "without Job::bytes the input is UTF-8, and the log shows signs beyond ASCII as they are"
+formulas = "may lie at most 60 deep in each other"
+banner = "\\pdftexbanner names this engine"
+random = "\\pdfuniformdeviate and \\pdfnormaldeviate give numbers of the same kind, but other ones than the original for the same seed"
+reading = "nobody can answer: \\read from the keyboard ends the run"
+spot_colors = "become red, green and blue with the function that the document gives for them"
+cmyk = "the mean of the colours of inks, each weighted with the share of paper that has it, times 1 - black: paper 255 255 255, cyan 0 174 239, magenta 236 0 140, cyan and magenta 46 49 146, yellow 255 242 0, cyan and yellow 0 166 81, magenta and yellow 237 28 36, all three 54 54 57"
+time = "\\pdfelapsedtime is 0; \\pdffilemoddate is the time of Job::clock for a file that is there"
+files = "a run goes on without outlines and pictures that are missing, where the original ends"
+mistakes = "the count of mistakes does not begin again with each paragraph"
+dump = "\\dump works also in a job with a stored state"
+mixing = "in Rune: calculated for areas of one colour on areas below; a shading, a picture, and what lies on a picture show their own colour with a part of what lies below"
+masks_on_pictures = "in Rune: a picture under a mask shows alike everywhere, as much as its middle"
+pictures_cut = "in Rune: a picture is cut by the rectangle around what cuts it"
+
+[left_out]
+commands = ["the commands of LuaTeX and XeTeX", "\\TeXXeTstate and writing from right to left", "\\lastlinefit", "\\savinghyphcodes", "\\showgroups", "\\showifs", "\\tracingparagraphs and the other traces apart from \\tracingcommands, \\tracingonline and \\tracingoutput", "\\vadjust pre", "\\write18"]
+fonts = ["fonts that exist only as programs of METAFONT; they are named in Outcome::missing"]
+pdf_files = ["encrypted files", "pictures packed with JPEG 2000, CCITT or JBIG2", "the ready character maps for Chinese, Japanese and Korean", "/TR and /BC of masks", "annotations apart from links"]
+result = ["writing a PDF file"]
+
+[compared]
+documents = "1,468 documents from the documentation of TeX Live 2023"
+pictures = "821 PDF files, compared by eye as images with pdftoppm"
+packages = ["amsmath", "graphicx", "xcolor", "hyperref", "TikZ", "pgfplots", "beamer", "microtype", "fontenc", "babel", "biblatex", "listings", "siunitx", "tcolorbox", "booktabs", "acmart", "KOMA-Script", "memoir"]

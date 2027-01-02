@@ -1,0 +1,70 @@
+R: 123-25551197377
+R: 120mcmxciv13
+R: -54
+R: -2147483648
+! Number too big.
+R: 2147483647
+! Arithmetic overflow.
+! Arithmetic overflow.
+R: -54
+R: 1.0pt,65536
+R: 72.26999pt,4736286
+R: 42.67912pt,2797019
+R: -6.40186pt,-419552
+R: 3.01125pt,197345
+R: 12.0pt,786432
+R: 1.07pt,70124
+R: 12.8401pt,841489
+R: 0.18837pt,12345
+R: 0.1pt,6554
+R: 0.33333pt,21845
+R: 1.06697pt,69925
+R: 12.80373pt,839105
+R: 1.0pt,65536
+R: 2.0pt,131072
+R: 1.0pt,65536
+R: -1.0pt,-65536
+R: 0.0025pt,164
+! Dimension too large.
+R: 16383.99998pt,1073741823
+! Dimension too large.
+R: 16383.99998pt,1073741823
+R: 16383.99998pt,1073741823
+! Illegal unit of measure (pt inserted).
+R: 1.0pt,65536
+R: -16383.99998pt,-1073741823
+! Dimension too large.
+R: 16383.99998pt,1073741823
+! Incompatible magnification (2000);
+R: 72.26999pt,4736286
+R: 1.0pt plus 2.0pt minus 3.0pt
+R: 1.0pt plus 1.0fil
+R: 0.0pt plus -1.5fill minus 2.0filll
+! Illegal unit of measure (pt inserted).
+R: 0.0pt minus 1.0pt
+R: 0.0pt minus -1.0pt
+R: 0.0pt minus -1.0pt
+! Illegal unit of measure (replaced by filll).
+! Illegal unit of measure (replaced by filll).
+R: 72.26999pt plus 1.0filll
+R: 3.0mu plus 1.0mu minus 2.0fil
+! Illegal unit of measure (mu inserted).
+R: 3.0mu
+! Incompatible glue units.
+! Illegal unit of measure (pt inserted).
+R: 6.0pt plus 1.5fil75.26999pt
+R: 11.0pt plus 1.5fil minus 3.0pt
+R: 20000.0pt
+R: 99,99,0.00151pt,0.00151pt plus 0.00151pt,xy,\count17,\toks5,\muskip6
+R: 65,28963,\char"41,\mathchar"7123,65
+! Bad character code (-1).
+! Bad mathchar (32768).
+! Bad register code (32768).
+! Invalid code (16), should be in the range 0..15.
+! Invalid code (-1), should be in the range 0..15.
+R: 11,97,65,999,1000,28993,28721,43,0,-1
+! Missing number, treated as zero.
+! Missing number, treated as zero.
+! Missing number, treated as zero.
+! Missing { inserted.
+! File ended while scanning text of \toks.

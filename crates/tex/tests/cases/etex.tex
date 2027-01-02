@@ -1,0 +1,17 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\~=13 \newlinechar=10
+\def\R{\immediate\write-1}
+\def\N#1{\R{R: \the\numexpr#1\relax}}
+\N{1+2*3}\N{(1+2)*3}\N{7/2}\N{-7/2}\N{8/3}\N{-8/3}\N{2147483647*2/4}\N{10-3-2}\N{2*3/4*5}\N{((2))}\N{1+(2-(3+4))*-2}\N{1/0}\N{2147483647+1}\N{5/2*2}\N{1 + 2 - 3}
+\R{R: \the\dimexpr 1pt*3/2+2pt\relax,\the\dimexpr(1in+1cm)/3\relax,\the\glueexpr 1pt plus 1fil+2pt plus 3pt minus 1pt\relax,\the\muexpr 1mu*3\relax}
+\R{R: \number\numexpr 3*(2+1\relax,\the\glueexpr(1pt plus 2pt minus 3fil)*3/2\relax}
+\skip0=1pt plus 2fil minus 3pt \R{R: \the\gluestretch\skip0,\the\glueshrink\skip0,\the\gluestretchorder\skip0,\the\glueshrinkorder\skip0,\the\gluetomu\skip0,\the\mutoglue 3mu plus 1mu}
+\def\x{y}\edef\z{\unexpanded{\x#}\x}\R{R: \meaning\z}\R{R: \detokenize{a\x b #1 \foo~ {}}}
+\edef\z{\detokenize{ a\b}}\R{R: \meaning\z}
+\R{R: \expanded{a\x\noexpand\x}b}\R{R: \pdfstrcmp{a}{b}\pdfstrcmp{b}{a}\pdfstrcmp{\x}{y}}
+\scantokens{\R{R: scanned \x}}\catcode`|=0 \scantokens{|R{R: again}}
+\everyeof{\noexpand}\edef\z{\scantokens{abc\x}}\R{R: \meaning\z}\everyeof{}
+\protected\def\p{q}\edef\z{\p}\R{R: \meaning\z}\R{R: \p|\expandafter\string\p}
+\R{R: \the\eTeXversion\eTeXrevision,\the\currentgrouplevel,\the\currentgrouptype}{\begingroup\R{R: \the\currentgrouplevel,\the\currentgrouptype}\endgroup\R{R: \the\currentgrouptype}}
+\unless\ifcase\fi \unless\relax
+\count32767=5 \R{R: \the\count32767}\skip5000=1pt \R{R: \the\skip5000}
+\end

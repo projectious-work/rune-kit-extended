@@ -78,6 +78,8 @@ mod still;
 mod surface;
 #[cfg(any(feature = "node-editor", feature = "planning"))]
 mod tip;
+#[cfg(feature = "latex-engine")]
+mod typeset;
 #[cfg(feature = "charts-core")]
 mod whole;
 #[cfg(any(feature = "charts-core", feature = "planning", feature = "print"))]
@@ -157,6 +159,8 @@ pub use surface::{LabelPlace, PlotSurface};
 pub(crate) use surface::{right_room, top_room};
 #[cfg(feature = "node-editor")]
 pub(crate) use tip::before_tip;
+#[cfg(feature = "latex-engine")]
+pub(crate) use typeset::{sheet_drawing, sheet_words};
 #[cfg(feature = "charts-statistical")]
 pub(crate) use whole::fills;
 #[cfg(feature = "charts-core")]

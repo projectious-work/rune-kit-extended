@@ -1,0 +1,773 @@
+### math mode entered at line 2
+\mathord
+.\fam1 b
+\fraction, thickness = default
+\\mathord
+\.\fam1 a
+### horizontal mode entered at line 2
+\hbox(0.0+0.0)x20.0
+spacefactor 1000
+### vertical mode entered at line 0
+prevdepth ignored
+! OK.
+! Missing delimiter (. inserted).
+! Extra \right.
+! Missing \right. inserted.
+! Too many }'s.
+! Too many }'s.
+! Extra }, or forgotten $.
+! Missing $ inserted.
+! Missing $ inserted.
+! Display math should end with $$.
+### math mode entered at line 2
+\mathord
+.\fam1 a
+\glue 3.0
+\mathord
+.\fam1 b
+### horizontal mode entered at line 2
+\tenrm b
+\glue 3.33333 plus 1.66666 minus 1.11111
+spacefactor 1000
+### vertical mode entered at line 0
+### current page:
+\glue(\topskip) 0.0
+\hbox(8.14003+3.44841)x200.0, glue set 127.56003fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\hbox(6.9512+3.44841)x6.73764
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+..\vbox(6.9512+3.44841)x4.33765
+...\hbox(3.01389+0.0)x4.33765
+....\seveni a
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.88731
+...\hbox(4.8611+0.0)x4.33765, glue set 0.41049fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\seveni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\hbox(7.5+2.5)x10.37479
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\teni a
+.\hbox(4.51111+0.0)x4.48613, shifted -3.62892
+..\sevenrm 2
+.\glue(\thinmuskip) 1.66663
+.\hbox(0.0+10.00012)x10.55559, shifted -7.50006
+..\tenex P
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 4.24605
+\hbox(4.30554+0.0)x200.0, glue set 174.71411fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\teni a
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 12.0
+\hbox(0.0+0.0)x200.0, glue set 180.0fil
+.\hbox(0.0+0.0)x20.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\penalty 10000
+\glue(\abovedisplayshortskip) 0.0 plus 3.0
+\glue(\baselineskip) 7.69446
+\hbox(4.30554+0.0)x5.28589, shifted 97.35706, display
+.\teni a
+\penalty 0
+\glue(\belowdisplayshortskip) 7.0 plus 3.0 minus 4.0
+total height 51.14003 plus 8.0 minus 4.0
+ goal height 3000.0
+prevdepth 0.0, prevgraf 4 lines
+! OK.
+! You can't use `\lastbox' in math mode.
+! Illegal math \discretionary.
+! Please use \mathaccent for accents in math mode.
+! You can't use `\eqno' in math mode.
+! Double superscript.
+! Double subscript.
+! Limit controls must follow a math operator.
+! Ambiguous; you need another { and }.
+! Missing delimiter (. inserted).
+! Bad mathchar (39321).
+### math mode entered at line 3
+### horizontal mode entered at line 2
+\tenrm b
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\teni a
+\glue 3.0
+\teni b
+\teni A
+\discretionary
+\discretionary
+\hbox(0.0+0.0)x20.0
+\vbox(6.94444+0.0)x5.71527
+.\hbox(6.94444+0.0)x0.0, shifted 0.63542
+..\tenrm ^^R
+.\kern-4.30554
+.\hbox(4.30554+0.0)x5.71527
+..\teni x
+\kern0.0
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\hbox(11.33997+3.44841)x18.44614
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+.\vbox(11.33997+3.44841)x16.04614
+..\hbox(6.24+1.99998)x16.04614
+...\seveni a
+...\hbox(3.22221+0.0)x3.90283, shifted -3.01779
+....\fiverm 2
+...\vbox(8.23999+0.0)x3.90283, shifted 1.99998
+....\hbox(3.22221+0.0)x3.90283
+.....\fiverm 3
+....\kern1.79556
+....\hbox(3.22221+0.0)x3.90283
+.....\fiverm 1
+...\hbox(3.22221+0.0)x3.90283, shifted 1.0
+....\fiverm 2
+..\kern0.39998
+..\rule(0.39998+0.0)x*
+..\kern0.88731
+..\hbox(4.8611+0.0)x16.04614, glue set 4.47787fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\seveni b
+...\seveni c
+...\glue 0.0 plus 1.0fil minus 1.0fil
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\hbox(7.5+2.5)x10.37479
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+.\teni a
+.\hbox(7.5+2.5)x3.8889
+..\tenrm )
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\tenrm ^^@
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+spacefactor 1000
+### vertical mode entered at line 0
+### current page:
+\glue(\topskip) 0.0
+\hbox(8.14003+3.44841)x200.0, glue set 127.56003fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\hbox(6.9512+3.44841)x6.73764
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+..\vbox(6.9512+3.44841)x4.33765
+...\hbox(3.01389+0.0)x4.33765
+....\seveni a
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.88731
+...\hbox(4.8611+0.0)x4.33765, glue set 0.41049fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\seveni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\hbox(7.5+2.5)x10.37479
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\teni a
+.\hbox(4.51111+0.0)x4.48613, shifted -3.62892
+..\sevenrm 2
+.\glue(\thinmuskip) 1.66663
+.\hbox(0.0+10.00012)x10.55559, shifted -7.50006
+..\tenex P
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 4.24605
+\hbox(4.30554+0.0)x200.0, glue set 174.71411fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\teni a
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 12.0
+\hbox(0.0+0.0)x200.0, glue set 180.0fil
+.\hbox(0.0+0.0)x20.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\penalty 10000
+\glue(\abovedisplayshortskip) 0.0 plus 3.0
+\glue(\baselineskip) 7.69446
+\hbox(4.30554+0.0)x5.28589, shifted 97.35706, display
+.\teni a
+\penalty 0
+\glue(\belowdisplayshortskip) 7.0 plus 3.0 minus 4.0
+total height 51.14003 plus 8.0 minus 4.0
+ goal height 3000.0
+prevdepth 0.0, prevgraf 4 lines
+! OK.
+### math mode entered at line 3
+\mathord
+.\fam1 d
+\fraction, thickness 2.0
+\\left"28300
+\\middle"29301
+\\mathop\limits
+\.\fam1 a
+\\mathop
+\.\fam1 b
+\\scriptstyle
+\\textstyle
+\\displaystyle
+\\scriptscriptstyle
+\\mathchoice
+\D\mathord
+\D.\fam1 a
+\T\mathord
+\T.\fam1 b
+\s\mathord
+\s.\fam1 d
+\\glue(\mskip) 3.0mu plus 2.0mu
+\\mkern5.0mu
+\\glue(\nonscript)
+### math mode entered at line 3
+\mathord
+.\fam1 a
+\mathord
+.\fam1 a
+\mathbin
+.\fam1 x
+\mathrel
+.\mathop
+..\fam1 a
+\mathopen
+.\fam0 (
+\mathclose
+.\fam0 )
+\mathpunct
+.\fam1 ;
+\mathinner
+.\mathord
+..\fam1 a
+.\mathord
+..\fam1 b
+\radical"12345
+.\fam1 a
+\accent\fam1 #
+.\mathord
+..\fam1 a
+.\mathord
+..\fam1 b
+\vcenter
+.\vbox(0.0+0.0)x0.0
+### horizontal mode entered at line 2
+\tenrm b
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\teni a
+\glue 3.0
+\teni b
+\teni A
+\discretionary
+\discretionary
+\hbox(0.0+0.0)x20.0
+\vbox(6.94444+0.0)x5.71527
+.\hbox(6.94444+0.0)x0.0, shifted 0.63542
+..\tenrm ^^R
+.\kern-4.30554
+.\hbox(4.30554+0.0)x5.71527
+..\teni x
+\kern0.0
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\hbox(11.33997+3.44841)x18.44614
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+.\vbox(11.33997+3.44841)x16.04614
+..\hbox(6.24+1.99998)x16.04614
+...\seveni a
+...\hbox(3.22221+0.0)x3.90283, shifted -3.01779
+....\fiverm 2
+...\vbox(8.23999+0.0)x3.90283, shifted 1.99998
+....\hbox(3.22221+0.0)x3.90283
+.....\fiverm 3
+....\kern1.79556
+....\hbox(3.22221+0.0)x3.90283
+.....\fiverm 1
+...\hbox(3.22221+0.0)x3.90283, shifted 1.0
+....\fiverm 2
+..\kern0.39998
+..\rule(0.39998+0.0)x*
+..\kern0.88731
+..\hbox(4.8611+0.0)x16.04614, glue set 4.47787fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\seveni b
+...\seveni c
+...\glue 0.0 plus 1.0fil minus 1.0fil
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\hbox(7.5+2.5)x10.37479
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+.\teni a
+.\hbox(7.5+2.5)x3.8889
+..\tenrm )
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\tenrm ^^@
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+spacefactor 1000
+### vertical mode entered at line 0
+### current page:
+\glue(\topskip) 0.0
+\hbox(8.14003+3.44841)x200.0, glue set 127.56003fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\hbox(6.9512+3.44841)x6.73764
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+..\vbox(6.9512+3.44841)x4.33765
+...\hbox(3.01389+0.0)x4.33765
+....\seveni a
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.88731
+...\hbox(4.8611+0.0)x4.33765, glue set 0.41049fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\seveni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\hbox(7.5+2.5)x10.37479
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\teni a
+.\hbox(4.51111+0.0)x4.48613, shifted -3.62892
+..\sevenrm 2
+.\glue(\thinmuskip) 1.66663
+.\hbox(0.0+10.00012)x10.55559, shifted -7.50006
+..\tenex P
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 4.24605
+\hbox(4.30554+0.0)x200.0, glue set 174.71411fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\teni a
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 12.0
+\hbox(0.0+0.0)x200.0, glue set 180.0fil
+.\hbox(0.0+0.0)x20.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\penalty 10000
+\glue(\abovedisplayshortskip) 0.0 plus 3.0
+\glue(\baselineskip) 7.69446
+\hbox(4.30554+0.0)x5.28589, shifted 97.35706, display
+.\teni a
+\penalty 0
+\glue(\belowdisplayshortskip) 7.0 plus 3.0 minus 4.0
+total height 51.14003 plus 8.0 minus 4.0
+ goal height 3000.0
+prevdepth 0.0, prevgraf 4 lines
+! OK.
+### math mode entered at line 3
+\mathord
+.\fam1 b
+\fraction, thickness = default, left-delimiter "28300, right-delimiter "29301
+\\mathord
+\.\fam1 a
+### horizontal mode entered at line 2
+\tenrm b
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\teni a
+\glue 3.0
+\teni b
+\teni A
+\discretionary
+\discretionary
+\hbox(0.0+0.0)x20.0
+\vbox(6.94444+0.0)x5.71527
+.\hbox(6.94444+0.0)x0.0, shifted 0.63542
+..\tenrm ^^R
+.\kern-4.30554
+.\hbox(4.30554+0.0)x5.71527
+..\teni x
+\kern0.0
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\hbox(11.33997+3.44841)x18.44614
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+.\vbox(11.33997+3.44841)x16.04614
+..\hbox(6.24+1.99998)x16.04614
+...\seveni a
+...\hbox(3.22221+0.0)x3.90283, shifted -3.01779
+....\fiverm 2
+...\vbox(8.23999+0.0)x3.90283, shifted 1.99998
+....\hbox(3.22221+0.0)x3.90283
+.....\fiverm 3
+....\kern1.79556
+....\hbox(3.22221+0.0)x3.90283
+.....\fiverm 1
+...\hbox(3.22221+0.0)x3.90283, shifted 1.0
+....\fiverm 2
+..\kern0.39998
+..\rule(0.39998+0.0)x*
+..\kern0.88731
+..\hbox(4.8611+0.0)x16.04614, glue set 4.47787fil
+...\glue 0.0 plus 1.0fil minus 1.0fil
+...\seveni b
+...\seveni c
+...\glue 0.0 plus 1.0fil minus 1.0fil
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\hbox(7.5+2.5)x10.37479
+.\hbox(0.0+0.0)x1.2, shifted -2.5
+.\teni a
+.\hbox(7.5+2.5)x3.8889
+..\tenrm )
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\tenrm ^^@
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+\mathon
+\teni a
+\teni a
+\teni x
+\glue(\thickmuskip) 2.77771 plus 2.77771
+\hbox(4.65277+0.0)x5.28589
+.\hbox(4.30554+0.0)x5.28589, shifted -0.34723
+..\teni a
+\penalty 500
+\glue(\thickmuskip) 2.77771 plus 2.77771
+\tenrm (
+\tenrm )
+\teni ;
+\glue(\thinmuskip) 1.66663
+\hbox(6.94444+0.0)x9.57755
+.\teni a
+.\teni b
+\glue(\thinmuskip) 1.66663
+\hbox(18.6944+0.0)x10.2859
+.\hbox(6.94444+0.0)x5.00002, shifted -4.80551
+..\tenrm ^^R
+.\vbox(18.6944+0.0)x5.28589
+..\kern6.94444
+..\rule(6.94444+0.0)x*
+..\kern0.49997
+..\hbox(4.30554+0.0)x5.28589
+...\teni a
+\vbox(23.20547+0.0)x4.48613, shifted 2.47217
+.\hbox(4.51111+0.0)x4.48613
+..\sevenrm 2
+.\kern14.18326
+.\hbox(4.51111+0.0)x4.48613
+..\sevenrm 3
+\vbox(9.58334+0.0)x9.57755
+.\hbox(6.94444+0.0)x0.0, shifted 1.83157
+..\teni #
+.\kern-4.30554
+.\hbox(6.94444+0.0)x9.57755
+..\teni a
+..\teni b
+\vbox(2.5+-2.5)x0.0
+\glue(\thinmuskip) 1.66663
+\hbox(11.50008+6.50009)x37.7337
+.\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+..\tenex ^^P
+.\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+..\tenex ^^Q
+.\hbox(10.3611+5.3611)x19.81702
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+..\vbox(10.3611+5.3611)x17.41702
+...\hbox(4.18054+0.68056)x17.41702
+....\vbox(3.25694+0.0)x4.33765
+.....\hbox(3.25694+0.0)x4.33765
+......\hbox(3.01389+0.0)x4.33765, shifted -0.24306
+.......\seveni a
+....\glue(\thinmuskip) 1.36574
+....\hbox(4.8611+0.0)x3.51666, shifted 0.68056
+.....\seveni b
+....\glue(\thinmuskip) 1.22685
+....\fivei d
+....\glue 1.22685 plus 0.8179
+....\kern 2.04475
+....\glue(\nonscript)
+...\kern2.0
+...\rule(2.0+0.0)x*
+...\kern2.0
+...\hbox(4.8611+0.0)x17.41702, glue set 6.62708fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\seveni d
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+..\tenex ^^Q
+\mathoff
+\glue 3.33333 plus 1.66666 minus 1.11111
+spacefactor 1000
+### vertical mode entered at line 0
+### current page:
+\glue(\topskip) 0.0
+\hbox(8.14003+3.44841)x200.0, glue set 127.56003fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\hbox(6.9512+3.44841)x6.73764
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+..\vbox(6.9512+3.44841)x4.33765
+...\hbox(3.01389+0.0)x4.33765
+....\seveni a
+...\kern1.23732
+...\rule(0.39998+0.0)x*
+...\kern0.88731
+...\hbox(4.8611+0.0)x4.33765, glue set 0.41049fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\seveni b
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\hbox(7.5+2.5)x10.37479
+..\hbox(7.5+2.5)x3.8889
+...\tenrm (
+..\teni a
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\teni a
+.\hbox(4.51111+0.0)x4.48613, shifted -3.62892
+..\sevenrm 2
+.\glue(\thinmuskip) 1.66663
+.\hbox(0.0+10.00012)x10.55559, shifted -7.50006
+..\tenex P
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 4.24605
+\hbox(4.30554+0.0)x200.0, glue set 174.71411fil
+.\hbox(0.0+0.0)x20.0
+.\mathon
+.\teni a
+.\mathoff
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\glue(\parskip) 0.0 plus 1.0
+\glue(\baselineskip) 12.0
+\hbox(0.0+0.0)x200.0, glue set 180.0fil
+.\hbox(0.0+0.0)x20.0
+.\penalty 10000
+.\glue(\parfillskip) 0.0 plus 1.0fil
+.\glue(\rightskip) 0.0
+\penalty 10000
+\glue(\abovedisplayshortskip) 0.0 plus 3.0
+\glue(\baselineskip) 7.69446
+\hbox(4.30554+0.0)x5.28589, shifted 97.35706, display
+.\teni a
+\penalty 0
+\glue(\belowdisplayshortskip) 7.0 plus 3.0 minus 4.0
+total height 51.14003 plus 8.0 minus 4.0
+ goal height 3000.0
+prevdepth 0.0, prevgraf 4 lines
+! OK.
+Overfull \hbox (11.87506pt too wide) in paragraph at lines 2--4
+\tenrm b $\teni a bA[][]$ $[]$ $[]$ $\tenrm ^^@$ $\teni aax [] \tenrm ()\teni ; [] [][][][] []$
+\hbox(20.7333+6.50009)x200.0, glue set - 1.0
+.\tenrm b
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\teni a
+.\glue 3.0
+.\teni b
+.\teni A
+.\discretionary
+.\discretionary
+.\hbox(0.0+0.0)x20.0
+.\vbox(6.94444+0.0)x5.71527
+..\hbox(6.94444+0.0)x0.0, shifted 0.63542
+...\tenrm ^^R
+..\kern-4.30554
+..\hbox(4.30554+0.0)x5.71527
+...\teni x
+.\kern0.0
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\hbox(11.33997+3.44841)x18.44614
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+..\vbox(11.33997+3.44841)x16.04614
+...\hbox(6.24+1.99998)x16.04614
+....\seveni a
+....\hbox(3.22221+0.0)x3.90283, shifted -3.01779
+.....\fiverm 2
+....\vbox(8.23999+0.0)x3.90283, shifted 1.99998
+.....\hbox(3.22221+0.0)x3.90283
+......\fiverm 3
+.....\kern1.79556
+.....\hbox(3.22221+0.0)x3.90283
+......\fiverm 1
+....\hbox(3.22221+0.0)x3.90283, shifted 1.0
+.....\fiverm 2
+...\kern0.39998
+...\rule(0.39998+0.0)x*
+...\kern0.88731
+...\hbox(4.8611+0.0)x16.04614, glue set 4.47787fil
+....\glue 0.0 plus 1.0fil minus 1.0fil
+....\seveni b
+....\seveni c
+....\glue 0.0 plus 1.0fil minus 1.0fil
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\hbox(7.5+2.5)x10.37479
+..\hbox(0.0+0.0)x1.2, shifted -2.5
+..\teni a
+..\hbox(7.5+2.5)x3.8889
+...\tenrm )
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\tenrm ^^@
+.\mathoff
+.\glue 3.33333 plus 1.66666 minus 1.11111
+.\mathon
+.\teni a
+.\teni a
+.\teni x
+.\glue(\thickmuskip) 2.77771 plus 2.77771
+.\hbox(4.65277+0.0)x5.28589
+..\hbox(4.30554+0.0)x5.28589, shifted -0.34723
+...\teni a
+.\penalty 500
+.\glue(\thickmuskip) 2.77771 plus 2.77771
+.\tenrm (
+.\tenrm )
+.\teni ;
+.\glue(\thinmuskip) 1.66663
+.\hbox(6.94444+0.0)x9.57755
+..\teni a
+..\teni b
+.\glue(\thinmuskip) 1.66663
+.\hbox(18.6944+0.0)x10.2859
+..\hbox(6.94444+0.0)x5.00002, shifted -4.80551
+...\tenrm ^^R
+..\vbox(18.6944+0.0)x5.28589
+...\kern6.94444
+...\rule(6.94444+0.0)x*
+...\kern0.49997
+...\hbox(4.30554+0.0)x5.28589
+....\teni a
+.\vbox(23.20547+0.0)x4.48613, shifted 2.47217
+..\hbox(4.51111+0.0)x4.48613
+...\sevenrm 2
+..\kern14.18326
+..\hbox(4.51111+0.0)x4.48613
+...\sevenrm 3
+.\vbox(9.58334+0.0)x9.57755
+..\hbox(6.94444+0.0)x0.0, shifted 1.83157
+...\teni #
+..\kern-4.30554
+..\hbox(6.94444+0.0)x9.57755
+...\teni a
+...\teni b
+.\vbox(2.5+-2.5)x0.0
+.\glue(\thinmuskip) 1.66663
+.\hbox(11.50008+6.50009)x37.7337
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^P
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+..\hbox(10.3611+5.3611)x19.81702
+...\hbox(0.0+0.0)x1.2, shifted -2.5
+...\vbox(10.3611+5.3611)x17.41702
+....\hbox(4.18054+0.68056)x17.41702
+.....\vbox(3.25694+0.0)x4.33765
+......\hbox(3.25694+0.0)x4.33765
+.......\hbox(3.01389+0.0)x4.33765, shifted -0.24306
+........\seveni a
+.....\glue(\thinmuskip) 1.36574
+.....\hbox(4.8611+0.0)x3.51666, shifted 0.68056
+......\seveni b
+.....\glue(\thinmuskip) 1.22685
+.....\fivei d
+.....\glue 1.22685 plus 0.8179
+.....\kern 2.04475
+.....\glue(\nonscript)
+....\kern2.0
+....\rule(2.0+0.0)x*
+....\kern2.0
+....\hbox(4.8611+0.0)x17.41702, glue set 6.62708fil
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+.....\seveni d
+.....\glue 0.0 plus 1.0fil minus 1.0fil
+...\hbox(0.0+0.0)x1.2, shifted -2.5
+..\hbox(0.39998+17.60019)x5.97223, shifted -11.1001
+...\tenex ^^Q
+.\mathoff
+.\glue(\rightskip) 0.0

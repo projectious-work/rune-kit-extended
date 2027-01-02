@@ -62,6 +62,10 @@ asks you to pass on its text. The crates of Rapier and Parry hold no file with i
 <https://www.apache.org/licenses/LICENSE-2.0.txt> if your tool does not add it.
 
 `rune-kit-extended-adapter-http` adds the HTTP client `ureq` and its helpers (MIT or Apache-2.0; `bytes` only MIT), without TLS.
+`rune-kit-extended-tex` (feature `latex-engine`) contains no third-party part: no file of LaTeX, no package and no font. An application that
+ships such files follows their licenses. Most of LaTeX and its packages have the LaTeX Project Public License, which allows copies but asks you to
+rename what you change; the Type 1 fonts of Computer Modern have OFL-1.1. Some packages, such as pgfplots, have the GPL: look at each one before you ship it.
+
 Beside each release, a bill of materials for every package names all its crates with their licenses.
 
 ## Browser build of the gallery

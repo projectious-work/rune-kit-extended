@@ -1,0 +1,40 @@
+R: [y|x] [yy|xx]
+R: (one)(two)(one)(two)({a}{b})({x}y)
+R: <abc>{def}
+R: 987654321
+R: macro:->[y|x]\a [z|\b ]
+R: \long macro:#1->#1
+R: macro:#1#2->[#2|#1]
+R: macro:#1{-><#1>{
+R: macro:->\h 12
+R: macro:#1->x#1
+R: xy
+R: ##a####
+R: macro:->##a####
+R: after 27
+R: next the letter a
+R: next begin-group character {
+R: next \relax
+R: macro:#1#2->[#2|#1]\ and the character =
+R: macro:->ABCXYZ\s 1
+R: macro:->abc
+R: \foo bar| \q| a| ~
+R: z
+R: undefined, \relax
+R: [x|\relax ]
+R: |relax|foo
+R: foorelax
+R:
+> \a=macro:
+#1#2->[#2|#1].
+> the letter a.
+> \relax=\relax.
+> 27.
+> a\b ##.
+> \t=macro:
+->.
+> \u=macro:
+#1->.
+> ~=undefined.
+> \undefined=undefined.
+R: begin-group character {macro parameter character ###superscript character ^undefined

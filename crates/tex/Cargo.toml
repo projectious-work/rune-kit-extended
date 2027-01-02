@@ -1,0 +1,19 @@
+[package]
+name = "rune-kit-extended-tex"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+description = "A TeX engine in Rust without a window: reads TeX and sets it as the original does."
+repository = "https://github.com/projectious-work/rune-kit-extended"
+
+[lints]
+workspace = true
+
+# No crate of the Rune repository, and nothing optional by default (RKA-087).
+[features]
+default = []
+
+[dependencies]
+thiserror = "2"

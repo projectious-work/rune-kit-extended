@@ -1,0 +1,7 @@
+before
+! Undefined control sequence.
+l.3 \hbox{\unknown
+                   A}
+afterafter
+> 0.
+[0]

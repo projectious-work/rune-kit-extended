@@ -1,0 +1,28 @@
+% Fonts that stretch and shrink: the smallest width at which a text stays on one line, and how the
+% lines then look. Letters, kerns, ligatures, spaces and points for hyphens all count.
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6
+\font\roman=cmr10 \font\slanted=cmti10 \roman
+\pdffontexpand\roman 30 40 5 autoexpand \pdffontexpand\slanted 30 40 5 autoexpand
+\pdfadjustspacing=2 \pretolerance=100 \tolerance=100 \hbadness=10000 \hfuzz=1000pt
+\parfillskip=0pt plus 1fil \lineskip=1pt \baselineskip=12pt \hyphenchar\roman=`\-
+\efcode\roman`\V=500
+\def\search{\count3=\count1 \advance\count3 by\count2 \divide\count3 by2
+  \setbox0=\vbox{\hsize=\count3 sp \noindent\text\penalty0 \vrule width 1pt\par
+    \global\count4=\prevgraf}%
+  \ifnum\count4>1 \count1=\count3 \else \count2=\count3 \fi
+  \advance\count1 by1 \ifnum\count1<\count2 \advance\count1 by-1
+    \let\next=\search \else \let\next=\relax \fi \next}
+\def\width#1#2{#1\def\text{#2}\count1=65536 \count2=20000000 \search
+  \immediate\write16{R: #2: \the\count2}}
+\width\roman{aaaa}
+\width\roman{AVAVA}
+\width\roman{AVAVA AVAVA}
+\width\roman{Tower of Yale, wafers}
+\width\roman{AV A\kern 3pt V ffi flow}
+\width\roman{AVA\-VA AV\discretionary{AV-}{AV}{AVA}A}
+\width\slanted{Tower of Yale, wafers}
+\width\slanted{AV \roman AV \slanted ov}
+\hsize=100pt \roman
+\setbox0=\vbox{\noindent Tower of Yale AV wafers, a Voyage of Two Words AVAVA over Water}
+\showboxbreadth=1000 \showboxdepth=10 \showbox0
+\end

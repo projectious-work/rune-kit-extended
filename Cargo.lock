@@ -1234,6 +1234,7 @@ dependencies = [
  "rune",
  "rune-font",
  "rune-kit",
+ "rune-kit-extended-tex",
  "rune-markdown",
  "rune-theme-projectious",
  "serde",
@@ -1284,6 +1285,13 @@ dependencies = [
  "rapier3d",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rune-kit-extended-tex"
+version = "0.1.0"
+dependencies = [
  "thiserror 2.0.21",
 ]
 

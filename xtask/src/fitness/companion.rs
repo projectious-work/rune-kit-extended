@@ -70,7 +70,7 @@ fn unreadable(e: &str) -> Violation {
 }
 
 /// The part of `build-settings` for the packages: the members of the workspace, the manifests, and
-/// that the crate does not depend on them.
+/// that the crate depends on none of them but those that a feature of the architecture names.
 pub fn settings(ctx: &Ctx, manifest: &toml::Table) -> Vec<Violation> {
     let (packages, mut out) = companions(ctx);
     let members: BTreeSet<String> = manifest
@@ -99,7 +99,8 @@ pub fn settings(ctx: &Ctx, manifest: &toml::Table) -> Vec<Violation> {
                 .get("package")
                 .and_then(toml::Value::as_str)
                 .unwrap_or(name);
-            if package.starts_with(PREFIX) {
+            let planned = |f: &crate::catalog::Feature| f.dependencies.iter().any(|d| d == package);
+            if package.starts_with(PREFIX) && !ctx.catalog.features.iter().any(planned) {
                 root(format!(
                     "[{section}] {name}: the crate must not depend on a companion package"
                 ));

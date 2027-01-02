@@ -1,0 +1,21 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\~=13 \newlinechar=10
+\def\R{\immediate\write-1}
+\def\a#1{#1}\def\b#1.{#1}\def\c.#1{#1}
+\undefinedthing \a} \R{R: one}\c x\R{R: two}
+\b abc
+
+\R{R: three}\b{abc
+
+}.\R{R: four}
+\def\d#2{x}\def\e#1{#2}\def\f#1#2#3#4#5#6#7#8#9#1{}\R{R: \meaning\d;\meaning\e;\meaning\f}
+\def 5{x}\let 7=x
+\csname a\relax\endcsname \endcsname
+\endgroup }\begingroup } {\endgroup
+\outer\def\o{x}\def\g{\o}\R{R: \meaning\g}\a{\o}\iffalse\o\fi
+\global\relax \long\count1=5 \global\advance\relax by 3
+\advance\toks0 by 1 \R{R: \the\count1}
+\errmessage{own \a x error}
+\catcode`\!=15 a!b \R{R: five}
+\message{\number a}\numexpr
+\R{R: six}\R{R: \ifnum 5=5 x\fi}\R{R: seven}
+\end

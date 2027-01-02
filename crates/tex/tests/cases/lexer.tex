@@ -1,0 +1,26 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\~=13 \newlinechar=10
+\def\R{\immediate\write-1}
+\R{R: a  b   c
+   d}% comment
+\R{R: ^^41^^5a^^7ax^^61}\R{R: \number`\^^@}
+\def\x{1}\R{R: \x 2\x  3\x
+4}
+\catcode`\*=9 \R{R: a*b}\catcode`\*=13 \def*{star}\R{R: a*b*\string*\meaning*}
+\endlinechar=-1
+\R{R: no
+space
+here}
+\endlinechar=`! \R{R: bang
+}\endlinechar=13
+\catcode`\@=11 \def\a@b{at}\catcode`\@=12 \R{R: \expandafter\string\csname a@b\endcsname\csname a@b\endcsname}
+\catcode`\^^M=12\R{R: x
+y}\catcode`\^^M=5
+\catcode`\&=4 \catcode`\$=3 \catcode`\_=8 \R{R: \meaning &\meaning $\meaning _\meaning ^\meaning #}
+\def\spp{\meaning}\R{R: \spp  x}\let\bg={ \let\eg=} \R{R: \meaning\bg\meaning\eg}
+\R{R: a^^Jb}\R{R: ^^?^^A}
+\edef\x{^^5cfoo}\R{R: \meaning\x}\R{R: \jobname}
+\uccode`x=`\{ \uppercase{\R{R: x}}
+{\def\par{\R{R: par}}
+
+\R{R: after}}
+\end

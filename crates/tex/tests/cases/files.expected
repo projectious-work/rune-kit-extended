@@ -1,0 +1,13 @@
+\openout3 = `cases-out.tex'.
+R: open
+R: macro:->line one
+R: macro:->{two}{ }\immediate \write 3{three}
+R: macro:->end 97 open
+R: macro:->line one^^M
+R: eof
+R: in sub 1
+R: rest of line
+R: sub10
+R: in sub 1
+R: rest of line
+R: last

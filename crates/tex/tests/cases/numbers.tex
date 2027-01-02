@@ -1,0 +1,27 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\~=13 \newlinechar=10
+\def\R{\immediate\write-1}
+\count1=123 \count2=-"FF \count3='777 \count4=`a \count5=`\% \count6=-+-7
+\R{R: \the\count1 \the\count2 \the\count3 \the\count4 \the\count5 \the\count6}
+\R{R: \number 0012 \number-0 \romannumeral 1994 \romannumeral-5 \number`\^^M}
+\advance\count1 by 5 \multiply\count1 by-3 \divide\count1 by 7 \R{R: \the\count1}
+\count7=2147483647 \advance\count7 by 1 \R{R: \the\count7}\count7=2147483648 \R{R: \the\count7}
+\multiply\count1 by 2147483647 \divide\count1 by 0 \R{R: \the\count1}
+\def\D#1{\dimen1=#1\R{R: \the\dimen1,\number\dimen1}}
+\D{1pt}\D{1in}\D{1.5 cm}\D{-2,25mm}\D{3bp}\D{1pc}\D{1dd}\D{1cc}\D{12345sp}\D{.1pt}\D{0.33333333333333333333pt}\D{1nd}\D{1nc}
+\D{1 TRUE pt}\D{2\dimen1}\D{.5\dimen1}\D{-\dimen1}\D{1.7\count4sp}\D{16384pt}\D{100000in}\D{16383.99999pt}\D{1xx}\D{-1073741823sp}\D{1073741824sp}
+\mag=2000 \D{1truein}\mag=1000
+\def\G#1{\skip1=#1\R{R: \the\skip1}}
+\G{1pt plus 2pt minus 3pt}\G{1pt plus 1fil}\G{0pt plus -1.5fill minus 2filll}\G{0pt minus 1 f i l}\G{-\skip1}\G{\skip1 plus 1pt}\G{\dimen1 plus 1filllll}
+\muskip1=3mu plus 1mu minus 2fil \R{R: \the\muskip1}\muskip1=3pt \R{R: \the\muskip1}\skip1=\muskip1 \skip1=3mu
+\advance\skip1 by 1pt plus 1fil \advance\dimen1 by 3pt \multiply\skip1 by 3 \divide\skip1 by 2 \R{R: \the\skip1 \the\dimen1}
+\advance\skip1 by 5pt minus 3pt \R{R: \the\skip1}\dimen1=10000pt \advance\dimen1 by\dimen1 \R{R: \the\dimen1}
+\countdef\cd=17 \cd=99 \dimendef\dd=3 \dd=\cd sp \skipdef\sd=4 \sd=\dd plus\dd \toksdef\td=5 \td={xy} \muskipdef\md=6
+\R{R: \the\cd,\the\count17,\the\dimen3,\the\skip4,\the\toks5,\meaning\cd,\meaning\td,\meaning\md}
+\chardef\ch=65 \mathchardef\mc="7123 \R{R: \the\ch,\the\mc,\meaning\ch,\meaning\mc,\number\ch}
+\chardef\bad=-1 \mathchardef\bad=32768 \count32768=1 \catcode`!=16 \catcode`!=-1 \catcode`!=12
+\R{R: \the\catcode`a,\the\lccode`A,\the\uccode`a,\the\sfcode`A,\the\sfcode`a,\the\mathcode`A,\the\mathcode`1,\the\mathcode`+,\the\delcode`.,\the\delcode`a}
+\count1=\relax \count1=x \count1=\toks0 \dimen1=\relax \R{R: \the\relax}\R{R: \the a}
+{\count1=5 \global\count2=6 {\count1=7 \global\count1=8 \count2=9}\R{R: \the\count1,\the\count2}}\R{R: \the\count1,\the\count2}
+{\globaldefs=1 \count1=55}{\globaldefs=-1 \global\count1=56 \gdef\xx{1}}\R{R: \the\count1 \meaning\xx}
+\R{R: \the\parindent,\the\tolerance,\the\hangafter,\the\everypar,\the\inputlineno,\meaning\parindent}
+\end

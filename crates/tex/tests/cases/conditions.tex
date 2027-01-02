@@ -1,0 +1,21 @@
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode`\~=13 \newlinechar=10
+\def\R{\immediate\write-1}
+\def\T#1{\R{R: #1true\else false\fi}}
+\T{\ifnum1<2 }\T{\ifnum-1>\count0 }\T{\ifnum 1=1}\T{\ifodd 3 }\T{\ifodd-3 }\T{\ifodd 0 }
+\T{\ifdim 1pt<1in}\T{\ifx aa}\T{\ifx\T\R}\T{\if aa}\T{\if a\relax}\T{\if\relax\par}\T{\ifcat a1}\T{\ifcat ab}\T{\ifcat\relax\par}
+\def\x{a}\def\y{a}\def\z{ab}\T{\ifx\x\y}\T{\ifx\x\z}\T{\if\x\y}\T{\if\z}
+\T{\if\noexpand~\noexpand~}\T{\ifcat\noexpand~\noexpand\x}\T{\ifx\undefined\undefinedb}
+\T{\ifeof 3 }\T{\ifvmode}\T{\ifhmode}\T{\ifmmode}\T{\ifinner}\T{\ifvoid3 }\T{\ifhbox3 }
+\T{\ifdefined\x}\T{\ifdefined\undefined}\T{\ifcsname x\endcsname}\T{\ifcsname undefinedz\endcsname}\T{\unless\ifnum1=1}
+\def\C#1{\R{R: \ifcase#1 zero\or one\or two\else other\fi}}\C0\C1\C2\C3\C{-1}
+\R{R: \iftrue a\iffalse b\else c\fi d\else e\fi f}
+\R{R: \iffalse a\iftrue b\else c\fi d\else e\fi f}
+\R{R: \ifnum\count0=0\count1=0 x\else y\fi}
+\R{R: \ifnum0=\ifnum1=1 0\else1\fi\relax yes\else no\fi}
+\R{R: \the\currentiflevel,\the\currentiftype,\the\currentifbranch \iftrue\iffalse\else \the\currentiflevel,\the\currentiftype,\the\currentifbranch\fi\fi}
+\R{R: \ifcase3 a\or b\ifcase1 x\or y\or z\fi\or c\or d\ifcase2 x\or y\or z\fi e\else f\fi}
+\iftrue\else\fi\fi \iftrue\or\fi \else \or
+\ifnum1x2 \fi \ifnum 1=\fi
+\iffalse \or x\fi
+\ifcase 1 a\or \R{R: in case}\or b\fi
+\end

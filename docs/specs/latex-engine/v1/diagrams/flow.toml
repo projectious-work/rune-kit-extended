@@ -1,0 +1,59 @@
+[[node]]
+id = "start"
+name = "Application gives a document"
+column = 0
+row = 0
+source = "LXE-001"
+
+[[node]]
+id = "run"
+name = "The engine runs it"
+column = 1
+row = 0
+new = true
+source = "LXE-001"
+
+[[node]]
+id = "file"
+name = "Application gives a file"
+column = 1
+row = 1
+source = "LXE-005"
+
+[[node]]
+id = "end"
+name = "Result"
+text = "pages, mistakes, why it ended"
+column = 2
+row = 0
+new = true
+source = "LXE-042"
+
+[[node]]
+id = "show"
+name = "The view shows a page"
+column = 2
+row = 1
+new = true
+source = "LXE-030"
+
+[[link]]
+from = "start"
+to = "run"
+text = "document"
+
+[[link]]
+from = "run"
+to = "file"
+text = "asks by name"
+both = true
+
+[[link]]
+from = "run"
+to = "end"
+text = "end or limit"
+
+[[link]]
+from = "end"
+to = "show"
+text = "pages"

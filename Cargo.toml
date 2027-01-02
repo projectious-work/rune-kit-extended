@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/scene", "crates/sim", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
+members = ["crates/scene", "crates/sim", "crates/tex", "xtask", "crates/adapter-http", "crates/adapter-sqlite"]
 # Workspaces of their own, each with its own lock file on the same Rune revision (WSC-001).
 exclude = ["upstream", "trial", "examples/mobile"]
 resolver = "3"
@@ -65,6 +65,7 @@ canvas = ["patterns", "dep:jiff", "dep:serde_json", "rune-kit/extra-widgets", "r
 math = ["patterns", "dep:ratex-katex-fonts", "dep:ratex-layout", "dep:ratex-parser", "dep:ratex-types", "dep:rune-font"]
 algorithms = ["math"]
 biology = ["charts-core"]
+latex-engine = ["patterns", "dep:rune-kit-extended-tex"]
 chords = ["patterns"]
 stories = []
 theme-projectious = ["dep:rune-theme-projectious", "rune/woff2"]
@@ -79,6 +80,7 @@ rune-kit = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409
 rune-markdown = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", optional = true, default-features = false }
 # Rune's own reader of fonts, which its text engine uses too: the outlines of letters in drawings.
 rune-font = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", optional = true, default-features = false }
+rune-kit-extended-tex = { path = "crates/tex", optional = true }
 jiff = { version = "1.1", optional = true, default-features = false, features = ["std", "tzdb-bundle-always"] }
 serde = { version = "1", optional = true, features = ["derive"] }
 serde_json = { version = "1", optional = true }
@@ -113,6 +115,11 @@ web-sys = { version = "0.3", features = ["Navigator", "Window"] }
 procwatch = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
 
 # The gallery (gallery-application@v6) shows every capability area, so it needs every feature.
+[[example]]
+name = "latex_pages"
+path = "examples/latex_pages/main.rs"
+required-features = ["latex-engine"]
+
 [[example]]
 name = "gallery"
 path = "examples/gallery/main.rs"
