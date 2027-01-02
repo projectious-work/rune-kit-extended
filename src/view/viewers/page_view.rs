@@ -1068,7 +1068,7 @@ pub(in crate::view) fn story_pages(kit: &Kit) -> El {
         .gap(layout.space.group)
         .py(layout.space.group)
         .fill(tokens.stage)
-        .child(sheet(paper(), &content, name).children(marks))
+        .child(sheet(paper(), &content, name, "drawn".to_owned(), 1.0, kit).children(marks))
         .child(
             paper()
                 .fill(kit.c.bg_base)
