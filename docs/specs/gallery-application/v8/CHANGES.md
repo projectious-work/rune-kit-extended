@@ -17,4 +17,5 @@
 **Retired requirements:** none.
 
 **Files that differ from v7:** `CHANGES.md`, `SPEC.toml`, `interfaces.toml`, `journeys.md`, `overview.md`, `requirements.md` and
-`summary.md`, and the pictures in `design/`. `FREEZE.sha256` of v7 is not copied.
+`summary.md`. The pictures `design/form-designer.png`, `design/mailbox.png` and `design/marks.png` are new;
+`design/compare.png`, `design/docking.png` and `design/phone.png` are gone. `FREEZE.sha256` of v7 is not copied.
