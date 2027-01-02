@@ -24,6 +24,10 @@ texts! {
         about_read: "Programs on this device can read. They change nothing.",
         /// What the third step means.
         about_change: "Programs on this device can read and change. Some commands ask you first.",
+        /// How many commands wait for the user; knows `{count}`.
+        wait: "Commands that wait for you: {count}",
+        /// The button that shows the next of them.
+        read_next: "Read the next one",
         /// The list of commands.
         offered: "Commands on offer",
         /// There are none.

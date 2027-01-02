@@ -858,7 +858,6 @@ fn long_lists(text: &str) -> Vec<Option<String>> {
     ]
 }
 
-/// Cards with all the texts that they can have, which come into view one after the other.
 /// Programs give themselves names, and the titles and descriptions may come from a file.
 fn commands(text: &str) -> Option<String> {
     let command = |at: usize| {
@@ -887,6 +886,7 @@ fn commands(text: &str) -> Option<String> {
     })
 }
 
+/// Cards with all the texts that they can have, which come into view one after the other.
 fn catalog(text: &str) -> Option<String> {
     let resource = |at: usize| {
         let own = |part: &str| format!("{part}{at}{text}");

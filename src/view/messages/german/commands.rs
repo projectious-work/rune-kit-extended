@@ -12,6 +12,8 @@ german_texts! {
         about_off: "Kein Programm kann sich verbinden.",
         about_read: "Programme auf diesem Gerät können lesen. Sie ändern nichts.",
         about_change: "Programme auf diesem Gerät können lesen und ändern. Bei manchen Befehlen werden Sie vorher gefragt.",
+        wait: "Befehle, die auf Sie warten: {count}",
+        read_next: "Nächsten lesen",
         offered: "Angebotene Befehle",
         none_offered: "Diese Anwendung bietet keine Befehle an",
         reads: "Liest",

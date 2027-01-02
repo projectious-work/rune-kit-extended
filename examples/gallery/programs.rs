@@ -104,7 +104,6 @@ impl Programs {
                     desk.map_or_else(Vec::new, |desk| desk.finish(call.ticket, answer))
                 }
                 DeskOutput::Ask(_, list) => {
-                    self.said = "The program waits for your answer".into();
                     let _ = self.approval.open(list);
                     Vec::new()
                 }
@@ -173,6 +172,9 @@ impl Programs {
             outputs.extend(desk.receive(PROGRAM, HELLO));
         }
         outputs.extend(desk.receive(PROGRAM, &line));
+        if desk.waiting() > 0 {
+            self.said = "The program waits until you have read its command".into();
+        }
         self.carry_out(outputs);
     }
 
@@ -180,6 +182,7 @@ impl Programs {
         let Some(desk) = &mut self.desk else { return };
         let outputs = match event {
             CommandEvent::Reach(reach) => desk.set_reach(reach),
+            CommandEvent::ShowNext => desk.show_next(),
             CommandEvent::End(program) => desk.leave(program),
             _ => Vec::new(),
         };
@@ -215,6 +218,8 @@ pub(super) fn view(state: &Gallery, k: &Kit) -> El {
             ],
         ),
     ];
+    // Below the panel, so that a second press after a decision meets no button.
+    children.push(panel.build(k));
     if programs.approval.waiting().is_some() {
         let list = ActionApproval::new(&programs.approval).on_decide(
             |s: &mut Gallery| &mut s.patterns.programs.approval,
@@ -233,9 +238,13 @@ pub(super) fn view(state: &Gallery, k: &Kit) -> El {
                 programs.carry_out(outputs);
             },
         );
-        children.push(list.build(k));
+        let who = desk.asking().map_or("", |program| program.name());
+        let who = format!("{who} asks for this:");
+        children.push(section(
+            k,
+            vec![note(k, "programs/who", &who), list.build(k)],
+        ));
     }
-    children.push(panel.build(k));
     children.push(section(
         k,
         vec![

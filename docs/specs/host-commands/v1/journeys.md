@@ -8,7 +8,8 @@
 
 ## HJ2 An agent wants to delete something
 
-1. The agent sends "Delete an appointment". The person reads the checked values (`HCM-030`).
+1. The agent sends "Delete an appointment". The window says that a
+   command waits. The person opens it and reads the checked values (`HCM-030`).
 2. They reject it. The agent gets the reason, and nothing was deleted.
 
 ## HJ3 A script
@@ -27,8 +28,8 @@
 | `HCM-010`, `HCM-011`, `HCM-012` | test | `src/model/command/tests.rs` |
 | `HCM-020`, `HCM-021`, `HCM-022` | test | `src/model/command/tests.rs` |
 | `HCM-030`, `HCM-031`, `HCM-032`, `HCM-033`, `HCM-034` | test | `src/model/command/tests.rs` |
-| `HCM-040`, `HCM-041` | test | `src/model/command/tests.rs` |
-| `HCM-050`, `HCM-051`, `HCM-052`, `HCM-053`, `HCM-054` | test | `crates/commands/tests/door.rs` |
+| `HCM-040`, `HCM-041`, `HCM-042` | test | `src/model/command/tests.rs` |
+| `HCM-050`, `HCM-051`, `HCM-052`, `HCM-053`, `HCM-054`, `HCM-056`, `HCM-057` | test | `crates/commands/tests/door.rs` |
 | `HCM-055` | inspection | `crates/commands/src/unsupported.rs` |
 | `HCM-060`, `HCM-061` | test | `crates/commands/tests/door.rs` |
-| `HCM-070`, `HCM-071`, `HCM-072` | test | `tests/host_commands.rs`, `tests/german_texts.rs` |
+| `HCM-031`, `HCM-070`, `HCM-071`, `HCM-072` | test | `tests/host_commands.rs`, `tests/german_texts.rs` |

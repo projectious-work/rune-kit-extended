@@ -63,6 +63,8 @@ pub struct CommandRecord {
     pub(super) program: String,
     pub(super) title: Option<String>,
     pub(super) outcome: CommandOutcome,
+    /// Whether it changed something, or a person was asked.
+    pub(super) acts: bool,
 }
 
 impl CommandRecord {

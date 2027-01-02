@@ -2,8 +2,8 @@
 
 use std::rc::Rc;
 
-use rune::{El, Tx, col, icon, row, text};
-use rune_kit::{Kit, SegmentedControl, glyphs};
+use rune::{El, Tx, TxHandler, col, icon, row, text};
+use rune_kit::{Button, Kit, SegmentedControl, glyphs};
 
 use crate::model::base::Id;
 use crate::model::base::effort::{Room, name};
@@ -21,6 +21,9 @@ use crate::view::tokens::{caption, measures, segments, text_roles};
 pub enum CommandEvent {
     /// Programs may go this far. The host calls [`CommandDesk::set_reach`].
     Reach(CommandReach),
+    /// The next command that waits is to be read. The host calls [`CommandDesk::show_next`] and shows the list
+    /// that it gives at another place than this button.
+    ShowNext,
     /// The connection with this program ends. The host calls [`CommandDesk::leave`].
     End(ProgramId),
 }
@@ -49,6 +52,7 @@ const REACHES: [(CommandReach, &str); 3] = [
 ///     .on_event(|app: &mut App, event, _| {
 ///         carry_out(match event {
 ///             CommandEvent::Reach(reach) => app.desk.set_reach(reach),
+///             CommandEvent::ShowNext => app.desk.show_next(),
 ///             CommandEvent::End(program) => app.desk.leave(program),
 ///             _ => Vec::new(),
 ///         });
@@ -90,16 +94,15 @@ impl<'a, S: 'static> CommandPanel<'a, S> {
         let room = Room::new();
         let commands = self.desk.commands().iter();
         let commands = commands.map(|c| self.command(kit, &texts, &room, c));
-        let mut parts = vec![
-            self.switch(kit, &texts),
-            self.part(
-                kit,
-                "offered",
-                &texts.offered,
-                commands.collect(),
-                &texts.none_offered,
-            ),
-        ];
+        let mut parts = vec![self.switch(kit, &texts)];
+        parts.extend(self.waiting(kit, &texts));
+        parts.push(self.part(
+            kit,
+            "offered",
+            &texts.offered,
+            commands.collect(),
+            &texts.none_offered,
+        ));
         if self.desk.reach() != CommandReach::Off {
             parts.push(self.programs(kit, &texts));
         }
@@ -158,6 +161,39 @@ impl<'a, S: 'static> CommandPanel<'a, S> {
             .gap(space.related)
             .child(control.build(&segments(kit)))
             .child(line)
+    }
+
+    /// How many commands wait, and the button to read the next one. A command never comes by itself, or a
+    /// press could meet one that nobody has read.
+    fn waiting(&self, kit: &Kit, texts: &CommandMessages) -> Option<El> {
+        let count = self.desk.waiting();
+        if count == 0 {
+            return None;
+        }
+        let words = fill(&texts.wait, &[("count", &count.to_string())]);
+        let button = Button::new(texts.read_next.clone()).press_on_return(true);
+        let button = match &self.emit {
+            // One is before the person already.
+            Some(emit) if self.desk.asking().is_none() => {
+                let emit = Rc::clone(emit);
+                button.on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                    emit(s, CommandEvent::ShowNext, tx);
+                }))
+            }
+            _ => button.disabled(true),
+        };
+        let space = measures(kit).space;
+        let line = text(words.clone())
+            .key(format!("{}/waiting", self.key))
+            .role("status")
+            .label(words)
+            .font(kit.ty.body)
+            .color(kit.c.text_base)
+            .selectable(true)
+            .selection_color(kit.selection());
+        let all = row().flex_wrap().items_center().gap(space.related);
+        let button = button.build(kit).key(format!("{}/next", self.key));
+        Some(all.child(line).child(button))
     }
 
     /// A list under its title.

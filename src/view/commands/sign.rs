@@ -59,6 +59,13 @@ impl<'a> CommandSign<'a> {
         } else {
             fill(&texts.connected, &[("programs", &names.join(", "))])
         };
+        let who = match self.desk.waiting() {
+            0 => who,
+            count => {
+                let wait = fill(&texts.wait, &[("count", &count.to_string())]);
+                format!("{wait}. {who}")
+            }
+        };
         let line = row()
             .role("status")
             .label(format!("{on}. {who}"))

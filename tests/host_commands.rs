@@ -87,6 +87,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let panel = CommandPanel::new("panel", &app.desk).on_event(|a: &mut App, event, _| {
         let outputs = match event {
             CommandEvent::Reach(reach) => a.desk.set_reach(reach),
+            CommandEvent::ShowNext => a.desk.show_next(),
             CommandEvent::End(program) => a.desk.leave(program),
             other => panic!("{other:?}"),
         };
@@ -108,8 +109,8 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
     let sign = CommandSign::new("sign", &app.desk).on_open(|a: &mut App, _| a.shown += 1);
     col().fill(app.kit.c.bg_base).children([
         sign.build(&app.kit),
-        approval.build(&app.kit),
         panel.build(&app.kit),
+        approval.build(&app.kit),
     ])
 }
 
@@ -219,14 +220,43 @@ fn hcm_030_a_command_runs_after_the_yes_of_the_person() {
         &mut rt,
         "list-item Delete a task. Planner: waits for you"
     ));
+    assert!(
+        rt.state.approval.waiting().is_none(),
+        "nothing comes unasked"
+    );
+    click(&mut rt, "panel/next");
     click(&mut rt, "approval/1/approve");
     assert_eq!(rt.state.deleted, ["Bread"]);
     assert!(says(&mut rt, "list-item Delete a task. Planner: done"));
     rt.state.receive(&DELETE.replace(r#""id":2"#, r#""id":3"#));
     settle(&mut rt);
+    click(&mut rt, "panel/next");
     click(&mut rt, "approval/2/reject");
     assert_eq!(rt.state.deleted, ["Bread"], "not again");
     assert!(rt.state.sent.last().unwrap().contains("rejected"));
+}
+
+/// A press approves nothing that the person has not opened.
+#[test]
+fn hcm_031_a_press_never_reaches_another_command() {
+    let mut rt = connected();
+    rt.state.receive(DELETE);
+    let other = DELETE
+        .replace(r#""id":2"#, r#""id":3"#)
+        .replace("Bread", "Milk");
+    rt.state.receive(&other);
+    settle(&mut rt);
+    assert!(says(&mut rt, "status Commands that wait for you: 2"));
+    click(&mut rt, "panel/next");
+    let (x, y) = rt.find("approval/1/approve").unwrap();
+    for _ in 0..5 {
+        rt.pointer_move(x, y);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        settle(&mut rt);
+    }
+    assert_eq!(rt.state.deleted, ["Bread"]);
+    assert_eq!(rt.state.desk.waiting(), 1);
 }
 
 #[test]
@@ -234,6 +264,8 @@ fn hcm_033_off_takes_the_question_away() {
     let mut rt = connected();
     rt.state.receive(DELETE);
     settle(&mut rt);
+    click(&mut rt, "panel/next");
+    assert!(rt.state.approval.waiting().is_some());
     click(&mut rt, "panel/reach/off");
     assert_eq!(rt.state.approval.waiting(), None);
     assert_eq!(rt.state.closed, [PROGRAM]);
@@ -313,8 +345,6 @@ fn the_settings_are_drawn_light_and_dark() {
                 host.receive(HELLO);
                 host.receive(LIST);
                 host.receive(DELETE);
-                // The picture shows the settings alone.
-                host.approval.withdraw();
             }
             let page = |app: &App, cx: &mut Cx<App>| {
                 let ground = app.kit.c.bg_base;

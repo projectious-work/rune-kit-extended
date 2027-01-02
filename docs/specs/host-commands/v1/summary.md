@@ -63,7 +63,7 @@ Programs connect as to a web server.
 - **Socket:** a door between two programs on the same device. It is a file that only the user can open.
 
 An example: an agent is asked to move lunch to 14:00. It reads the list of commands, sends "Move an appointment" with the title and the hour,
-and gets the answer "Moved". To delete the appointment, it has to wait until the person has pressed "Approve".
+and gets the answer "Moved". To delete the appointment, it has to wait until the person has opened the question and pressed "Approve".
 
 ## Status
 
@@ -79,6 +79,7 @@ and gets the answer "Moved". To delete the appointment, it has to wait until the
 |---|---|
 | Without a yes of a person, nobody gets in. | `HCM-001` |
 | No program can turn the access on, widen it or approve something. | `HCM-003`, `HCM-030` |
+| A press never approves a command that the person has not opened. | `HCM-031` |
 | Turning it off ends everything at once. | `HCM-033` |
 | Another user of the device and other devices do not get in. | `HCM-050` |
 

@@ -20,7 +20,8 @@ message_bytes = 262144
 answer_bytes = 1048576
 programs = 8
 calls = "16 of one program that are not answered yet, and 128 of all, those of programs that left included"
-records = 50
+records = "50: 25 that change something or ask, 25 that read or were refused"
+events_in_a_row = 32
 program_name = "60 characters"
 command_name = "1 to 64 of a-z, A-Z, 0-9, _ and -"
 
@@ -39,7 +40,7 @@ values = ["Off", "Read", "Change"]
 
 [[type]]
 id = "CommandDesk"
-calls = ["new", "commands", "is_open", "reach", "programs", "records", "set_reach", "join", "leave", "receive", "finish", "approve", "reject"]
+calls = ["new", "commands", "is_open", "waiting", "asking", "show_next", "reach", "programs", "records", "set_reach", "join", "leave", "receive", "finish", "approve", "reject"]
 
 [[type]]
 id = "DeskOutput"
@@ -52,7 +53,7 @@ values = ["Running", "Waiting", "Done", "Failed", "Rejected", "Withdrawn", "Refu
 [[type]]
 id = "CommandPanel"
 module = "view.commands"
-events = ["CommandEvent::Reach", "CommandEvent::End"]
+events = ["CommandEvent::Reach", "CommandEvent::ShowNext", "CommandEvent::End"]
 
 [[type]]
 id = "CommandSign"
@@ -61,6 +62,7 @@ events = ["on_open"]
 
 [element_keys]
 reach = "<key>/reach/<off|read|change>"
+next = "<key>/next"
 end = "<key>/programs/access/<program>/end"
 show = "<key>/show"
 

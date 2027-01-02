@@ -100,6 +100,7 @@ fn serve(door: &Door, woken: &Receiver<()>, mut programs: usize) -> Vec<String> 
             _ => Vec::new(),
         };
         let mut left = door.deliver(out);
+        left.extend(desk.show_next());
         while let Some(output) = left.pop() {
             let more = match output {
                 DeskOutput::Run(call) => {
@@ -122,6 +123,7 @@ fn serve(door: &Door, woken: &Receiver<()>, mut programs: usize) -> Vec<String> 
                 _ => Vec::new(),
             };
             left.extend(door.deliver(more));
+            left.extend(desk.show_next());
         }
     }
     tasks
@@ -217,6 +219,43 @@ fn hcm_054_a_program_that_reads_nothing_is_left_behind() {
     drop(deaf);
     assert_eq!(next(&door, &woken), DoorEvent::Left(id));
     door.send(ProgramId(99), "nobody".into());
+}
+
+#[test]
+fn hcm_056_a_program_that_never_stops_leaves_room_for_the_person() {
+    let folder = Folder::new("flood");
+    let (door, woken) = open(&folder);
+    let mut program = UnixStream::connect(folder.socket()).unwrap();
+    let flood =
+        std::thread::spawn(move || while program.write_all(&b"x\n".repeat(1_000)).is_ok() {});
+    for _ in 0..50 {
+        woken.recv_timeout(Duration::from_secs(10)).unwrap();
+        let mut taken = 0;
+        while door.next().is_some() {
+            // Slower than the program sends.
+            std::thread::sleep(Duration::from_micros(200));
+            taken += 1;
+            assert!(taken <= 32, "the application cannot do anything else");
+        }
+    }
+    drop(door);
+    flood.join().unwrap();
+}
+
+/// A new door gives no number again.
+#[test]
+fn hcm_057_each_program_has_a_number_of_its_own() {
+    let folder = Folder::new("number");
+    let mut known = Vec::new();
+    for _ in 0..3 {
+        let (door, woken) = open(&folder);
+        let _program = UnixStream::connect(folder.socket()).unwrap();
+        let DoorEvent::Joined(id) = next(&door, &woken) else {
+            panic!("nobody came")
+        };
+        assert!(!known.contains(&id));
+        known.push(id);
+    }
 }
 
 #[test]

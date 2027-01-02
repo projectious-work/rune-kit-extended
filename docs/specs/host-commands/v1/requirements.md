@@ -17,7 +17,7 @@ them.
 - **HCM-010** The list of commands SHALL name each one with its title, its description, a schema of its values, whether it only reads and
   whether it asks.
 - **HCM-011** The desk SHALL speak the versions of MCP in `interfaces.toml`. It SHALL keep the name that a program gives itself without
-  hidden signs and with at most 60 characters.
+  hidden signs and with at most 60 characters. A name that it gives later SHALL NOT replace the first.
 - **HCM-012** IF a line is no valid message, THEN the desk SHALL answer with the error of JSON-RPC and go on. A note SHALL get no answer.
 
 ## Commands
@@ -32,7 +32,9 @@ them.
 
 - **HCM-030** A command that asks SHALL run only after the application passed on the yes of a person for the same values. No message of a
   program SHALL count as a yes.
-- **HCM-031** Questions SHALL wait for each other, so that a list never changes under the hand of the person.
+- **HCM-031** A command that asks SHALL come before a person only when they want to read the next one, and only one at a time. After a
+  decision, a command taken back or a program that left, no other SHALL take its place by itself. The application SHALL be able to name the
+  program that asks.
 - **HCM-032** WHEN a program takes its command back or the reach becomes smaller, a command that waits SHALL be taken back. A program SHALL
   take back only its own.
 - **HCM-033** WHEN the access is turned off, each connection SHALL end and each waiting command SHALL be taken back. What runs already ends
@@ -44,6 +46,8 @@ them.
 - **HCM-040** The desk SHALL hold the limits in `interfaces.toml`, and answer what goes beyond them with an error.
 - **HCM-041** Debug output of the desk, its outputs and the events of the door SHALL NOT hold values or messages.
 
+- **HCM-042** Commands that only read or were refused SHALL NOT push commands that change something or ask out of the last commands.
+
 ## The door
 
 - **HCM-050** The socket SHALL stand in a folder that only the user can enter, and only the user SHALL be able to open it. IF others can
@@ -53,6 +57,8 @@ them.
 - **HCM-052** The door SHALL pass on lines in their order, and end a connection after the lines before.
 - **HCM-053** IF a line is longer than `message_bytes`, THEN the connection SHALL end after it was reported.
 - **HCM-054** The application SHALL never wait for a program. A program that does not read SHALL lose its connection.
+- **HCM-056** After 32 events in a row the door SHALL let the application do its other work, and wake it for the rest.
+- **HCM-057** The number of a program SHALL never be used twice, also not by another door of the same application.
 - **HCM-055** On a system without such sockets the door SHALL say that it is not supported.
 
 ## The program
@@ -64,7 +70,8 @@ them.
 ## The views
 
 - **HCM-070** The settings SHALL show the switch with its three steps and what the chosen one means, each command with what it does and
-  whether it is open, the connected programs with a way to end each, and the last commands with their outcome.
+  whether it is open, how many commands wait for the person with a way to read the next, the connected programs with a way to end
+  each, and the last commands with their outcome.
 - **HCM-071** While the access is on, `CommandSign` SHALL say so and name the connected programs. While it is off, it SHALL show nothing.
 - **HCM-072** Everything SHALL work with the keyboard and have names for a screen reader, in English and German.
 
@@ -84,9 +91,11 @@ them.
 | A text in the data talks an agent into a command | `HCM-002`, `HCM-030`; the application marks what cannot be undone as asking |
 | A program approves its own command | `HCM-030`. The access for developers (`outside-control`) could press the button; Rune refuses it in a release build |
 | Hidden or wrong values | `HCM-020`, `HCM-021`; the view for approval shows hidden signs by their code |
-| A flood of messages, programs or lines | `HCM-040`, `HCM-053`, `HCM-054` |
+| A press that was meant for one command approves another | `HCM-031` |
+| A flood of messages, programs or lines, also so that the person can no longer turn it off | `HCM-040`, `HCM-053`, `HCM-054`, `HCM-056` |
+| A program hides what it did, or takes another name | `HCM-011`, `HCM-042` |
 | Values in a log | `HCM-041` |
 | Another program imitates the door | The folder belongs to the user (`HCM-050`) |
 
-The last 50 commands stay in memory, with the name of the program and the title, without values. No secrets, authentication or
+Up to 50 of the last commands stay in memory, with the name of the program and the title, without values. No secrets, authentication or
 cryptography.

@@ -97,10 +97,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     say("End it with Ctrl+D.");
     let mut tasks = vec!["Bread".to_owned()];
     let mut question: Option<ActionList> = None;
+    // What the person was told last: how many wait, and whether one is before them.
+    let mut told = (0, false);
     for reason in woken {
         let mut outputs = match reason {
             Wake::End => break,
             Wake::Door => Vec::new(),
+            Wake::Typed(line) if line.trim() == "next" => desk.show_next(),
             Wake::Typed(line) => {
                 let asked = question.take();
                 let actions = asked.iter().flat_map(|list| list.actions());
@@ -134,7 +137,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     DeskOutput::Ask(_, list) => {
                         for action in list.actions() {
                             let title = action.text("title").unwrap_or_default();
-                            say(&format!("{} {title:?}? Type yes or no:", action.title()));
+                            let who = desk.asking().map_or("", |program| program.name());
+                            say(&format!(
+                                "{who}: {} {title:?}? Type yes or no:",
+                                action.title()
+                            ));
                         }
                         question = Some(list);
                     }
@@ -147,6 +154,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             outputs = more;
         }
+        // A command never comes by itself, or a "yes" could meet one that nobody has read.
+        let count = desk.waiting();
+        if count > 0 && question.is_none() && (count, false) != told {
+            say(&format!(
+                "Commands that wait for you: {count}. Type next to read one."
+            ));
+        }
+        told = (count, question.is_some());
     }
     Ok(())
 }

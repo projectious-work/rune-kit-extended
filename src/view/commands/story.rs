@@ -16,17 +16,17 @@ fn desk(reach: CommandReach) -> Option<CommandDesk> {
         |id: &str, label: &str| ActionField::new(id, label, ActionFieldKind::Text { max: 40 });
     let commands = vec![
         RemoteCommand::new(
-            ActionSpec::new("list", "List appointments"),
+            ActionSpec::new("list", "List the meetings"),
             CommandEffect::Reads,
-            "All appointments of a day.",
+            "Those on one day.",
         ),
         RemoteCommand::new(
-            ActionSpec::new("move", "Move an appointment").field(words("day", "Day")),
+            ActionSpec::new("move", "Reschedule a meeting").field(words("day", "Day")),
             CommandEffect::Changes,
             "",
         ),
         RemoteCommand::new(
-            ActionSpec::new("delete", "Delete an appointment").field(words("title", "Title")),
+            ActionSpec::new("delete", "Delete a meeting").field(words("title", "Title")),
             CommandEffect::Asks,
             "",
         ),

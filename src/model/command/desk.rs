@@ -34,8 +34,9 @@ pub enum DeskOutput {
     Send(ProgramId, String),
     /// Runs the command and calls [`CommandDesk::finish`].
     Run(CommandCall),
-    /// Shows the list to a person, such as with `ActionApproval`, and calls [`CommandDesk::approve`] or
-    /// [`CommandDesk::reject`]. The next one comes only after that.
+    /// Shows the list to a person, such as with `ActionApproval`, with the name of the program that asks, and
+    /// calls [`CommandDesk::approve`] or [`CommandDesk::reject`]. It comes only from
+    /// [`CommandDesk::show_next`].
     Ask(ProgramId, ActionList),
     /// Takes the list back that a person has before them.
     Withdraw,
@@ -121,6 +122,32 @@ impl CommandDesk {
         &self.offer.commands
     }
 
+    /// How many commands wait for a person who has not read them yet.
+    pub fn waiting(&self) -> usize {
+        let all = self.calls.iter().filter(|c| c.waits.is_some()).count();
+        all - usize::from(self.asking)
+    }
+
+    /// The program whose command a person has before them.
+    pub fn asking(&self) -> Option<&Program> {
+        let call = self.calls.iter().find(|c| c.waits.is_some());
+        let program = call.filter(|_| self.asking)?.program;
+        self.programs.iter().find(|p| p.id == program)
+    }
+
+    /// A person wants to read the next command that waits. Nothing else puts one before them, so that a press
+    /// meant for one command never reaches another. While they have one, nothing changes.
+    #[must_use = "the host carries the outputs out"]
+    pub fn show_next(&mut self) -> Vec<DeskOutput> {
+        if self.asking {
+            return Vec::new();
+        }
+        let waits = |c: &Call| Some(DeskOutput::Ask(c.program, c.waits.clone()?));
+        let next = self.calls.iter().find_map(waits);
+        self.asking = next.is_some();
+        next.into_iter().collect()
+    }
+
     /// Whether programs may use this command now.
     pub fn is_open(&self, command: &RemoteCommand) -> bool {
         self.reach.allows(command.effect)
@@ -201,7 +228,6 @@ impl CommandDesk {
         for call in self.calls.iter_mut().filter(|c| c.program == program) {
             call.dropped = true;
         }
-        self.ask(&mut out);
         out.push(DeskOutput::Close(program));
         out
     }
@@ -227,7 +253,9 @@ impl CommandDesk {
         let answer = match method.as_str() {
             "initialize" => {
                 let said = short(protocol::introduced(&values));
-                if let Some(known) = self.programs.iter_mut().find(|p| p.id == program) {
+                // The first name stays, so that a program is no other one while a person decides.
+                let mut all = self.programs.iter_mut();
+                if let Some(known) = all.find(|p| p.id == program && p.name.is_empty()) {
                     known.name = said;
                 }
                 protocol::welcome(&name, &values, [&self.title, &self.version])
@@ -270,12 +298,12 @@ impl CommandDesk {
         let checked = self.offer.catalog.check(&[action]);
         let (list, effect) = match (checked, known) {
             (_, Some((_, effect))) if !self.reach.allows(effect) => {
-                self.note(ticket, program, title, CommandOutcome::Refused);
+                self.note(ticket, program, title, CommandOutcome::Refused, None);
                 return send(protocol::not_open(&name));
             }
             (Ok(list), Some((_, effect))) => (list, effect),
             (Err(refusal), _) => {
-                self.note(ticket, program, title, CommandOutcome::Refused);
+                self.note(ticket, program, title, CommandOutcome::Refused, None);
                 return send(protocol::refused(&name, &refusal));
             }
             // The catalog has the same commands, so it refuses what is unknown.
@@ -288,7 +316,7 @@ impl CommandDesk {
         } else {
             CommandOutcome::Running
         };
-        self.note(ticket, program, title, outcome);
+        self.note(ticket, program, title, outcome, Some(effect));
         if !asks {
             out.extend(list.actions().iter().map(|action| {
                 let action = action.clone();
@@ -306,7 +334,6 @@ impl CommandDesk {
             waits: asks.then_some(list),
             dropped: false,
         });
-        self.ask(&mut out);
         out
     }
 
@@ -351,13 +378,11 @@ impl CommandDesk {
         let (ticket, program) = (call.ticket, call.program);
         self.asking = false;
         self.mark(ticket, CommandOutcome::Running);
-        let mut out = vec![DeskOutput::Run(CommandCall {
+        vec![DeskOutput::Run(CommandCall {
             ticket,
             program,
             action: action.clone(),
-        })];
-        self.ask(&mut out);
-        out
+        })]
     }
 
     /// A person said no to the action with this identity.
@@ -378,7 +403,6 @@ impl CommandDesk {
             protocol::rejected,
             &mut out,
         );
-        self.ask(&mut out);
         out
     }
 
@@ -388,21 +412,6 @@ impl CommandDesk {
             return None;
         }
         self.calls.iter_mut().find(|c| c.waits.is_some())
-    }
-
-    /// Puts the next waiting call before a person.
-    fn ask(&mut self, out: &mut Vec<DeskOutput>) {
-        if self.asking {
-            return;
-        }
-        let mut waiting = self
-            .calls
-            .iter()
-            .filter_map(|c| Some((c.program, c.waits.as_ref()?)));
-        if let Some((program, list)) = waiting.next() {
-            out.push(DeskOutput::Ask(program, list.clone()));
-            self.asking = true;
-        }
     }
 
     /// Takes back what waits for a person.
@@ -439,7 +448,6 @@ impl CommandDesk {
         if let Some(call) = own.find(|c| c.program == program && c.name == *name) {
             call.dropped = true;
         }
-        self.ask(out);
     }
 
     fn end(
@@ -463,16 +471,22 @@ impl CommandDesk {
         program: ProgramId,
         title: Option<String>,
         outcome: CommandOutcome,
+        effect: Option<CommandEffect>,
     ) {
         let known = self.programs.iter().find(|p| p.id == program);
+        let acts = outcome != CommandOutcome::Refused && effect != Some(CommandEffect::Reads);
         self.records.push_back(CommandRecord {
             number: ticket.0,
             program: known.map(|p| p.name.clone()).unwrap_or_default(),
             title,
             outcome,
+            acts,
         });
-        while self.records.len() > RECORDS {
-            self.records.pop_front();
+        // What only reads or was refused has a part of its own, so that it cannot push out a change.
+        let same = self.records.iter().filter(|r| r.acts == acts).count();
+        if same > RECORDS / 2 {
+            let oldest = self.records.iter().position(|r| r.acts == acts);
+            oldest.and_then(|at| self.records.remove(at));
         }
     }
 

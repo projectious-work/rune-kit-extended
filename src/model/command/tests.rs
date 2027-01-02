@@ -99,6 +99,12 @@ fn only(list: &ActionList) -> CheckedAction {
     list.actions()[0].clone()
 }
 
+/// A command that waits, as a person reads it after they asked for it.
+fn read(desk: &mut CommandDesk, out: &[DeskOutput]) -> ActionList {
+    assert!(out.is_empty(), "nothing comes unasked: {out:?}");
+    asked(&desk.show_next())
+}
+
 fn outcomes(desk: &CommandDesk) -> Vec<CommandOutcome> {
     desk.records().map(CommandRecord::outcome).collect()
 }
@@ -287,7 +293,10 @@ fn hcm_022_a_failure_and_a_long_answer_are_told() {
 #[test]
 fn hcm_030_only_a_person_lets_such_a_command_run() {
     let mut desk = desk(CommandReach::Change);
-    let list = asked(&desk.receive(ONE, &call(1, "delete", &json!({ "id": "a" }))));
+    let out = desk.receive(ONE, &call(1, "delete", &json!({ "id": "a" })));
+    assert_eq!(desk.waiting(), 1);
+    let list = read(&mut desk, &out);
+    assert_eq!(desk.asking().map(Program::id), Some(ONE));
     assert_eq!(outcomes(&desk), [CommandOutcome::Waiting]);
     // Nothing that a program can send approves it, and the host cannot finish it before.
     for method in ["approve", "tools/approve", "notifications/approved"] {
@@ -311,26 +320,31 @@ fn hcm_030_only_a_person_lets_such_a_command_run() {
 /// The same command with another value, under the same identity.
 fn desk_action(id: &str) -> CheckedAction {
     let mut other = desk(CommandReach::Change);
-    only(&asked(
-        &other.receive(ONE, &call(1, "delete", &json!({ "id": id }))),
-    ))
+    let out = other.receive(ONE, &call(1, "delete", &json!({ "id": id })));
+    only(&read(&mut other, &out))
 }
 
 #[test]
 fn hcm_031_questions_come_one_after_the_other() {
     let mut desk = desk(CommandReach::Change);
     assert!(desk.join(TWO).is_empty());
-    let first = asked(&desk.receive(ONE, &call(1, "delete", &json!({ "id": "a" }))));
+    let out = desk.receive(ONE, &call(1, "delete", &json!({ "id": "a" })));
+    let first = read(&mut desk, &out);
     assert!(
         desk.receive(TWO, &call(1, "delete", &json!({ "id": "b" })))
             .is_empty()
     );
+    assert!(desk.show_next().is_empty(), "one at a time");
     let out = desk.reject(only(&first).id());
     assert_eq!(
-        answer(&out[..1])["result"]["structuredContent"]["code"],
+        answer(&out)["result"]["structuredContent"]["code"],
         "rejected"
     );
-    let second = asked(&out[1..]);
+    // The second one waits until the person wants it: a second press reaches nothing.
+    assert_eq!((desk.waiting(), desk.asking()), (1, None));
+    assert!(desk.approve(&only(&first)).is_empty());
+    assert!(desk.reject(only(&first).id()).is_empty());
+    let second = asked(&desk.show_next());
     assert_eq!(only(&second).text("id"), Some("b"));
     assert!(desk.reject(&Id::new("99")).is_empty());
     assert_eq!(
@@ -347,10 +361,11 @@ fn hcm_032_a_question_is_taken_back() {
     let _ = desk.receive(TWO, &call(1, "delete", &json!({ "id": "b" })));
     let note = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled",
         "params": { "requestId": 1 } });
-    // The program takes its own back, not that of the other.
+    assert_eq!(only(&asked(&desk.show_next())).text("id"), Some("a"));
+    // The program takes its own back, not that of the other, which does not take its place.
     let out = desk.receive(ONE, &note.to_string());
-    assert_eq!(out[0], DeskOutput::Withdraw);
-    assert_eq!(only(&asked(&out[1..])).text("id"), Some("b"));
+    assert_eq!(out, [DeskOutput::Withdraw]);
+    assert_eq!(only(&asked(&desk.show_next())).text("id"), Some("b"));
     // Less reach takes the rest back and says so.
     let out = desk.set_reach(CommandReach::Read);
     assert_eq!(out[0], DeskOutput::Withdraw);
@@ -366,6 +381,7 @@ fn hcm_033_off_ends_everything() {
     let mut desk = desk(CommandReach::Change);
     let running = run(&desk.receive(ONE, &call(1, "list", &json!({}))));
     let _ = desk.receive(ONE, &call(2, "delete", &json!({ "id": "a" })));
+    let _ = desk.show_next();
     let out = desk.set_reach(CommandReach::Off);
     assert_eq!(out.first(), Some(&DeskOutput::Withdraw));
     assert_eq!(out.last(), Some(&DeskOutput::Close(ONE)));
@@ -386,6 +402,7 @@ fn hcm_033_off_ends_everything() {
 fn hcm_034_a_program_leaves() {
     let mut desk = desk(CommandReach::Change);
     let _ = desk.receive(ONE, &call(1, "delete", &json!({ "id": "a" })));
+    let _ = desk.show_next();
     assert_eq!(
         desk.leave(ONE),
         [DeskOutput::Withdraw, DeskOutput::Close(ONE)]
@@ -414,7 +431,36 @@ fn hcm_040_the_limits_hold() {
     for number in 0..200 {
         let _ = desk.receive(TWO, &call(number, "unknown", &json!({})));
     }
-    assert_eq!(desk.records().count(), RECORDS);
+    assert_eq!(desk.records().count(), RECORDS / 2);
+}
+
+#[test]
+fn hcm_042_nothing_hides_what_a_program_changed() {
+    let mut desk = desk(CommandReach::Change);
+    let moved = json!({ "id": "a", "hour": 3 });
+    let change = run(&desk.receive(ONE, &call(1, "move", &moved)));
+    let _ = desk.finish(change.ticket, Ok(CommandAnswer::default()));
+    for number in 2..200 {
+        let name = if number % 2 == 0 { "unknown" } else { "list" };
+        for output in desk.receive(ONE, &call(number, name, &json!({}))) {
+            if let DeskOutput::Run(call) = output {
+                let _ = desk.finish(call.ticket, Ok(CommandAnswer::default()));
+            }
+        }
+    }
+    let oldest = desk.records().last().unwrap();
+    assert_eq!(oldest.title(), Some("Move an appointment"));
+    assert_eq!(oldest.outcome(), CommandOutcome::Done);
+}
+
+#[test]
+fn hcm_011_a_program_keeps_its_first_name() {
+    let mut desk = desk(CommandReach::Change);
+    for name in ["Planner", "System"] {
+        let hello = json!({ "clientInfo": { "name": name } });
+        let _ = desk.receive(ONE, &ask("initialize", 1, &hello));
+        assert_eq!(desk.programs()[0].name(), "Planner");
+    }
 }
 
 #[test]

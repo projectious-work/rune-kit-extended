@@ -8,7 +8,7 @@ use std::net::Shutdown;
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -20,12 +20,17 @@ use crate::{DoorError, DoorEvent};
 
 /// Events that wait for the host. A program that sends more waits until the host is ready.
 const EVENTS: usize = 64;
+/// Events that the host takes before it does its other work, such as drawing and hearing the person.
+const TURN: usize = 32;
 /// Lines that wait for a program. One that reads nothing loses its connection.
 const LINES: usize = 64;
 /// Connections at once: a few more than the desk takes, so that it can say why it refuses.
 const CONNECTIONS: usize = PROGRAMS + 2;
 /// How long a line may wait to be taken by a program that reads too slowly.
 const PATIENCE: Duration = Duration::from_secs(10);
+
+/// The number of the next program, over all doors: none is used twice.
+static NUMBER: AtomicU64 = AtomicU64::new(1);
 
 enum Out {
     Line(String),
@@ -43,7 +48,9 @@ pub struct Door {
     path: PathBuf,
     /// The device and number of the socket, so that another one with the same name stays.
     made: (u64, u64),
-    events: Mutex<Receiver<DoorEvent>>,
+    /// The events, and how many the host took since it last went back to its other work.
+    events: Mutex<(Receiver<DoorEvent>, usize)>,
+    wake: Arc<dyn Fn() + Send + Sync>,
     writers: Writers,
     closed: Arc<AtomicBool>,
 }
@@ -97,7 +104,7 @@ pub fn connect(path: &Path) -> io::Result<(UnixStream, UnixStream)> {
 
 impl Door {
     /// Opens the door at this path, such as that of [`default_path`]. Only the owner of its folder may enter
-    /// the folder. `wake` is called from other threads whenever [`Door::next`] has something.
+    /// the folder. `wake` is called whenever [`Door::next`] has something, from other threads and from `next` itself.
     ///
     /// # Errors
     ///
@@ -109,7 +116,10 @@ impl Door {
             // A socket that nobody listens on stayed behind after a crash.
             Ok(_) => match UnixStream::connect(path) {
                 Ok(_) => return Err(DoorError::InUse),
-                Err(_) => fs::remove_file(path)?,
+                Err(error) if error.kind() == ErrorKind::ConnectionRefused => {
+                    fs::remove_file(path)?
+                }
+                Err(error) => return Err(error.into()),
             },
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
@@ -122,12 +132,13 @@ impl Door {
             let _ = fs::remove_file(path);
             return Err(DoorError::OpenFolder);
         }
+        let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(wake);
         let (send, events) = sync_channel(EVENTS);
         let writers = Writers::default();
         let closed = Arc::new(AtomicBool::new(false));
         let hall = Hall {
             send,
-            wake: Arc::new(wake),
+            wake: Arc::clone(&wake),
             writers: Arc::clone(&writers),
             closed: Arc::clone(&closed),
         };
@@ -137,15 +148,27 @@ impl Door {
         Ok(Door {
             path: path.to_owned(),
             made: (about.dev(), about.ino()),
-            events: Mutex::new(events),
+            events: Mutex::new((events, 0)),
+            wake,
             writers,
             closed,
         })
     }
 
-    /// What happened next; `None` if there is nothing now. It never waits.
+    /// What happened next. It never waits. `None` if there is nothing now, and also after some events in a
+    /// row: then it calls `wake` for the rest, so that a program that sends without end cannot keep the
+    /// application from hearing the person.
     pub fn next(&self) -> Option<DoorEvent> {
-        held(&self.events).try_recv().ok()
+        let mut events = held(&self.events);
+        if events.1 < TURN {
+            let next = events.0.try_recv().ok();
+            events.1 = if next.is_some() { events.1 + 1 } else { 0 };
+            return next;
+        }
+        events.1 = 0;
+        drop(events);
+        (self.wake)();
+        None
     }
 
     /// Sends a line. A program that does not read loses its connection.
@@ -199,7 +222,6 @@ impl Hall {
     }
 
     fn welcome(&self, listener: &UnixListener) {
-        let mut number = 0;
         for stream in listener.incoming() {
             if self.closed.load(Ordering::SeqCst) {
                 return;
@@ -212,7 +234,7 @@ impl Hall {
             if held(&self.writers).len() >= CONNECTIONS {
                 continue;
             }
-            number += 1;
+            let number = NUMBER.fetch_add(1, Ordering::Relaxed);
             // A program that gets no thread loses its connection.
             let _ = self.attend(ProgramId(number), stream);
         }

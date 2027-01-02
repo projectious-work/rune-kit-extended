@@ -52,8 +52,12 @@ The library opens no connection. The package `rune-kit-extended-commands` does, 
 | Output | What to do |
 |---|---|
 | `Run` | Do it, then call `desk.finish` with the answer or the reason |
-| `Ask` | Show the list with `ActionApproval`; call `desk.approve` or `desk.reject` with the decision |
+| `Ask` | Show the list with `ActionApproval` and the name from `desk.asking()`; call `desk.approve` or `desk.reject` with the decision |
 | `Withdraw` | Take the list away, such as with `ApprovalState::withdraw` |
+
+A command that asks never comes by itself: otherwise a second click could approve one that nobody has read. `desk.waiting()` says how many
+wait. When the user presses "Read the next one" in the `CommandPanel`, call `desk.show_next()`. Show the list below the panel or in a
+dialog, not where that button was.
 
 The example `tasks` of the package shows all of it in one file without a window:
 
@@ -84,4 +88,4 @@ claude mcp add tasks -- rune-kit-extended-commands tasks-example
 - Only programs of the same user on the same device get in. These programs can read the files of the user anyway; the access is no wall
   against a hostile one among them.
 - A program can call itself as it likes. Give no right because of a name.
-- The library keeps the last 50 commands in memory. Keep an own log if you have to prove what happened.
+- The library keeps up to 50 of the last commands in memory: 25 that change something or ask, and 25 others. Keep an own log if you have to prove what happened.
