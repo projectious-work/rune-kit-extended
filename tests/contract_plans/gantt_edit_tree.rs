@@ -106,25 +106,30 @@ fn ged076_a_new_milestone_has_no_length() {
     assert_eq!(new.timing(), Some(days(5, 5)));
 }
 
-/// `GED-076`, `GED-060`: without a current task the button makes the last one. An empty plan has
-/// no current task; one with tasks only if the view does not choose one by itself.
+/// `GED-076`, `GED-060`: without a current task the button makes the last one. An empty plan has no
+/// current task. In the other case the current task is gone with a new plan; the contract does not
+/// say if the view then chooses another one, so where it does the new task stands right below it.
 #[test]
 fn ged076_without_a_current_task_the_new_one_is_the_last() {
-    for given in [
-        Plan::default(),
-        plan(vec![task("a", 2, 5), task("b", 5, 9)], vec![]),
-    ] {
-        let empty = given.tasks().is_empty();
-        let mut rt = open(structure(given), WIDE);
-        if !empty && current(&rt).is_some() {
-            continue;
-        }
+    let two = || vec![task("a", 2, 5), task("b", 5, 9)];
+    for left in [vec![], two()] {
+        let mut all = left.clone();
+        all.push(task("gone", 9, 12));
+        let mut rt = open(structure(plan(all, vec![])), WIDE);
+        choose(&mut rt, "gone");
+        rt.state.gantt.set_plan(plan(left, vec![]));
+        settle(&mut rt);
+        let before = match current(&rt).as_deref() {
+            Some("a") => Some("b"),
+            Some("b") | None => None,
+            Some(other) => panic!("{other} is not in the plan"),
+        };
         click(&mut rt, "plan/edit/item/new");
         type_text(&mut rt, "Last");
         settle(&mut rt);
         press(&mut rt, Key::Enter);
         let (place, new) = created(&rt);
-        assert_eq!(place, at(None, None));
+        assert_eq!(place, at(None, before));
         assert_eq!(new.title(), "Last");
     }
 }
@@ -603,4 +608,36 @@ fn ged085_a_finger_scrolls_or_moves_the_current_row() {
     let (from, to) = (hand(&rt, "t2"), hand(&rt, "t6"));
     swipe(&mut rt, from, to, 1.0);
     assert_eq!(placed(&rt), ("t2".into(), at(Some("t6"), None)));
+}
+
+/// `GED-078`: another action proposes what was written, too. Which buttons stand there while a title
+/// is written is not said, so each of these that does is tried; the zoom levels always are.
+#[test]
+fn ged078_another_action_proposes_the_title() {
+    let mut tried = 0;
+    for button in [
+        "toolbar/month",
+        "toolbar/day",
+        "edit/item/new",
+        "edit/item/move",
+        "edit/item/progress",
+    ] {
+        let mut rt = at_rows(structure(tree()), "sell");
+        letter(&mut rt, "r");
+        rewrite(&mut rt, "Ship");
+        let key = format!("plan/{button}");
+        if !there(&rt, &key) {
+            continue;
+        }
+        tried += 1;
+        click(&mut rt, &key);
+        let want = PlanChange::Rename {
+            task: id("sell"),
+            before: title("sell"),
+            after: "Ship".into(),
+        };
+        let all: Vec<PlanChange> = proposed(&rt).into_iter().map(|one| one.change).collect();
+        assert_eq!(all, [want], "{button}");
+    }
+    assert!(tried > 0, "no action can be reached");
 }

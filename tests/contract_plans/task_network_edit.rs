@@ -5,8 +5,8 @@ use rune_kit_extended::model::plan::{Dependency, DependencyKind, Plan, PlanChang
 use rune_kit_extended::rune::Key;
 
 use crate::common::{
-    announced, drag, hold, hush, id, ids, letter, link, middle, picture, plan, press_at, release,
-    says, task, title,
+    announced, apart, drag, ground, hold, hush, id, ids, letter, link, middle, picture, plan,
+    press_at, release, says, task, there, title,
 };
 use crate::gantt_host::days;
 use crate::network_host::{
@@ -41,6 +41,7 @@ fn new_link(rt: &Window) -> Dependency {
 
 /// `TNW-060`, `TNW-069`, J6.1: a drag from one box to another shows a line to the pointer, moves no
 /// box, and gives one proposal of a dependency from the end of the first to the start of the second.
+/// The box under the pointer has a dashed edge; afterwards both tasks have a dashed outline.
 #[test]
 fn tnw060_a_drag_draws_a_dependency() {
     let mut rt = open(free(fork()), WIDE);
@@ -53,12 +54,26 @@ fn tnw060_a_drag_draws_a_dependency() {
         target[2] + 6.0,
         target[3] + 6.0,
     ];
-    let calm = picture(&mut rt).part(around);
+    let (first, other) = (box_of(&rt, "a"), box_of(&rt, "b"));
+    rt.pointer_move(2.0, 2.0);
+    settle(&mut rt);
+    let image = picture(&mut rt);
+    let calm = image.part(around);
+    let edges = [first, target, other].map(|place| image.dashes(place));
     hold(&mut rt, from, to);
     assert!(rt.state.proposals.is_empty());
     assert_eq!(box_of(&rt, "d"), before, "the network does not move");
-    assert_ne!(picture(&mut rt).part(around), calm, "the edge of the box");
+    let image = picture(&mut rt);
+    assert_ne!(image.part(around), calm, "the edge of the box");
+    assert!(image.dashes(target) >= edges[1] + 6, "it is dashed");
     release(&mut rt, to);
+    rt.pointer_move(2.0, 2.0);
+    settle(&mut rt);
+    let image = picture(&mut rt);
+    let waits = [first, target, other].map(|place| image.dashes(place));
+    assert!(waits[0] >= edges[0] + 6, "{edges:?} {waits:?}");
+    assert!(waits[1] >= edges[1] + 6, "{edges:?} {waits:?}");
+    assert!(waits[2] < edges[2] + 6, "only these: {edges:?} {waits:?}");
     let new = new_link(&rt);
     assert_eq!((new.from(), new.to()), (&id("a"), &id("z")));
     assert_eq!(new.dependency_kind(), DependencyKind::FinishToStart);
@@ -331,7 +346,7 @@ fn tnw066_tasks_need_their_own_switch() {
 }
 
 /// `TNW-067`, J6.2: in the list the selected task is renamed, deleted and followed by a new one as
-/// in the picture.
+/// in the picture, and a dependency is made with a press on the other task and deleted.
 #[test]
 fn tnw067_the_list_offers_the_same_changes() {
     let listing = || {
@@ -356,6 +371,25 @@ fn tnw067_the_list_offers_the_same_changes() {
     settle(&mut rt);
     press(&mut rt, Key::Enter);
     assert!(matches!(the_change(&rt), PlanChange::Add(_)));
+
+    let mut rt = listing();
+    push(&mut rt, "Tool link");
+    let all = rt.elements();
+    let other = all
+        .iter()
+        .find(|one| !one.exiting && one.text.as_deref() == Some(title("z").as_str()));
+    let place = middle(other.expect("z stands in the list").rect);
+    press_at(&mut rt, place);
+    push(&mut rt, "Tool apply");
+    let new = new_link(&rt);
+    assert_eq!((new.from(), new.to()), (&id("b"), &id("z")));
+
+    let mut rt = selecting(free(fork()), of_link("a-b"));
+    push(&mut rt, "Tool list");
+    assert_eq!(rt.state.net.selected(), Some(&of_link("a-b")));
+    let unlink = offers(&rt, "Tool unlink");
+    push(&mut rt, if unlink { "Tool unlink" } else { "Tool delete" });
+    assert!(matches!(the_change(&rt), PlanChange::Unlink(one) if one.id() == &id("a-b")));
 }
 
 /// `TNW-068`, J6.3: a finger on a box that is not selected moves the network; from the selected one
@@ -447,4 +481,75 @@ fn tnw069_the_host_answers() {
     press(&mut rt, Key::Escape);
     assert!(rt.find("net/notice").is_none(), "Escape dismisses it");
     assert_eq!(rt.state.net.plan().dependencies().len(), 4);
+}
+
+/// `TNW-060`, J6.1: a dashed line follows the pointer. The plan has no dependency, so all that is
+/// drawn between the box and the pointer belongs to this line: several pieces with gaps.
+#[test]
+fn tnw060_a_dashed_line_follows_the_pointer() {
+    let given = plan(vec![task("a", 2, 5), task("b", 2, 5)], vec![]);
+    let mut rt = open(free(given), WIDE);
+    let own = box_of(&rt, "a");
+    let from = middle(own);
+    for down in [30.0, -20.0] {
+        let to = (own[0] + own[2] + 200.0, from.1 + down);
+        hold(&mut rt, from, to);
+        assert!(there(&rt, "net/preview"));
+        // The columns of pixels from the box to shortly before the pointer that show the line.
+        let (left, wide) = (own[0] + own[2] + 6.0, 170.0);
+        let area = [left, from.1 - 60.0, wide, 120.0];
+        let image = picture(&mut rt);
+        let back = ground(&image.part(area));
+        let shown: Vec<bool> = (0..wide as u16)
+            .map(|x| {
+                let column = image.part([left + f32::from(x), area[1], 1.0, area[3]]);
+                column.iter().any(|pixel| apart(*pixel, back) > 24)
+            })
+            .collect();
+        let pieces = shown.windows(2).filter(|two| !two[0] && two[1]).count();
+        assert!(pieces >= 3, "{pieces} pieces: {shown:?}");
+        rt.cancel_pointer();
+        settle(&mut rt);
+    }
+}
+
+/// `TNW-068`, `TNW-063`, J6.3: in a view of 320 points each tool for the selected task is a button
+/// within the view or a choice in a menu. The contract does not name the button of the menu, so
+/// each other button for changing is tried.
+#[test]
+fn tnw068_what_has_no_room_stands_in_a_menu() {
+    let small = || {
+        let mut rt = open(free(fork()), (320.0, 700.0));
+        assert!(rt.state.net.select(Some(of_task("a"))));
+        settle(&mut rt);
+        rt
+    };
+    let shown = |rt: &Window, label: &str| {
+        rt.elements().iter().any(|one| {
+            let name = one.accessible_name.as_deref().unwrap_or("");
+            let [x, _, width, _] = one.visible;
+            !one.exiting && name.starts_with(label) && width > 0.0 && x >= 0.0 && x + width <= 320.5
+        })
+    };
+    let rt = small();
+    let all = rt.elements();
+    let others: Vec<(f32, f32)> = all
+        .iter()
+        .filter(|one| !one.exiting && one.visible[2] > 0.0 && one.role == "button")
+        .filter(|one| {
+            let name = one.accessible_name.as_deref().unwrap_or("");
+            let key = one.key.as_deref().unwrap_or("");
+            key.starts_with("net/") && !name.starts_with("Tool")
+        })
+        .map(|one| middle(one.rect))
+        .collect();
+    for tool in ["link", "new", "rename", "delete"] {
+        let label = format!("Tool {tool}");
+        let in_menu = others.iter().any(|place| {
+            let mut rt = small();
+            press_at(&mut rt, *place);
+            shown(&rt, &label)
+        });
+        assert!(shown(&rt, &label) || in_menu, "{tool} has no place");
+    }
 }

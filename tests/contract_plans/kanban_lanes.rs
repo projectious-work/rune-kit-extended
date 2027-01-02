@@ -4,8 +4,8 @@ use rune_kit_extended::rune::Key;
 use rune_kit_extended::view::patterns::{Board, BoardEvent, BoardLane, CardMove};
 
 use crate::common::{
-    announced, built, drag, focus, hush, id, keys, middle, numbers, says, seen, there, title,
-    words_of,
+    announced, built, drag, focus, ground, hush, id, keys, middle, numbers, picture, says, seen,
+    there, title, words_of,
 };
 use crate::kanban_host::{
     FOCUS, WIDE, Window, at_board, board, card, card_key, choose, columns, host, laned, open,
@@ -69,10 +69,13 @@ fn kan050_cards_of_a_board_with_lanes_name_one() {
 }
 
 /// `KAN-051`, J5.1: each heading says title and count; the columns count the cards of all lanes,
-/// also of folded ones; an empty lane stays as high as one card.
+/// also of folded ones; an empty lane stays as high as one card. Another lane follows the empty one.
 #[test]
 fn kan051_headings_and_columns_count() {
-    let mut rt = open(host(laned()), WIDE);
+    let mut lanes = laned().lanes().to_vec();
+    lanes.push(BoardLane::new("green", "Green team"));
+    let all = Board::with_lanes(columns(), lanes, laned().cards().to_vec()).unwrap();
+    let mut rt = open(host(all), WIDE);
     for (lane, name, count) in [
         ("red", "Red team", 3),
         ("blue", "Blue team", 2),
@@ -80,8 +83,7 @@ fn kan051_headings_and_columns_count() {
     ] {
         let words = heading(&rt, lane);
         assert!(words.contains(name), "{words}");
-        let told = numbers(&words).contains(&count);
-        assert!(told || count == 0, "{count} in {words}");
+        assert!(numbers(&words).contains(&count), "{count} in {words}");
     }
     let counts = |rt: &Window| {
         ["todo", "doing"].map(|column| {
@@ -96,9 +98,9 @@ fn kan051_headings_and_columns_count() {
     let all = counts(&rt);
     assert!(numbers(&all[0]).contains(&3), "{all:?}");
     assert!(numbers(&all[1]).contains(&2), "{all:?}");
-    let (gray, blue) = (rect(&rt, "kan/lane/gray"), rect(&rt, "kan/lane/blue"));
+    let (gray, green) = (rect(&rt, "kan/lane/gray"), rect(&rt, "kan/lane/green"));
     let high = rect(&rt, &card_key("c"))[3];
-    assert!(gray[1] - blue[1] >= high, "{blue:?} {gray:?}");
+    assert!(green[1] - gray[1] >= high, "{gray:?} {green:?}");
     assert!(rt.state.kan.set_lane_folded(&id("red"), true));
     settle(&mut rt);
     settle(&mut rt);
@@ -351,4 +353,34 @@ fn kan040_lists_of_a_board_with_lanes_say_the_lane() {
     keys(&mut rt, &[Key::Enter, Key::Right, Key::Enter]);
     let change = the_move(&rt);
     assert_eq!((change.from.lane, change.to.lane), (None, None));
+}
+
+/// `KAN-061`: on a board with lanes the target cell and the heading of its column get another
+/// ground. The cell of `d` is as high as the two cards `a` and `b` beside it, so below `d` its
+/// ground is seen.
+#[test]
+fn kan061_the_target_cell_and_the_heading_look_different() {
+    let mut rt = at_board(host(laned()), "a");
+    rt.pointer_move(2.0, 2.0);
+    press(&mut rt, Key::Enter);
+    let (beside, below) = (rect(&rt, &card_key("d")), rect(&rt, &card_key("b")));
+    let cell = [
+        beside[0],
+        below[1] + below[3] / 2.0,
+        beside[2],
+        below[3] / 2.0,
+    ];
+    let column = rect(&rt, "kan/column/doing");
+    let heading = [column[0] + 6.0, column[1] + 2.0, column[2] - 12.0, 28.0];
+    let grounds = |rt: &mut Window| {
+        let image = picture(rt);
+        [cell, heading].map(|area| ground(&image.part(area)))
+    };
+    let calm = grounds(&mut rt);
+    press(&mut rt, Key::Right);
+    let target = rt.state.kan.holding().unwrap().to;
+    assert_eq!((target.column, target.lane), (id("doing"), Some(id("red"))));
+    let now = grounds(&mut rt);
+    assert_ne!(now[0], calm[0], "the cell");
+    assert_ne!(now[1], calm[1], "the heading of the column");
 }

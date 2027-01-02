@@ -12,7 +12,7 @@ use crate::common::{
     get, id, ids, link, march, numbers, picture, plan, says, task, there, title, without, words_of,
 };
 use crate::gantt_host::{GRID, Host, WIDE, Window, host, open, row_key, spot};
-use crate::support::{click, settle};
+use crate::support::{click, rect, settle};
 
 fn row_words(rt: &Window, name: &str) -> String {
     words_of(rt, &row_key(name))
@@ -505,4 +505,27 @@ fn gnt073_groups_that_share_are_refused() {
         assert_eq!(error.code(), "duplicate_id", "{groups:?}");
         assert_eq!(rt.state.gantt.groups(), teams(), "nothing changes");
     }
+}
+
+/// `GNT-065`: the tree does not mark critical tasks again. With and without the critical path the
+/// part of the row left of the axis is the same picture, the part on the axis is not.
+#[test]
+fn gnt065_the_tree_does_not_mark_critical_tasks() {
+    let mut given = marked_critical();
+    given.gantt.set_slack_rules(Some(SlackRules::default()));
+    let mut rt = open(given, WIDE);
+    let mut row = |shown: bool| {
+        let _ = rt.state.gantt.set_critical_shown(shown);
+        rt.pointer_move(2.0, 2.0);
+        settle(&mut rt);
+        settle(&mut rt);
+        let place = rect(&rt, &row_key("a"));
+        let axis = rect(&rt, "plan/axis");
+        let image = picture(&mut rt);
+        let tree = image.part([place[0], place[1], axis[0] - 2.0 - place[0], place[3]]);
+        (tree, image.part([axis[0], place[1], axis[2], place[3]]))
+    };
+    let (with, without) = (row(true), row(false));
+    assert!(!with.0.is_empty() && with.0 == without.0, "the tree");
+    assert_ne!(with.1, without.1, "the bar");
 }

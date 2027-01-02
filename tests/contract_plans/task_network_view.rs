@@ -6,8 +6,8 @@ use rune_kit_extended::rune::{Key, Mods};
 use rune_kit_extended::view::planning::{NetworkEvent, NetworkItem};
 
 use crate::common::{
-    Picture, SHIFT, drag, hold, hush, id, letter, link, march, middle, picture, plan, press_at,
-    says, task, texts_in, title,
+    Picture, SHIFT, apart, drag, enlarged, ground, hold, hush, id, letter, link, march, middle,
+    picture, plan, press_at, redrawn, says, task, texts_in, title,
 };
 use crate::network_host::{
     WIDE, Window, box_of, box_words, critical, find_box, focus_net, fork, host, of_link, of_task,
@@ -358,7 +358,7 @@ fn tnw026_a_large_network_shows_its_start() {
 }
 
 /// `TNW-031`, `TNW-030`, J3.1: the names of critical tasks and links say so, and only theirs; the
-/// picture of a critical link is another one.
+/// picture of a critical link is another one. The box has a sign more, and the line is wider.
 #[test]
 fn tnw031_critical_ones_say_so() {
     let mut plain = open(host(pair(link("a-b", "a", "b"))), WIDE);
@@ -369,6 +369,25 @@ fn tnw031_critical_ones_say_so() {
     assert!(box_words(&rt, "a").contains("[[critical]]"));
     assert!(!box_words(&rt, "b").contains("[[critical]]"));
     assert_ne!(gap_picture(&mut rt, "a", "b"), calm);
+    let inner = |rt: &mut Window| {
+        let [x, y, width, height] = box_of(rt, "a");
+        picture(rt).part([x + 5.0, y + 5.0, width - 10.0, height - 10.0])
+    };
+    let more = redrawn(&inner(&mut plain), &inner(&mut rt));
+    assert!(more >= 8, "a sign on the box, not only a color: {more}");
+    // Four pixels for a point; the two boxes stand in one row, so the line is level between them.
+    let width = |rt: &mut Window| {
+        let [x, y, wide, high] = gap(rt, "a", "b").map(|edge| edge * 4.0);
+        let column = enlarged(rt, 4).part([x + wide / 2.0, y, 1.0, high]);
+        let back = ground(&column);
+        let most = column.iter().map(|one| apart(*one, back)).max().unwrap();
+        column
+            .iter()
+            .filter(|one| apart(**one, back) > most / 2)
+            .count()
+    };
+    let (thin, wide) = (width(&mut plain), width(&mut rt));
+    assert!(thin > 0 && wide > thin, "{wide} and {thin} quarters");
     for (window, want) in [(&mut rt, true), (&mut plain, false)] {
         focus_net(window);
         assert!(window.state.net.select(Some(of_task("b"))));
@@ -542,6 +561,18 @@ fn tnw051_the_list_shows_every_task_page_by_page() {
     let first = listed(&rt);
     assert_eq!(first.len(), 5, "{first:?}");
     assert!(says(&mut rt, "2 Mar") && says(&mut rt, "40"));
+    // `t0` is before `t1`: each stands in its own line and in the line of the other.
+    let texts: Vec<String> = rt
+        .elements()
+        .into_iter()
+        .filter_map(|one| one.text)
+        .collect();
+    let count = |name: &str| {
+        let all = texts.iter().filter(|text| text.contains(&title(name)));
+        all.count()
+    };
+    assert!(count("t0") >= 2 && count("t1") >= 2, "{texts:?}");
+    assert_eq!(count("t2"), 1, "{texts:?}");
     push(&mut rt, "Tool list");
     assert!(!rt.state.net.listed());
 
@@ -617,4 +648,114 @@ fn tnw066_changing_is_off_at_first() {
     let (from, to) = (middle(box_of(&rt, "a")), middle(box_of(&rt, "z")));
     drag(&mut rt, from, to);
     assert!(rt.state.proposals.is_empty());
+}
+
+/// `TNW-020`: a milestone and a summary differ from a task by more than color. Each pair has the
+/// same title, dates and progress at the same place, and the boxes differ in what is drawn.
+#[test]
+fn tnw020_kinds_differ_by_what_is_drawn() {
+    let boxed = |first: Task, child: Task| {
+        let given = plan(
+            vec![first, child, task("end", 16, 19)],
+            vec![link("s-e", "sum", "end")],
+        );
+        let mut rt = open(host(given), WIDE);
+        let place = box_of(&rt, "sum");
+        picture(&mut rt).part(place)
+    };
+    let usual = boxed(task("sum", 2, 5), task("in", 2, 5));
+    let summary = boxed(
+        Task::group(id("sum"), title("sum")),
+        task("in", 2, 5).parent(id("sum")),
+    );
+    assert!(redrawn(&usual, &summary) >= 8, "a summary");
+    let usual = boxed(task("sum", 2, 3), task("in", 2, 5));
+    let milestone = boxed(
+        Task::milestone(id("sum"), title("sum"), march(2)),
+        task("in", 2, 5),
+    );
+    assert!(redrawn(&usual, &milestone) >= 8, "a milestone");
+}
+
+/// `TNW-021`: the line of a selected link stands above the others. Two tasks lead to two others, so
+/// the line from the upper left box to the lower right one crosses another. It has no gap: each
+/// column and each row of pixels between its ends shows its color, which is the strongest there,
+/// because the others step back.
+#[test]
+fn tnw021_the_selected_line_stands_above_the_others() {
+    let given = plan(
+        vec![
+            task("a", 2, 5),
+            task("b", 2, 5),
+            task("c", 9, 12),
+            task("d", 9, 12),
+        ],
+        vec![
+            link("a-c", "a", "c"),
+            link("a-d", "a", "d"),
+            link("b-c", "b", "c"),
+            link("b-d", "b", "d"),
+        ],
+    );
+    let mut rt = open(host(given), WIDE);
+    let [a, b, c, d] = ["a", "b", "c", "d"].map(|name| box_of(&rt, name));
+    let from = if a[1] < b[1] { "a" } else { "b" };
+    let to = if c[1] > d[1] { "c" } else { "d" };
+    assert!(rt.state.net.select(Some(of_link(&format!("{from}-{to}")))));
+    rt.pointer_move(2.0, 2.0);
+    settle(&mut rt);
+    let left = (a[0] + a[2]).max(b[0] + b[2]) + 3.0;
+    let right = c[0].min(d[0]) - 3.0;
+    let (top, bottom) = (a[1].min(b[1]), (c[1] + c[3]).max(d[1] + d[3]));
+    let area = [left, top, right - left, bottom - top].map(|edge| (edge * 3.0).floor());
+    let pixels = enlarged(&mut rt, 3).part(area);
+    let wide = area[2] as usize;
+    let back = ground(&pixels);
+    let strongest = pixels.iter().copied().max_by_key(|one| apart(*one, back));
+    let strongest = strongest.unwrap();
+    let near = apart(strongest, back) / 4;
+    let own: Vec<(usize, usize)> = (0..pixels.len())
+        .filter(|at| apart(pixels[*at], strongest) <= near)
+        .map(|at| (at % wide, at / wide))
+        .collect();
+    let gap = (0..wide).find(|x| !own.iter().any(|(at, _)| at == x));
+    assert_eq!(gap, None, "the line is broken in a column");
+    let rows = |x: usize| own.iter().filter(move |(at, _)| *at == x).map(|(_, y)| *y);
+    let (start, end) = (rows(0).min().unwrap(), rows(wide - 1).max().unwrap());
+    let gap = (start..end).find(|y| !own.iter().any(|(_, at)| at == y));
+    assert_eq!(gap, None, "the line is broken in a row");
+}
+
+fn chain(count: usize) -> Plan {
+    let all = (0..count).map(|n| task(&format!("t{n}"), 2, 5)).collect();
+    let links =
+        (1..count).map(|n| link(&format!("l{n}"), &format!("t{}", n - 1), &format!("t{n}")));
+    plan(all, links.collect())
+}
+
+/// `TNW-026`, J4.1: another network is fitted anew, as if the view were new, without an event. After
+/// the user went to a task out of view nothing is fitted any more.
+#[test]
+fn tnw026_the_view_is_fitted_until_the_user_goes_away() {
+    let size = (900.0, 600.0);
+    let fresh = open(host(chain(14)), size);
+    let mut rt = open(host(fork()), size);
+    rt.state.net.set_plan(chain(14)).unwrap();
+    settle(&mut rt);
+    settle(&mut rt);
+    assert!((rt.state.net.zoom() - fresh.state.net.zoom()).abs() < 0.001);
+    let (now, want) = (box_of(&rt, "t0"), box_of(&fresh, "t0"));
+    assert!((now[0] - want[0]).abs() < 1.0 && (now[1] - want[1]).abs() < 1.0);
+    assert!(rt.state.events.is_empty(), "{:?}", rt.state.events);
+
+    assert!(inside(&rt, "t0") && !inside(&rt, "t13"));
+    focus_net(&mut rt);
+    press(&mut rt, Key::End);
+    settle(&mut rt);
+    assert_eq!(selected(&rt), Some(of_task("t13")));
+    assert!(inside(&rt, "t13"), "the selected one is in view");
+    rt.set_viewport((890.0, 600.0), 1.0);
+    settle(&mut rt);
+    settle(&mut rt);
+    assert!(!inside(&rt, "t0"), "the start does not come back");
 }

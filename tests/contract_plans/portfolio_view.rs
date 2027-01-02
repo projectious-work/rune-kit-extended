@@ -11,10 +11,11 @@ use rune_kit_extended::view::planning::{
 };
 
 use crate::common::{
-    announced, built, drag, focus, get, hold, hush, id, ids, keys, letter, march, middle, numbers,
-    picture, press_at, release, says, seen, task, texts_in, there, told, without, words_of,
+    announced, built, drag, focus, get, ground, hold, hush, id, ids, keys, letter, march, middle,
+    numbers, picture, press_at, redrawn, release, says, seen, strength, task, texts_in, there,
+    told, without, words_of,
 };
-use crate::portfolio_model::{mira, project, three};
+use crate::portfolio_model::{bob, mira, project, three};
 use crate::support::{click, focused, press, rect, settle, swipe};
 
 struct Host {
@@ -203,9 +204,9 @@ fn pfv011_conflicts_are_marked_above_the_bar() {
         })
     };
     let [early, late] = strip(&mut busy);
-    let [_, calm] = strip(&mut free);
-    assert_ne!(late, calm, "a mark on Thursday and Friday");
-    assert_ne!(early, late, "and only there");
+    let [calm_early, calm_late] = strip(&mut free);
+    assert_ne!(late, calm_late, "a mark on Thursday and Friday");
+    assert_eq!(early, calm_early, "and only there");
 }
 
 /// `PFV-012`: the axis spans the days of all scenarios, so a bar that no scenario moves keeps its
@@ -318,22 +319,22 @@ fn pfv031_the_conflicts_of_the_current_line_stand_below() {
 }
 
 /// `PFV-031`: of seven conflicts five are named and the two others counted. The overloaded days are
-/// the Mondays of seven weeks.
+/// the Mondays of seven weeks. The host writes its dates without numbers; a conflict has one day and
+/// 180 minutes of excess, so the 2 is the number of the others.
 #[test]
 fn pfv031_at_most_five_conflicts_are_named() {
     let tasks = (0..7).map(|week| {
         let day = 2 + 7 * week;
-        (task(&format!("t{week}"), day, day + 1), 600)
+        (task(&format!("t{week}"), day, day + 1), 660)
     });
     let given = vec![project("busy", &mira(), tasks.collect())];
-    let mut rt = open(
-        host(vec![Scenario::new(
-            id("plan"),
-            "As planned",
-            portfolio(given),
-        )]),
-        WIDE,
-    );
+    let mut given = host(vec![Scenario::new(
+        id("plan"),
+        "As planned",
+        portfolio(given),
+    )]);
+    given.dates = Some(|_| "a day".into());
+    let mut rt = open(given, WIDE);
     assert_eq!(rt.state.folio.overview().unwrap().conflicts().len(), 7);
     choose(&mut rt, "busy");
     let below = words_in(&rt, "folio/below");
@@ -410,7 +411,7 @@ fn pfv033_the_tools_move_into_a_menu() {
 fn pfv040_one_list_with_a_current_entry() {
     let mut rt = open(host(two_scenarios()), WIDE);
     let list = get(&rt, LIST);
-    assert!(list.name.contains("The projects") || list.name.len() > 2);
+    assert!(list.name.contains("The projects"), "{}", list.name);
     let mut stops = Vec::new();
     for _ in 0..30 {
         press(&mut rt, Key::Tab);
@@ -587,7 +588,8 @@ fn the_move(rt: &Window) -> (Id, Id, i64) {
 }
 
 /// `PFV-051`, `PFV-055`, `PFV-058`, J5.1: a drag by seven days: a dashed bar, the new dates and the
-/// days by which it is later; the other bars stay. Without the overlap the figures of `web` no
+/// days by which it is later; the other bars stay, and the old bar is pale. The app had two
+/// overloaded days and has none there, which the view says. Without the overlap the figures of `web` no
 /// longer speak of overload. One proposal follows, and the other scenario stays as it was.
 #[test]
 fn pfv051_dragging_a_bar_moves_the_project() {
@@ -597,13 +599,25 @@ fn pfv051_dragging_a_bar_moves_the_project() {
     let from = middle(rect(&rt, "folio/bar/app"));
     let to = (from.0 + 7.0 * day(&rt), from.1);
     let web = rect(&rt, "folio/bar/web");
+    let (old, row) = (rect(&rt, "folio/bar/app"), rect(&rt, &line("app")));
+    let stands_out = |rt: &mut Window| {
+        let image = picture(rt);
+        strength(&image.part(old), ground(&image.part(row)))
+    };
+    rt.pointer_move(2.0, 2.0);
+    settle(&mut rt);
+    let strong = stands_out(&mut rt);
     hold(&mut rt, from, to);
+    let pale = stands_out(&mut rt);
+    assert!(pale < strong, "the old bar is pale: {pale} and {strong}");
     assert!(there(&rt, "folio/goes"), "the new time");
     assert!(there(&rt, "folio/preview"));
     assert!(says(&mut rt, "12 Mar"), "the new first day");
     assert!(says(&mut rt, "17 Mar"), "the new last day");
     let words = words_in(&rt, "folio/preview") + &words_of(&rt, "folio/preview");
     assert!(numbers(&words).contains(&7), "{words}");
+    let words = words + &words_in(&rt, "folio/goes") + &words_of(&rt, "folio/goes");
+    assert!(numbers(&words).contains(&2), "overloaded days: {words}");
     assert_eq!(rect(&rt, "folio/bar/web"), web, "the axis does not move");
     assert_ne!(words_of(&rt, &line("web")), busy, "figures of the preview");
     assert!(rt.state.proposals.is_empty());
@@ -694,11 +708,13 @@ fn pfv054_what_does_not_move_says_why() {
     }
 }
 
-/// `PFV-055`: with more than 2,000 tasks the figures wait for the answer of the host, with 2,000
-/// they follow the preview. The portfolio has the three tasks of `web` and `app` and `mass`.
+/// `PFV-055`: with more than 2,000 tasks the figures wait for the answer of the host, with fewer
+/// they follow the preview. The portfolio has the three tasks of `web` and `app` and `mass`. The
+/// contract does not say if the summary tasks of the three projects count, so 1,990 and 2,001 tasks
+/// stand here, which mean the same either way.
 #[test]
 fn pfv055_large_portfolios_wait_for_the_answer() {
-    for (count, follows) in [(1_997, true), (1_998, false)] {
+    for (count, follows) in [(1_987, true), (1_998, false)] {
         let mut all = three();
         all.pop();
         let mass = (0..count).map(|n| task(&format!("t{n}"), 2, 3)).collect();
@@ -778,7 +794,7 @@ fn pfv057_in_a_narrow_view_the_buttons_stand_below() {
     }
 }
 
-/// `PFV-058`, J5.1: a cancelled drag proposes nothing. The host takes a proposal over; a refusal
+/// `PFV-058`, J5.1: a cancelled drag proposes nothing. A waiting bar has a dashed outline. The host takes a proposal over; a refusal
 /// shows its reason and leaves the plan; an answer to no open proposal is stale.
 #[test]
 fn pfv058_the_host_answers() {
@@ -791,7 +807,16 @@ fn pfv058_the_host_answers() {
     assert!(rt.state.proposals.is_empty());
     assert!(!there(&rt, "folio/preview"));
 
+    let edge = |rt: &mut Window| {
+        rt.pointer_move(2.0, 2.0);
+        settle(rt);
+        let bar = rect(rt, "folio/bar/app");
+        picture(rt).dashes(bar)
+    };
+    let calm = edge(&mut rt);
     drag(&mut rt, from, to);
+    let dashed = edge(&mut rt);
+    assert!(dashed >= calm + 6, "a dashed outline: {calm}, {dashed}");
     let number = rt.state.proposals[0].number;
     assert_eq!(rt.state.folio.proposals(), rt.state.proposals);
     let before = rt.state.folio.portfolio().unwrap().plan().tasks().to_vec();
@@ -819,4 +844,176 @@ fn pfv058_the_host_answers() {
     assert!(rt.state.folio.proposals().is_empty());
     let span = rt.state.folio.overview().unwrap().projects()[1].days;
     assert_eq!(span, Some([12, 18].map(|day| march(day).day_number())));
+}
+
+/// The figures in a line of the view: texts of one number without a word, and where they stand.
+fn figures(rt: &Window, key: &str) -> Vec<(i64, [f32; 4])> {
+    let all = texts_in(rt, rect(rt, key)).into_iter();
+    all.filter(|(text, _)| !text.chars().any(char::is_alphabetic))
+        .filter_map(|(text, place)| match numbers(&text)[..] {
+            [number] => Some((number, place)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn of_mira(tasks: Vec<(rune_kit_extended::model::plan::Task, u32)>) -> Host {
+    let all = portfolio(vec![project("all", &mira(), tasks)]);
+    host(vec![Scenario::new(id("plan"), "As planned", all)])
+}
+
+fn at_capacity(given: Host, wide: f32) -> Window {
+    let mut rt = open(given, (wide, 500.0));
+    assert!(rt.state.folio.set_mode(PortfolioMode::Capacity));
+    settle(&mut rt);
+    settle(&mut rt);
+    rt
+}
+
+/// `PFV-030`, `PFV-012`, J3.1: Mira works 480 minutes on Monday to Wednesday (100 %), 960 on
+/// Thursday and Friday (200 %) and 240 on the Friday after (50 %). In a wide view twelve days have
+/// columns of days. Used are 3,600 of the 4,800 minutes of ten working days: 75 %.
+#[test]
+fn pfv030_each_column_has_its_load_in_percent() {
+    let given = of_mira(vec![
+        (task("build", 2, 7), 2_400),
+        (task("more", 5, 7), 960),
+        (task("rest", 13, 14), 240),
+    ]);
+    let rt = at_capacity(given, 2_000.0);
+    let key = "folio/resource/mira";
+    let all = figures(&rt, key);
+    let count = |want: i64| all.iter().filter(|(number, _)| *number == want).count();
+    assert_eq!([count(100), count(200), count(50)], [3, 2, 1], "{all:?}");
+    let words = words_of(&rt, key);
+    assert!(numbers(&words).contains(&75), "the used share: {words}");
+}
+
+/// `PFV-030`, J3.1: a column with an overloaded day has a sign. Over 26 weeks the columns are longer
+/// than a day. In both plans Mira has 2,400 minutes in the first week, which is 100 %; in one of
+/// them 960 of these on Monday, twice what is possible. So only the sign differs.
+#[test]
+fn pfv030_an_overloaded_column_has_a_sign() {
+    let tail = || (task("tail", 177, 178), 60);
+    let even = of_mira(vec![(task("build", 2, 7), 2_400), tail()]);
+    let uneven = of_mira(vec![
+        (task("first", 2, 3), 960),
+        (task("build", 3, 6), 1_440),
+        tail(),
+    ]);
+    let key = "folio/resource/mira";
+    let (mut even, mut uneven) = (at_capacity(even, 2_600.0), at_capacity(uneven, 2_600.0));
+    let first = |rt: &Window| {
+        let all = figures(rt, key).into_iter();
+        let full = all.filter(|(number, _)| *number == 100);
+        full.min_by(|a, b| a.1[0].total_cmp(&b.1[0]))
+            .expect("the first week has 100 %")
+            .1
+    };
+    let place = first(&even);
+    assert!((first(&uneven)[0] - place[0]).abs() < 40.0, "the same week");
+    let [calm, marked] = [&mut even, &mut uneven].map(|rt| {
+        let row = rect(rt, key);
+        picture(rt).part([place[0] - 14.0, row[1], place[2] + 28.0, row[3]])
+    });
+    assert!(redrawn(&calm, &marked) >= 8, "a sign, not only a color");
+}
+
+/// `PFV-012`: at most 60 columns, the smallest that have room. In a very wide view 411 days have 59
+/// weeks, of which 57 are full (57 times 5 days of 480 minutes). 430 days would be 62 weeks, so the
+/// columns are two weeks long.
+#[test]
+fn pfv012_the_axis_has_at_most_60_columns() {
+    for (last, weeks) in [(412, true), (431, false)] {
+        let given = of_mira(vec![
+            (task("long", 2, 2 + 57 * 7), 57 * 5 * 480),
+            (task("tail", last, last + 1), 60),
+        ]);
+        let rt = at_capacity(given, 6_000.0);
+        let all = figures(&rt, "folio/resource/mira");
+        let full = all.iter().filter(|(number, _)| *number == 100).count();
+        assert!(full > 1 && full <= 60, "{full} columns");
+        assert_eq!(full > 50, weeks, "{full} columns up to day {last}");
+    }
+}
+
+/// `PFV-013`, J2.1: while another scenario than the first is shown, a project has a thin line for
+/// its time in the first one. With the same scenarios in the other order the shown one is the first,
+/// and nothing stands there.
+#[test]
+fn pfv013_a_thin_line_shows_the_first_scenario() {
+    let mut turned = two_scenarios();
+    turned.reverse();
+    let mut with = open(host(two_scenarios()), WIDE);
+    let old = rect(&with, "folio/bar/app");
+    assert!(with.state.folio.set_scenario(&id("later")));
+    let mut without = open(host(turned), WIDE);
+    assert_eq!(without.state.folio.scenario().unwrap().id, id("later"));
+    // How many points of the line of the app are drawn across the middle of its old place.
+    let drawn = |rt: &mut Window| {
+        settle(rt);
+        settle(rt);
+        let row = rect(rt, &line("app"));
+        let image = picture(rt);
+        let back = ground(&image.part(row));
+        let across = image.part([middle(old).0, row[1], 1.0, row[3]]);
+        across.iter().filter(|pixel| **pixel != back).count()
+    };
+    let (line, none) = (drawn(&mut with), drawn(&mut without));
+    assert!(line > none, "a line at the old place: {line} and {none}");
+    assert!(((line - none) as f32) < old[3], "a thin one: {line}");
+}
+
+/// `PFV-020`, J2.2: in the mode scenarios a sign stands where a day is overloaded or a date is not
+/// kept. The plans differ only in the work of `web` or in the deadline of `sun`, so without a sign
+/// the lines of `app` and `sun` would be the same.
+#[test]
+fn pfv020_overload_and_missed_dates_have_a_sign() {
+    let mut calm = three();
+    calm[0] = project(
+        "web",
+        &mira(),
+        vec![(task("build", 2, 7).progress(0.4), 60)],
+    );
+    calm[2] = project("sun", &bob(), vec![(task("roof", 16, 18), 960)]);
+    let line_of = |all: Vec<Project>, name: &str| {
+        let both = ["plan", "other"].map(|one| Scenario::new(id(one), one, portfolio(all.clone())));
+        let mut rt = open(host(both.to_vec()), WIDE);
+        assert!(rt.state.folio.set_mode(PortfolioMode::Scenarios));
+        settle(&mut rt);
+        settle(&mut rt);
+        let row = rect(&rt, &line(name));
+        (picture(&mut rt).part(row), words_of(&rt, &line(name)))
+    };
+    for name in ["app", "sun"] {
+        let (quiet, marked) = (line_of(calm.clone(), name), line_of(three(), name));
+        assert!(redrawn(&quiet.0, &marked.0) >= 8, "a sign for {name}");
+        assert_ne!(quiet.1, marked.1, "the name of {name} says it, too");
+    }
+}
+
+/// `PFV-040`, J4.1: the page keys go on by more than a line and back.
+#[test]
+fn pfv040_the_page_keys_go_by_pages() {
+    let all = (0..200).map(|n| {
+        let one = crate::common::plan(vec![task("x", 2, 5)], vec![]);
+        Project::new(id(&format!("p{n}")), format!("p{n} project"), one)
+    });
+    let all = portfolio(all.collect());
+    let given = host(vec![Scenario::new(id("plan"), "As planned", all)]);
+    let mut rt = open(given, (1_000.0, 420.0));
+    focus(&mut rt, LIST);
+    let mut go = |key: Key| {
+        press(&mut rt, key);
+        match rt.state.folio.current() {
+            Some(PortfolioItem::Project(name)) => numbers(&name.to_string())[0],
+            other => panic!("no current project: {other:?}"),
+        }
+    };
+    assert_eq!(go(Key::Home), 0);
+    let down = go(Key::PageDown);
+    assert!(down > 1, "more than a line: {down}");
+    let further = go(Key::PageDown);
+    assert!(further > down, "{further} after {down}");
+    assert!(go(Key::PageUp) < further);
 }

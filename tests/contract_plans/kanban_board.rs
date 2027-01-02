@@ -2,11 +2,13 @@
 
 use rune_kit_extended::model::base::Applied;
 use rune_kit_extended::rune::{Key, TouchPhase};
+use rune_kit_extended::view::messages::Messages;
 use rune_kit_extended::view::patterns::{Board, BoardColumn, BoardEvent, CardMove};
 
 use crate::common::{
-    announced, built, drag, get, hold, hush, id, ids, keys, letter, middle, middle_of, numbers,
-    picture, press_at, release, rest_finger, says, seen, there, title, told, words_of,
+    announced, apart, built, drag, get, ground, hold, hush, id, ids, keys, letter, middle,
+    middle_of, numbers, picture, press_at, redrawn, release, rest_finger, says, seen, strength,
+    texts_in, there, title, told, words_of,
 };
 use crate::kanban_host::{
     FOCUS, WIDE, Window, at_board, board, card, card_key, choose, columns, host, open, order,
@@ -278,9 +280,9 @@ fn kan020_a_click_selects_and_new_boards_keep_it() {
     assert!(!rt.state.kan.select(&id("b")));
 }
 
-/// `KAN-022`, `KAN-023`, `KAN-024`, `KAN-030`, J2.2: picked up by Enter, Space or M, one column to
-/// the right and one place down, then dropped: one proposal with both places. The card stays and
-/// says that it waits; the applied board ends that.
+/// `KAN-022`, `KAN-023`, `KAN-024`, J2.2: picked up by Enter, Space or M, one column to
+/// the right and one place down, then dropped: one proposal with both places. The card stays
+/// until the host has the new board.
 #[test]
 fn kan024_moving_by_keys_gives_one_proposal() {
     for start in [
@@ -311,8 +313,6 @@ fn kan024_moving_by_keys_gives_one_proposal() {
         assert!(!announced(&mut rt).is_empty(), "proposing is announced");
         assert_eq!(rt.state.kan.holding(), None);
         assert_eq!(order(rt.state.kan.board(), "todo"), ["a", "b", "c"]);
-        let waits = words_of(&rt, &card_key("a"));
-        assert!(waits.contains("[[is_waiting]]") || waits.contains("Doing"));
         let (number, open) = {
             let all = rt.state.kan.proposals();
             (all[0].number, all.len())
@@ -737,4 +737,112 @@ fn kan032_a_proposal_of_a_deleted_card_is_gone() {
     settle(&mut rt);
     assert!(rt.state.kan.proposals().is_empty());
     assert_eq!(rt.state.kan.accept(number), Applied::Stale);
+}
+
+/// `KAN-030`, J2.3: a waiting card stays where the host has it and shows, in its name or on it, the
+/// column it is proposed to go to. The texts are those of the library.
+#[test]
+fn kan030_a_waiting_card_shows_its_target_column() {
+    let mut given = host(board());
+    given.kit = given.kit.with_ext(Messages::default());
+    let mut rt = at_board(given, "a");
+    let words = |rt: &Window| {
+        let texts = texts_in(rt, rect(rt, &card_key("a"))).into_iter();
+        texts.fold(words_of(rt, &card_key("a")), |all, (text, _)| {
+            all + " " + &text
+        })
+    };
+    assert!(!words(&rt).contains("Doing"));
+    let before = rect(&rt, &card_key("a"));
+    keys(&mut rt, &[Key::Enter, Key::Right, Key::Enter]);
+    assert_eq!(the_move(&rt).to.column, id("doing"));
+    assert!((rect(&rt, &card_key("a"))[0] - before[0]).abs() < 1.0);
+    assert!(words(&rt).contains("Doing"), "{}", words(&rt));
+}
+
+fn inner([x, y, width, height]: [f32; 4]) -> [f32; 4] {
+    [x + 6.0, y + 6.0, width - 12.0, height - 12.0]
+}
+
+/// How much what stands on a card differs from its ground.
+fn clear(rt: &mut Window, place: [f32; 4]) -> f64 {
+    let pixels = picture(rt).part(inner(place));
+    strength(&pixels, ground(&pixels))
+}
+
+/// `KAN-060`, J3.3: the floating card has a shadow, and the card at the old place is pale. The card
+/// is held in the middle of the empty column, where the ground is even: right below it almost every
+/// point is darker or lighter than 50 points further down.
+#[test]
+fn kan060_the_floating_card_has_a_shadow_and_its_place_is_pale() {
+    let mut rt = open(host(board()), WIDE);
+    rt.pointer_move(2.0, 2.0);
+    settle(&mut rt);
+    let own = rect(&rt, &card_key("a"));
+    let strong = clear(&mut rt, own);
+    let to = middle_of(&rt, "kan/column/done");
+    hold(&mut rt, middle(own), to);
+    let pale = clear(&mut rt, own);
+    assert!(pale > 0.0 && pale < strong, "{pale} instead of {strong}");
+    let held = rect(&rt, "kan/held");
+    let image = picture(&mut rt);
+    let (left, right) = (held[0] + 12.0, held[0] + held[2] - 12.0);
+    let low = held[1] + held[3];
+    let (near, far) = (
+        image.across(low + 2.0, left, right),
+        image.across(low + 50.0, left, right),
+    );
+    let other = near.iter().zip(&far).filter(|(a, b)| a != b).count();
+    assert!(other * 10 > near.len() * 8, "{other} of {}", near.len());
+}
+
+/// `KAN-061`: the target column has an edge. Across one of its sides, from outside to inside, stands
+/// a color that is no mixture of the two grounds.
+#[test]
+fn kan061_the_target_column_has_an_edge() {
+    let mut rt = at_board(host(board()), "a");
+    rt.pointer_move(2.0, 2.0);
+    press(&mut rt, Key::Enter);
+    keys(&mut rt, &[Key::Right, Key::Right]);
+    assert_eq!(rt.state.kan.holding().unwrap().to.column, id("done"));
+    let [x, y, width, height] = rect(&rt, "kan/column/done");
+    let image = picture(&mut rt);
+    let line = y + height - 24.0;
+    let sides = [
+        image.across(line, x - 4.0, x + 10.0),
+        image.across(line, x + width - 10.0, x + width + 4.0),
+    ];
+    let edged = sides.iter().any(|side| {
+        let (first, last) = (side[0], side[side.len() - 1]);
+        let between = apart(first, last);
+        // A mixture of two colors is as far from both together as they are from each other.
+        let more = side
+            .iter()
+            .map(|one| apart(*one, first) + apart(*one, last));
+        more.max().unwrap() > between + 12
+    });
+    assert!(edged, "{sides:?}");
+}
+
+/// `KAN-062`, J3.4: a closed column has a lock in its heading, and while a card of another column is
+/// held its cards step back.
+#[test]
+fn kan062_a_closed_column_has_a_lock_and_steps_back() {
+    let [open_one, closed] = [&[][..], &["doing"][..]].map(|closed| {
+        let mut given = host(board());
+        given.closed = ids(closed);
+        let mut rt = at_board(given, "a");
+        rt.pointer_move(2.0, 2.0);
+        settle(&mut rt);
+        let (column, card) = (rect(&rt, "kan/column/doing"), rect(&rt, &card_key("d")));
+        let heading = [column[0], column[1], column[2], card[1] - column[1] - 2.0];
+        let heading = picture(&mut rt).part(heading);
+        let calm = clear(&mut rt, card);
+        press(&mut rt, Key::Enter);
+        assert!(rt.state.kan.holding().is_some());
+        let place = rect(&rt, &card_key("d"));
+        (heading, calm, clear(&mut rt, place))
+    });
+    assert!(redrawn(&open_one.0, &closed.0) >= 8, "a lock");
+    assert!(closed.2 < closed.1, "{} and {}", closed.2, closed.1);
 }

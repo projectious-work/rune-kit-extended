@@ -2,7 +2,9 @@
 //! the answers of the host.
 
 use rune_kit_extended::model::base::Applied;
-use rune_kit_extended::model::plan::{Dependency, DependencyKind, Plan, PlanChange, Task, Timing};
+use rune_kit_extended::model::plan::{
+    Baseline, Dependency, DependencyKind, Plan, PlanChange, Planned, Task, Timing,
+};
 use rune_kit_extended::rune::Key;
 use rune_kit_extended::view::planning::Zoom;
 
@@ -533,6 +535,9 @@ fn ged032_a_rejection_shows_the_reason_of_the_host() {
     settle(&mut rt);
     assert!(!says(&mut rt, "Twice"));
     assert!(says(&mut rt, "The crane is taken"));
+    // The message stands while the next action starts, which takes it away.
+    reject(&mut rt, "The crane is late");
+    assert!(!says(&mut rt, "The crane is taken"));
     click(&mut rt, "plan/notice/dismiss");
     assert!(!there(&rt, "plan/notice"));
     crate::common::focus(&mut rt, crate::gantt_host::GRID);
@@ -564,4 +569,26 @@ fn ged032_a_second_rejection_replaces_the_first() {
         assert!(says(&mut rt, reason));
     }
     assert!(!says(&mut rt, "First reason"));
+}
+
+/// `GNT-014`, `GED-031`: an edit that the host accepted changes the plan and not the baseline. `a`
+/// goes a day later, from 2 to 3 March; planned are still 2 to 4 March.
+#[test]
+fn gnt014_an_accepted_edit_leaves_the_baseline() {
+    let planned = Planned::days(id("a"), march(2), march(5));
+    let baseline = Baseline::new("First plan", vec![planned]).unwrap();
+    let mut given = editing(pair());
+    given.gantt.set_baseline(Some(baseline.clone()));
+    let mut rt = at_rows(given, "a");
+    letter(&mut rt, "m");
+    keys(&mut rt, &[Key::Right, Key::Enter]);
+    let proposal = the_proposal(&rt);
+    agree(&mut rt, proposal.number, &proposal.change);
+    let now = rt.state.gantt.plan().task(&id("a")).unwrap().timing();
+    assert_eq!(now, Some(days(3, 6)));
+    assert_eq!(rt.state.gantt.baseline(), Some(&baseline));
+    let words = words_of(&rt, &row_key("a"));
+    for part in ["First plan", "2 Mar 2026", "4 Mar 2026", "3 Mar 2026"] {
+        assert!(words.contains(part), "{part} in {words}");
+    }
 }

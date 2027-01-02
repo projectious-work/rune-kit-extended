@@ -1,6 +1,8 @@
 //! What the modules of this package share: short ways to make data, what a screen reader gets, what
 //! is drawn at a place, and the hands of a user.
 
+use std::collections::BTreeMap;
+
 use rune_kit_extended::model::base::Id;
 use rune_kit_extended::model::plan::{Dependency, Plan, Task};
 use rune_kit_extended::model::plot::{MarkerShape, PaintRole, Primitive};
@@ -351,7 +353,22 @@ pub struct Picture {
 
 pub fn picture<A: 'static>(rt: &mut Runtime<A>) -> Picture {
     let (wide, high) = rt.viewport();
-    let (width, height) = (wide as u32, high as u32);
+    painted(rt, (wide as u32, high as u32))
+}
+
+/// The window with `times` as many pixels for each point, for what is thinner than a point.
+pub fn enlarged<A: 'static>(rt: &mut Runtime<A>, times: u8) -> Picture {
+    let size = rt.viewport();
+    let times = f32::from(times);
+    rt.set_viewport(size, times);
+    settle(rt);
+    let all = painted(rt, ((size.0 * times) as u32, (size.1 * times) as u32));
+    rt.set_viewport(size, 1.0);
+    settle(rt);
+    all
+}
+
+fn painted<A: 'static>(rt: &mut Runtime<A>, (width, height): (u32, u32)) -> Picture {
     let mut painter = CpuPainter::new(1);
     let _ = painter.fill_masks(&mut rt.text.atlas);
     let scene = Scene::new(
@@ -381,6 +398,59 @@ impl Picture {
             .filter_map(|(x, y)| self.pixels.get(y * self.width + x).copied())
             .collect()
     }
+
+    /// The pixels of one line from left to right.
+    pub fn across(&self, y: f32, from: f32, to: f32) -> Vec<[u8; 3]> {
+        self.part([from, y, to - from, 1.0])
+    }
+
+    /// How often the color changes along the upper edge of a part, at most over the lines within 4
+    /// points of it. A solid edge has one color there, a dashed one changes with each dash.
+    pub fn dashes(&self, [left, top, width, _]: [f32; 4]) -> usize {
+        let lines = (-4..=4_i8).map(|by| {
+            let line = self.across(top + f32::from(by), left + 10.0, left + width - 10.0);
+            line.windows(2).filter(|two| two[0] != two[1]).count()
+        });
+        lines.max().unwrap_or(0)
+    }
+}
+
+/// How far two colors are from each other.
+pub fn apart(a: [u8; 3], b: [u8; 3]) -> u32 {
+    (0..3).map(|n| u32::from(a[n].abs_diff(b[n]))).sum()
+}
+
+/// The color that most pixels have.
+pub fn ground(pixels: &[[u8; 3]]) -> [u8; 3] {
+    let mut count: BTreeMap<[u8; 3], usize> = BTreeMap::new();
+    for pixel in pixels {
+        *count.entry(*pixel).or_default() += 1;
+    }
+    let most = count.into_iter().max_by_key(|(_, count)| *count);
+    most.map_or([0; 3], |(color, _)| color)
+}
+
+/// How much pixels stand out from a ground, in the mean. What steps back or is pale stands out less.
+pub fn strength(pixels: &[[u8; 3]], ground: [u8; 3]) -> f64 {
+    let sum: u32 = pixels.iter().map(|pixel| apart(*pixel, ground)).sum();
+    f64::from(sum) / pixels.len().max(1) as f64
+}
+
+/// By how many pixels two pictures differ in what is drawn, not only in its colors. Where only
+/// colors change, all pixels of one color get the same other color.
+pub fn redrawn(a: &[[u8; 3]], b: &[[u8; 3]]) -> usize {
+    let count = |from: &[[u8; 3]], to: &[[u8; 3]]| {
+        let mut all: BTreeMap<[u8; 3], Vec<[u8; 3]>> = BTreeMap::new();
+        for (one, other) in from.iter().zip(to) {
+            all.entry(*one).or_default().push(*other);
+        }
+        let odd = all.values().map(|others| {
+            let usual = ground(others);
+            others.iter().filter(|one| apart(**one, usual) > 12).count()
+        });
+        odd.sum::<usize>()
+    };
+    count(a, b).max(count(b, a)) + a.len().abs_diff(b.len())
 }
 
 // The hands of a user.

@@ -496,3 +496,30 @@ fn ged061_in_a_narrow_view_the_actions_stand_below() {
         assert_eq!(under, below, "{button:?} and {axis:?}");
     }
 }
+
+/// `GED-060`: the menu of the other actions shows the keys that start them.
+#[test]
+fn ged060_the_menu_shows_the_keys() {
+    let mut rt = at_rows(details(one(task("a", 2, 12).pauses([days(5, 6)]))), "a");
+    click(&mut rt, "plan/edit/more");
+    let words = GanttDetailMessages::default();
+    for (label, key) in [
+        (&words.split, "X"),
+        (&words.join, "J"),
+        (&words.set_deadline, "D"),
+        (&words.set_constraint, "C"),
+    ] {
+        let all = rt.elements();
+        let item = all.iter().find(|one| {
+            let name = one.accessible_name.as_deref().unwrap_or("");
+            one.role.starts_with("menuitem") && name.starts_with(label.as_str())
+        });
+        let place = item.unwrap_or_else(|| panic!("no {label}")).rect;
+        let texts = crate::common::texts_in(&rt, place);
+        let shown = texts
+            .iter()
+            .flat_map(|(text, _)| text.split(|sign: char| !sign.is_alphanumeric()))
+            .any(|part| part.eq_ignore_ascii_case(key));
+        assert!(shown, "{key} beside {label}: {texts:?}");
+    }
+}
