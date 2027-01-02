@@ -1,9 +1,8 @@
 //! A TeX engine without a window: it reads TeX and does what the original does.
 //!
-//! This first part reads tokens, expands macros, works out conditions and expressions, and carries
-//! out assignments. Boxes, fonts, paragraphs, formulas and pages follow. The engine reads no file
-//! and no clock by itself: a [`Host`] gives it the files, and [`Limits`] end a document that would
-//! run for ever.
+//! It knows the commands of TeX and e-TeX and works out whole pages, but does not draw them yet. The
+//! engine reads no file and no clock by itself: a [`Host`] gives it the files, and [`Limits`] end a
+//! document that would run for ever.
 
 #![forbid(unsafe_code)]
 

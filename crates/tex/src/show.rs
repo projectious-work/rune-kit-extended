@@ -3,6 +3,7 @@
 use crate::engine::Machine;
 use crate::meaning::{Kind, Macro, Meaning};
 use crate::param::{DIMEN_NAMES, GLUE_NAMES, INT_NAMES, MU_NAMES, REGISTERS, TOKS_NAMES, at};
+use crate::prim::Prim;
 use crate::token::{Cs, Name, Token, Tokens, cat, frozen};
 use std::rc::Rc;
 
@@ -128,6 +129,18 @@ impl Machine<'_> {
             Meaning::Undefined | Meaning::LineDone => "undefined".to_string(),
             Meaning::EndTemplate => format!("{escape}outer endtemplate"),
             Meaning::EndCell => "end of alignment template".to_string(),
+            Meaning::Prim(
+                p @ (Prim::TopMark
+                | Prim::FirstMark
+                | Prim::BotMark
+                | Prim::SplitFirstMark
+                | Prim::SplitBotMark),
+            ) => {
+                let text = self.mark(*p, 0);
+                let text = text.map_or_else(String::new, |t| self.list_text(&t));
+                let line = if break_line { "\n" } else { "" };
+                format!("{escape}{}:{line}{text}", p.name())
+            }
             Meaning::Prim(p) => format!("{escape}{}", p.name()),
             Meaning::Char(c) => format!("{escape}char\"{c:X}"),
             Meaning::MathChar(c) => format!("{escape}mathchar\"{c:X}"),
