@@ -1,6 +1,6 @@
 //! The source of the document: a code editor of Rune Kit with the keys of Markdown.
 
-use rune::{El, Key, KeyEvent, ScrollSpec, Span, Tx, col, el};
+use rune::{Color, El, Key, KeyEvent, ScrollSpec, Span, Tx, col, el};
 use rune_kit::{CodeEditor, Kit};
 
 use super::places::highlights;
@@ -42,7 +42,7 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
         .placeholder(messages.placeholder.clone())
         .plain()
         .wrap(true)
-        .line_numbers(false)
+        .line_numbers(true)
         .highlight_active_line(false)
         .highlight_matching_brackets(false)
         .internal_scroll(false)
@@ -58,6 +58,10 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
     } else {
         field = field.read_only(true);
     }
+    // The numbers stand on the ground of the text, without a strip that ends with it.
+    let mut own = kit.clone();
+    own.c.layer_01 = kit.c.bg_base;
+    own.c.border_muted = Color::TRANSPARENT;
     // The empty place below the last line belongs to the text.
     let focus = key(state);
     let below = link.press(move |_, tx| tx.focus(focus.clone(), false));
@@ -76,7 +80,7 @@ pub(super) fn pane<S: 'static>(link: &Link<S>, state: &MarkdownEditorState, kit:
                 .w_full()
                 .grow(1.0)
                 .padding(measures(kit).space.group)
-                .child(field.build(kit))
+                .child(field.build(&own))
                 .child(below),
         )
 }

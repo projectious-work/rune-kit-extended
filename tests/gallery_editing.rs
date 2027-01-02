@@ -1,5 +1,5 @@
 //! Headless tests of what can be edited in the gallery: a source text beside its drawing, a drag in a
-//! drawing and a table beside a chart (`edit-beside@v1`). They write their pictures to
+//! drawing and a table beside a chart (`edit-beside@v2`). They write their pictures to
 //! `target/gallery/editing/`.
 
 // Helpers of a test are test code too.
@@ -238,4 +238,29 @@ fn the_editors_fit_a_dark_page_and_a_phone() {
     }
     let mut rt = open("charts", false, PHONE);
     save(&mut rt, PHONE, "editing", "chart-phone");
+}
+
+/// The numbers before the lines of the text of a page, without the rows in which a line goes on.
+fn numbers(rt: &Runtime<Gallery>) -> Vec<usize> {
+    let shown = shown(rt, "gutter-numbers");
+    let numbers = shown.split_whitespace();
+    numbers.map(|number| number.parse().unwrap()).collect()
+}
+
+#[test]
+fn the_lines_of_a_text_have_numbers() {
+    for size in [WIDE, PHONE] {
+        let mut rt = open("json-tree", false, size);
+        click(&mut rt, "json-data/broken");
+        if size == PHONE {
+            click(&mut rt, "phone/aside");
+        }
+        assert_eq!(numbers(&rt), Vec::from_iter(1..=10));
+        assert!(shown(&rt, "json-broken/status").starts_with("Line 10, column 97"));
+        save(&mut rt, size, "editing", &format!("numbers-{}", size.0));
+        let rt = open("markdown-editor", false, size);
+        let numbers = numbers(&rt);
+        assert_eq!(numbers, Vec::from_iter(1..=numbers.len()));
+        assert!(numbers.len() > 25, "{numbers:?}");
+    }
 }

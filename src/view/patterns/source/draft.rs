@@ -347,10 +347,18 @@ impl SourceDraft {
         last.map(|(at, sign)| at..at + sign.len_utf8())
     }
 
-    /// The line and column of the mistake, counted from one.
+    /// The line and column of the mistake, counted from one. What is missing after empty lines at the
+    /// end is missing behind the last character, which is the one that is marked.
     pub(super) fn place(&self) -> Option<[usize; 2]> {
+        let text = &self.edit.text;
         let at = self.mistake.as_ref()?.at.as_ref()?.start;
-        let before = &self.edit.text[..self.edit.text.floor_char_boundary(at)];
+        let at = text.floor_char_boundary(at);
+        let marked = self.marked().filter(|marked| marked.end < at);
+        let at = match marked {
+            Some(marked) if text[marked.end..at].contains('\n') => marked.end,
+            _ => at,
+        };
+        let before = &text[..at];
         let line = before.rfind('\n').map_or(0, |at| at + 1);
         let lines = before.matches('\n').count();
         Some([lines + 1, before[line..].chars().count() + 1])

@@ -240,17 +240,7 @@ fn panel(id: &Id, k: &Kit) -> El {
         "outline" => body
             .gap(space.related)
             .children(OUTLINE.map(|words| line(k, words))),
-        "source" => body.children(SOURCE.map(|words| {
-            let roles = k.ext::<Design>().text;
-            let style = roles.style(roles.code);
-            let words = if words.is_empty() { " " } else { words };
-            text(words)
-                .font(style)
-                .color(k.c.text_base)
-                .wrap()
-                .selectable(true)
-                .selection_color(k.selection())
-        })),
+        "source" => body.children((1..).zip(SOURCE).map(|(at, words)| source(k, at, words))),
         "preview" => body.gap(space.group).children(preview(k)),
         "checks" => body.gap(space.related).children(pairs(k, &CHECKS)),
         _ => body
@@ -265,6 +255,27 @@ fn panel(id: &Id, k: &Kit) -> El {
         .min_h(0.0)
         .scroll(ScrollSpec::default())
         .child(body)
+}
+
+/// A line of the source with its number, which is neither selected nor read out.
+fn source(k: &Kit, at: usize, words: &'static str) -> El {
+    let roles = k.ext::<Design>().text;
+    let style = roles.style(roles.code);
+    let words = if words.is_empty() { " " } else { words };
+    let number = text(at.to_string())
+        .font(style)
+        .color(k.c.text_faint)
+        .w(2.0 * style.size)
+        .a11y_hidden();
+    let words = text(words)
+        .font(style)
+        .color(k.c.text_base)
+        .grow(1.0)
+        .w(0.0)
+        .wrap()
+        .selectable(true)
+        .selection_color(k.selection());
+    row().w_full().child(number).child(words)
 }
 
 fn line(k: &Kit, words: &'static str) -> El {

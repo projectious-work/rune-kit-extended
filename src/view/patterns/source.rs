@@ -2,6 +2,7 @@
 //! (`edit-beside`).
 
 mod draft;
+pub(in crate::view) mod numbered;
 pub(in crate::view) mod tools;
 
 use crate::view::tokens::Readable;
@@ -11,9 +12,7 @@ use rune::{
     Align, El, Key, KeyEvent, LiveRegion, Side, Span, TextEdit, Tx, TxHandler, col, row,
     text as words,
 };
-use rune_kit::{
-    Button, ButtonVariant, ControlSize, Kit, PopupItem, PopupList, TextArea, TextAreaMetrics,
-};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, PopupItem, PopupList, TextArea};
 
 use super::signs;
 use crate::model::base::effort::{brief, name};
@@ -22,6 +21,7 @@ use crate::view::messages::{SourceMessages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
 pub use draft::SourceDraft;
 use draft::{Choice, Suggest};
+use numbered::{INPUT_PATH, Numbered};
 use tools::{Tool, head, line, status};
 
 /// The size of the list at the caret, in points; it fits a phone.
@@ -29,8 +29,6 @@ const WIDTH: f32 = 260.0;
 const HEIGHT: f32 = 280.0;
 /// The key that Rune gives to the text within a field.
 const INPUT: &str = "input";
-/// Where that text is within a field that grows and has a scroll bar.
-const INPUT_PATH: &str = "scroll-scroll-area/scroll/input";
 /// The width of a letter as a share of the size of a font for code.
 const LETTER: f32 = 0.6;
 /// How many letters a tab goes on at most.
@@ -429,12 +427,6 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
     }
 
     fn area(&self, link: Option<&Link<S>>, texts: &SourceMessages, kit: &Kit) -> El {
-        let roles = text_roles(kit);
-        let mut own = kit.clone();
-        own.metrics.text_area = Some(TextAreaMetrics {
-            style: roles.style(roles.code),
-            ..TextAreaMetrics::kit(kit)
-        });
         let danger = kit.c.danger.fg;
         let marks = self.draft.marked().map(|at| {
             Span::new(at.start, at.end)
@@ -455,8 +447,6 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         let mut area = TextArea::new(part.as_ref().unwrap_or(&self.draft.edit))
             .label(self.label.clone())
             .width(None)
-            .auto_grow(self.rows.0, self.rows.1)
-            .scroll_bar(true)
             .return_inserts_newline(true)
             .indent_with_tab(false)
             .spellcheck(false)
@@ -479,7 +469,19 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             }
             None => area.read_only(true),
         };
-        area.build(&own).self_stretch().key(self.field_key())
+        let shown = part.as_ref().unwrap_or(&self.draft.edit);
+        let place = self.draft.place().filter(|_| part.is_none());
+        let field = self.field_key();
+        Numbered {
+            key: self.field_key(),
+            source: &shown.text,
+            rows: self.rows,
+            focused: shown.focused,
+            invalid: self.draft.mistake().is_some(),
+            wrong: place.map(|[line, _]| line),
+            press: TxHandler::new(move |_: &mut S, tx: &mut Tx| tx.focus(field.clone(), false)),
+        }
+        .build(area, kit)
     }
 
     /// The mistake in words, with its place.
