@@ -33,6 +33,9 @@ workspace = true
 [features]
 default = []
 patterns = ["rune-kit/menu"]
+# Conditions on values that the host names, and rules made of them (F-171).
+conditions = ["patterns"]
+rule-editor = ["conditions", "rune/app-drag"]
 workbench = ["patterns", "rune/app-drag", "rune-kit/shell-layout"]
 data-grid = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/table"]
 charts-core = ["patterns", "dep:jiff"]
@@ -58,6 +61,7 @@ print = ["export", "patterns", "dep:jiff"]
 bibliography = ["document-view"]
 editors = ["document-view", "dep:rune-markdown", "rune-kit/code-editor"]
 viewers = ["patterns", "dep:jiff", "rune/app-drag", "rune-kit/media-viewer", "rune-kit/zoom-pan"]
+form-designer = ["conditions", "serde", "dep:serde_json", "rune/app-drag"]
 notices = ["patterns", "dep:jiff"]
 assistant = ["document-view"]
 operations = ["patterns"]
@@ -151,6 +155,8 @@ required-features = [
     "biology",
     "bibliography",
     "chords",
+    "rule-editor",
+    "form-designer",
     "stories",
     "theme-projectious",
     "themes",

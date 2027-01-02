@@ -49,12 +49,16 @@ use super::ChessMessages;
 use super::ChordMessages;
 #[cfg(any(feature = "canvas", feature = "editors"))]
 use super::CommentMessages;
+#[cfg(feature = "conditions")]
+use super::ConditionMessages;
 #[cfg(feature = "drawings")]
 use super::DrawingMessages;
 #[cfg(feature = "editors")]
 use super::EditorMessages;
 #[cfg(feature = "export")]
 use super::ExportMessages;
+#[cfg(feature = "form-designer")]
+use super::FormDesignerMessages;
 #[cfg(feature = "node-editor")]
 use super::GraphMessages;
 #[cfg(feature = "data-grid")]
@@ -74,6 +78,8 @@ use super::OperationsMessages;
 use super::PrintMessages;
 #[cfg(any(feature = "document-view", feature = "print"))]
 use super::ReferenceMessages;
+#[cfg(feature = "rule-editor")]
+use super::RuleMessages;
 #[cfg(feature = "scheduling")]
 use super::ScheduleMessages;
 #[cfg(feature = "workbench")]
@@ -156,10 +162,14 @@ mod chess;
 mod chords;
 #[cfg(any(feature = "canvas", feature = "editors"))]
 mod comments;
+#[cfg(feature = "conditions")]
+mod conditions;
 #[cfg(feature = "editors")]
 mod editor;
 #[cfg(feature = "export")]
 mod export;
+#[cfg(feature = "form-designer")]
+mod form_designer;
 #[cfg(feature = "data-grid")]
 mod grid;
 mod labels;
@@ -182,6 +192,8 @@ mod people;
 mod planning;
 #[cfg(any(feature = "document-view", feature = "print"))]
 mod references;
+#[cfg(feature = "rule-editor")]
+mod rules;
 #[cfg(feature = "scheduling")]
 mod schedule;
 #[cfg(feature = "patterns")]
@@ -231,22 +243,13 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(any(feature = "patterns", feature = "planning"))]
     let kit = kit.with_ext(Locale::german());
     #[cfg(feature = "patterns")]
-    let kit = kit
-        .with_ext(InputMessages::german())
-        .with_ext(DateStyle::german());
+    let kit = common(kit);
     #[cfg(feature = "workbench")]
     let kit = kit.with_ext(WorkbenchMessages::german());
     #[cfg(feature = "canvas")]
     let kit = kit.with_ext(CanvasLookMessages::german());
     #[cfg(feature = "assistant")]
     let kit = kit.with_ext(AssistantMessages::german());
-    #[cfg(feature = "patterns")]
-    let kit = kit
-        .with_ext(PeopleMessages::german())
-        .with_ext(SourceMessages::german())
-        .with_ext(NotationMessages::german())
-        .with_ext(SwimlaneMessages::german())
-        .with_ext(MobileMessages::german());
     #[cfg(feature = "biology")]
     let kit = kit.with_ext(BiologyMessages::german());
     #[cfg(feature = "canvas")]
@@ -325,5 +328,28 @@ pub fn german(kit: Kit) -> Kit {
     let kit = kit.with_ext(GraphMessages::german());
     #[cfg(feature = "drawings")]
     let kit = kit.with_ext(DrawingMessages::german());
+    of_rules(kit)
+}
+
+/// The texts of conditions and rules.
+fn of_rules(kit: Kit) -> Kit {
+    #[cfg(feature = "conditions")]
+    let kit = kit.with_ext(ConditionMessages::german());
+    #[cfg(feature = "rule-editor")]
+    let kit = kit.with_ext(RuleMessages::german());
     kit
+}
+
+/// The texts of forms and of the other parts that are always there.
+#[cfg(feature = "patterns")]
+fn common(kit: Kit) -> Kit {
+    #[cfg(feature = "form-designer")]
+    let kit = kit.with_ext(FormDesignerMessages::german());
+    kit.with_ext(InputMessages::german())
+        .with_ext(DateStyle::german())
+        .with_ext(PeopleMessages::german())
+        .with_ext(SourceMessages::german())
+        .with_ext(NotationMessages::german())
+        .with_ext(SwimlaneMessages::german())
+        .with_ext(MobileMessages::german())
 }

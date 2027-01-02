@@ -692,9 +692,11 @@ impl<S: 'static> Draw<'_, S> {
 
     fn control(&self, shown: &Shown<'_>) -> El {
         let control = match &shown.setting.spec().kind {
-            FieldKind::Text | FieldKind::Secret | FieldKind::Lines | FieldKind::Date => {
-                self.input(shown)
-            }
+            FieldKind::Text
+            | FieldKind::Secret
+            | FieldKind::Lines
+            | FieldKind::Date
+            | FieldKind::Number => self.input(shown),
             FieldKind::Flag => self.checkbox(shown),
             FieldKind::Choice(_) | FieldKind::List(_) => self.radios(shown),
         };

@@ -3,24 +3,20 @@
 use crate::view::tokens::Readable;
 use std::rc::Rc;
 
-use rune::{El, Tx, col, row, text};
-use rune_kit::{
-    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Select, SelectAppearance,
-    SelectOption, TextInput, glyphs,
-};
+use rune::{El, Tx, TxHandler, col, row, text};
+use rune_kit::{Kit, Select, SelectAppearance, SelectOption, TextInput};
 
 use super::conditions::{Entry, Group, Node, Op, Part, Test};
 use super::link::Link;
 use super::state::{DataGridEvent, DataGridState};
 use super::words::Words;
 use crate::model::base::{Id, effort};
-use crate::model::grid::{CONDITION_DEPTH, Editor, FilterSpec, Join, RowSource};
+use crate::model::grid::{CONDITION_DEPTH, Editor, FilterSpec, RowSource};
 use crate::view::messages::{GridTexts, fill};
+use crate::view::patterns::joined::{
+    JoinWords, group_frame, join_select, quiet_button, remove_button, width,
+};
 use crate::view::tokens::{caption, measures};
-
-/// How wide the choices and the value are at least, in sizes of the text, so that two stand beside
-/// each other on a phone. The value takes the room that is left.
-const CHOICE: f32 = 11.0;
 
 /// Builds the conditions of a grid. Conditions that are not complete yet have no effect. Each says
 /// how many rows it would leave by itself, and below them stands what is shown and why.
@@ -111,119 +107,96 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
         if outer {
             return all;
         }
-        let shape = measures(kit).shape;
-        all.key(Self::key(state, group.id, "group"))
-            .role("group")
-            .label(join_words(group.join, texts).to_owned())
-            .padding(space.panel)
-            .radius(shape.panel)
-            .fill(kit.c.bg_base)
-            .border(shape.line, kit.c.border_muted)
+        let key = Self::key(state, group.id, "group");
+        let name = join_words(texts).of(group.join);
+        group_frame(kit, (key, name), 1, all)
     }
 
     fn join(&self, state: &DataGridState, kit: &Kit, layer: &mut Vec<El>, group: &Group) -> El {
         let texts = &*kit.ext::<GridTexts>();
         let id = group.id;
-        let options = [Join::All, Join::Any]
-            .map(|join| SelectOption::new(join_id(join), join_words(join, texts)));
         let (link, opens) = (self.link.clone(), self.link.clone());
-        Select::options(Self::key(state, id, "join"), options)
-            .label(texts.match_by.clone())
-            .current(Some(join_id(group.join)))
-            .open_state(&group.open, move |s: &mut S| {
-                (opens.get_mut)(s).conditions.join_mut(id)
-            })
-            .press_on_return(true)
-            .on_choose(move |s: &mut S, chosen, tx: &mut Tx| {
-                let join = if chosen == join_id(Join::Any) {
-                    Join::Any
-                } else {
-                    Join::All
-                };
+        join_select(
+            kit,
+            layer,
+            Self::key(state, id, "join"),
+            (group.join, &join_words(texts)),
+            &group.open,
+            move |s: &mut S| (opens.get_mut)(s).conditions.join_mut(id),
+            Some(move |s: &mut S, join, tx: &mut Tx| {
                 Self::change(&link, s, tx, |state, _| {
                     if let Some(group) = state.conditions.root.group_mut(id) {
                         group.join = join;
                     }
                 });
-            })
-            .build(kit, layer)
-            .min_h(measures(kit).target)
+            }),
+        )
     }
 
     fn adds(&self, state: &DataGridState, kit: &Kit, group: u64, depth: usize) -> El {
         let texts = &*kit.ext::<GridTexts>();
-        let button = |label: &str| {
-            Button::new(label)
-                .variant(ButtonVariant::Ghost)
-                .press_on_return(true)
-                .disabled(state.conditions.is_full())
-        };
+        let free = !state.conditions.is_full();
         let (tests, groups, clears) = (self.link.clone(), self.link.clone(), self.link.clone());
-        let add = button(&texts.condition_add)
-            .on_press(move |s: &mut S, tx: &mut Tx| {
-                let Some(column) = (tests.get)(s).first_column().cloned() else {
-                    return;
-                };
-                let mut added = None;
-                Self::change(&tests, s, tx, |state, source| {
-                    let kind = state.kind(source, &column);
-                    added = state.conditions.add(group, column, kind);
-                });
-                if let Some(id) = added {
-                    let key = Self::key((tests.get)(s), id, "column");
-                    tx.focus_when_shown(format!("{key}-trigger"), true);
-                }
-            })
-            .build(kit)
-            .key(Self::key(state, group, "add"));
+        let add = TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            let Some(column) = (tests.get)(s).first_column().cloned() else {
+                return;
+            };
+            let mut added = None;
+            Self::change(&tests, s, tx, |state, source| {
+                let kind = state.kind(source, &column);
+                added = state.conditions.add(group, column, kind);
+            });
+            if let Some(id) = added {
+                let key = Self::key((tests.get)(s), id, "column");
+                tx.focus_when_shown(format!("{key}-trigger"), true);
+            }
+        });
+        let key = Self::key(state, group, "add");
         let mut all = row()
             .flex_wrap()
             .items_center()
             .gap(measures(kit).space.related)
-            .child(add);
+            .child(quiet_button(
+                kit,
+                key,
+                &texts.condition_add,
+                free.then_some(add),
+            ));
         if depth < CONDITION_DEPTH {
-            let add = button(&texts.condition_add_group)
-                .on_press(move |s: &mut S, tx: &mut Tx| {
-                    let state = (groups.get_mut)(s);
-                    if let Some(id) = state.conditions.add_group(group) {
-                        let key = Self::key(state, id, "add");
-                        tx.focus_when_shown(key, true);
-                    }
-                })
-                .build(kit)
-                .key(Self::key(state, group, "add-group"));
-            all = all.child(add);
+            let add = TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                let state = (groups.get_mut)(s);
+                if let Some(id) = state.conditions.add_group(group) {
+                    let key = Self::key(state, id, "add");
+                    tx.focus_when_shown(key, true);
+                }
+            });
+            let (key, words) = (
+                Self::key(state, group, "add-group"),
+                &texts.condition_add_group,
+            );
+            all = all.child(quiet_button(kit, key, words, free.then_some(add)));
         }
         if group == 0 && !state.conditions.root.parts.is_empty() {
-            let clear = Button::new(texts.condition_clear.clone())
-                .variant(ButtonVariant::Ghost)
-                .press_on_return(true)
-                .on_press(move |s: &mut S, tx: &mut Tx| {
-                    Self::change(&clears, s, tx, |state, _| state.conditions.clear());
-                    let key = Self::key((clears.get)(s), 0, "add");
-                    tx.focus_when_shown(key, true);
-                })
-                .build(kit)
-                .key(Self::key(state, 0, "clear"));
-            all = all.child(clear);
+            let clear = TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                Self::change(&clears, s, tx, |state, _| state.conditions.clear());
+                let key = Self::key((clears.get)(s), 0, "add");
+                tx.focus_when_shown(key, true);
+            });
+            let key = Self::key(state, 0, "clear");
+            all = all.child(quiet_button(kit, key, &texts.condition_clear, Some(clear)));
         }
         all
     }
 
     fn remove(&self, state: &DataGridState, kit: &Kit, id: u64, label: String) -> El {
         let link = self.link.clone();
-        IconButton::new(&glyphs::CLOSE)
-            .variant(IconButtonVariant::Ghost)
-            .label(label)
-            .press_on_return(true)
-            .on_press(move |s: &mut S, tx: &mut Tx| {
-                Self::change(&link, s, tx, |state, _| state.conditions.remove(id));
-                // The button is gone, and the focus must not be.
-                let key = Self::key((link.get)(s), 0, "add");
-                tx.focus_when_shown(key, true);
-            })
-            .build(kit)
-            .key(Self::key(state, id, "remove"))
+        let press = TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+            Self::change(&link, s, tx, |state, _| state.conditions.remove(id));
+            // The button is gone, and the focus must not be.
+            let key = Self::key((link.get)(s), 0, "add");
+            tx.focus_when_shown(key, true);
+        });
+        remove_button(kit, Self::key(state, id, "remove"), label, Some(press))
     }
 
     fn test(&self, s: &S, kit: &Kit, layer: &mut Vec<El>, test: &Test) -> El {
@@ -460,25 +433,15 @@ impl<S: 'static, R: RowSource + 'static> FilterBuilder<S, R> {
     }
 }
 
-fn width(kit: &Kit) -> f32 {
-    kit.ty.ui.size * CHOICE
-}
-
 fn counted(way: &Words, template: &str, count: usize, all: usize) -> String {
     let (count, all) = (way.count(count), way.count(all));
     fill(template, &[("count", &count), ("all", &all)])
 }
 
-fn join_id(join: Join) -> &'static str {
-    match join {
-        Join::All => "all",
-        Join::Any => "any",
-    }
-}
-
-fn join_words(join: Join, texts: &GridTexts) -> &str {
-    match join {
-        Join::All => &texts.match_all,
-        Join::Any => &texts.match_any,
+fn join_words(texts: &GridTexts) -> JoinWords<'_> {
+    JoinWords {
+        label: &texts.match_by,
+        all: &texts.match_all,
+        any: &texts.match_any,
     }
 }

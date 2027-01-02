@@ -7,9 +7,11 @@ use std::rc::Rc;
 use rune::{El, LiveRegion, Tx, TxHandler, col, row, text};
 use rune_kit::{Button, ControlSize, IconButton, IconButtonVariant, Kit, glyphs};
 
+use super::pages::Done;
 use super::{Form, Host};
 use crate::model::base::Id;
-use crate::model::form::{FieldSpec, FormEvent, GroupState};
+use crate::model::base::effort;
+use crate::model::form::{FieldSpec, FieldState, FormEvent, GroupState};
 use crate::view::messages::{InputMessages, Messages, fill};
 use crate::view::tokens::{caption, measures, text_roles};
 
@@ -46,15 +48,15 @@ struct Parts<'a> {
     group: &'a GroupState,
     /// The key of the group.
     key: String,
-    /// The field that the submit button moves the focus to.
-    focus: Option<String>,
+    /// What Enter does in a field.
+    done: Done,
 }
 
 impl Parts<'_> {
     fn name(&self, place: usize) -> String {
         let place = (place + 1).to_string();
-        let item = &self.group.spec().item;
-        fill(&self.texts.group_row, &[("item", item), ("place", &place)])
+        let item = effort::name(&self.group.spec().item);
+        fill(&self.texts.group_row, &[("item", &item), ("place", &place)])
     }
 
     fn button(&self, row: u64, what: &str) -> String {
@@ -72,7 +74,7 @@ impl Form<'_> {
         kit: &Kit,
         messages: &Messages,
         group: &GroupState,
-        focus: Option<String>,
+        done: Done,
         layer: &mut Vec<El>,
     ) -> El {
         let spec = group.spec();
@@ -83,26 +85,34 @@ impl Form<'_> {
             texts: &texts,
             group,
             key: format!("{}/group/{}", self.key, spec.id.key_part()),
-            focus,
+            done,
         };
         let roles = text_roles(kit);
         let mut out = col()
             .key(parts.key.clone())
             .role("group")
-            .label(spec.label.clone())
+            .label(self.room.text(spec.label.clone()))
             .w_full()
             .gap(layout.space.related)
             .items_start()
             .child(
-                text(spec.label.clone())
+                text(self.room.text(spec.label.clone()))
                     .readable(kit)
                     .key("heading")
                     .role("heading")
-                    .font(roles.style(roles.h4))
+                    .font(if self.settings {
+                        kit.ty.ui_medium
+                    } else {
+                        roles.style(roles.h4)
+                    })
                     .color(kit.c.text_base),
             );
         for place in 0..group.rows().len() {
-            out = out.child(self.row(kit, &parts, place, layer));
+            out = out.child(if self.settings && spec.fields.len() == 1 {
+                self.line(kit, &parts, place, layer)
+            } else {
+                self.row(kit, &parts, place, layer)
+            });
         }
         let note = |key: &str, said: String| {
             let note = text(said)
@@ -141,6 +151,40 @@ impl Form<'_> {
         format!("{}/field/{}", self.key, id.key_part())
     }
 
+    /// Whether a field is the only one of a row of settings, which stands on one line.
+    pub(super) fn is_line(&self, field: &FieldState) -> bool {
+        let group = field
+            .group_row()
+            .and_then(|(id, _)| self.form.group(id.as_str()));
+        self.settings && group.is_some_and(|group| group.spec().fields.len() == 1)
+    }
+
+    /// Such a row: the field, whose name is that of the group around it, and the buttons.
+    fn line(&self, kit: &Kit, parts: &Parts, place: usize, layer: &mut Vec<El>) -> El {
+        let layout = measures(kit);
+        let number = parts.group.rows()[place];
+        let fields = self.form.row_fields(parts.group.spec().id.as_str(), number);
+        let fields = fields.iter().map(|field| {
+            let field = self.field(kit, parts.messages, field, parts.done.clone(), layer);
+            col().w(0.0).grow(1.0).child(field)
+        });
+        let fields: Vec<El> = fields.collect();
+        let buttons = row()
+            .items_center()
+            .child(self.shift(kit, parts, place, -1))
+            .child(self.shift(kit, parts, place, 1))
+            .child(self.remove(kit, parts, place));
+        row()
+            .key(format!("{}/row/{number}", parts.key))
+            .role("group")
+            .label(parts.name(place))
+            .w_full()
+            .items_center()
+            .gap(layout.space.control)
+            .children(fields)
+            .child(buttons)
+    }
+
     /// One row: its name and buttons, and its fields beside each other where there is room.
     fn row(&self, kit: &Kit, parts: &Parts, place: usize, layer: &mut Vec<El>) -> El {
         let layout = measures(kit);
@@ -170,7 +214,7 @@ impl Form<'_> {
         let id = parts.group.spec().id.as_str();
         for field in self.form.row_fields(id, number) {
             if field.visible() {
-                let field = self.field(kit, parts.messages, field, parts.focus.clone(), layer);
+                let field = self.field(kit, parts.messages, field, parts.done.clone(), layer);
                 fields = fields.child(col().w(least).min_w(least).grow(1.0).child(field));
             }
         }

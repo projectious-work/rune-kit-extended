@@ -13,6 +13,7 @@
     feature = "data-grid",
     feature = "biology",
     feature = "drawings",
+    feature = "form-designer",
     feature = "editors",
     feature = "exchange",
     feature = "chess",
@@ -24,6 +25,7 @@
     feature = "notices",
     feature = "operations",
     feature = "print",
+    feature = "rule-editor",
     feature = "scheduling",
     feature = "viewers"
 ))]
@@ -40,13 +42,14 @@ use rune_kit_extended::view::messages::{
     CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
     CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
     CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
-    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
-    FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
-    InputMessages, Locale, MapMessages, MathInputMessages, MathMessages, Messages, MobileMessages,
-    MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages, OperationsMessages,
-    PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages, PortfolioMessages,
-    PrintMessages, ReferenceMessages, ScheduleMessages, SourceMessages, SpecialMessages,
-    SwimlaneMessages, TourMessages, ViewerMessages, WorkbenchMessages, german, german_label,
+    CommentMessages, ConditionMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    FileManagerMessages, FormDesignerMessages, FunctionMessages, GanttDetailMessages,
+    GraphMessages, GridTexts, InputMessages, Locale, MapMessages, MathInputMessages, MathMessages,
+    Messages, MobileMessages, MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages,
+    OperationsMessages, PeopleMessages, PlanEditMessages, PlanWorkMessages, PortfolioEditMessages,
+    PortfolioMessages, PrintMessages, ReferenceMessages, RuleMessages, ScheduleMessages,
+    SourceMessages, SpecialMessages, SwimlaneMessages, TourMessages, ViewerMessages,
+    WorkbenchMessages, german, german_label,
 };
 use rune_kit_extended::view::stories::{Story, stories};
 use serde_json::Value;
@@ -118,6 +121,9 @@ fn tables() -> Vec<Table> {
         CanvasVoteMessages
         ChartMessages
         ChessMessages
+        ConditionMessages
+        FormDesignerMessages
+        RuleMessages
         ChordMessages
         EditorMessages
         CommentMessages
@@ -280,6 +286,7 @@ fn ger003_no_text_was_left_in_english() {
         "Motor",
         "Generator",
         "Ring",
+        "Option",
     ];
     for (_, english, german, _) in tables() {
         for (name, text) in &english {
@@ -415,7 +422,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("editor.blocks.document", &["Part", "Number"]),
         ("graph.editor.nodes", &["Rows", "Open orders", "Others"]),
         ("graph.topology.states", &["Search"]),
-        ("graph.tree.down", &["Product"]),
+        ("graph.tree.down", &["Design", "Product"]),
         ("patterns.command-palette.list", &["Save"]),
         (
             "patterns.property-inspector.mixed",
@@ -434,6 +441,7 @@ fn ger010_each_component_shows_the_german_texts() {
         ("charts.calendar.days", &["Orders per day"]),
         ("charts.financial.candles", &["Average of 3"]),
         ("charts.special.polar", &["Hours of wind"]),
+        ("diagram.view.flowchart", &["yes", "no"]),
         ("document.viewer.search", &["Nothing loads by itself."]),
         ("maps.map.europe", &["Sales by country"]),
         ("notices.activity.days", &["From 3.90 to 4.20"]),
@@ -453,7 +461,10 @@ fn ger010_each_component_shows_the_german_texts() {
             ],
         ),
         ("operations.catalog.mixed", &["Database"]),
+        // The German word is the same.
+        ("patterns.designer.default", &["Name"]),
         ("patterns.form.invalid", &["Private"]),
+        ("planning.roadmap.month", &["Design"]),
         ("patterns.kanban.board", &["Export as CSV"]),
         ("patterns.masked-input.default", &["Code from the message"]),
         ("patterns.motion.unfold", &["Show the order"]),

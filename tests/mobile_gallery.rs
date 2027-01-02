@@ -257,6 +257,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Canvas => Ok("canvas/stage"),
         Page::Whiteboard => Ok("whiteboard/stage"),
         Page::FileManager => Ok("files/list"),
+        Page::FormDesigner => Ok("form-designer/palette"),
         Page::Print => Ok("print-view/preview/0"),
         Page::Networks => Ok("networks/pane"),
         Page::Hierarchy => Ok("tree/pane"),
@@ -293,7 +294,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Exchange => Ok("exchange-plan/head"),
         Page::Appointments => Err("the choice of the time zone and of the dates is its subject"),
         Page::Start | Page::FormulaInput | Page::Report | Page::Forms | Page::Properties
-        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Versions
+        | Page::Navigation | Page::Commands | Page::States | Page::Approvals | Page::Rules | Page::Versions
         | Page::Phones | Page::Sparklines | Page::Charts | Page::Live | Page::Price
         | Page::Statistical | Page::Delivery | Page::Shares | Page::Goals | Page::Distributions
         | Page::Scientific | Page::Ranges | Page::Functions | Page::Directions | Page::Maps

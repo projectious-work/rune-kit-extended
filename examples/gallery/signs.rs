@@ -21,6 +21,9 @@ signs! {
     /// A person.
     PERSON "person"
         "M8 8A2.7 2.7 0 1 0 8 2.6A2.7 2.7 0 1 0 8 8ZM3 13.5C3 11 5 9.8 8 9.8C11 9.8 13 11 13 13.5"
+    /// A way that parts in two.
+    BRANCHES "branches"
+        "M2 8H6L9.5 4H13.5M6 8L9.5 12H13.5M11.8 2.3L13.5 4L11.8 5.7M11.8 10.3L13.5 12L11.8 13.7"
     /// Bars on their axes.
     ANALYSIS "analysis"
         "M2 2V14H14M5 11.5V8M8 11.5V4.5M11 11.5V6.5"
@@ -45,6 +48,9 @@ signs! {
     /// A calculator.
     CALCULATOR "calculator"
         "M4 2H12V14H4ZM6 4.2H10V6.4H6ZM6.2 9H6.3M8 9H8.1M9.8 9H9.9M6.2 11.5H6.3M8 11.5H8.1M9.8 11.5H9.9"
+    /// A form with its fields.
+    FORM "form"
+        "M3 2H13V14H3ZM5.5 4.5H8M5.5 6.3H10.5V8.5H5.5ZM5.5 11.3H8"
     /// Three sliders.
     SLIDERS "sliders"
         "M2 4H6M9 4H14M2 8H10M13 8H14M2 12H4M7 12H14M9 4A1.5 1.5 0 1 1 6 4A1.5 1.5 0 1 1 9 4ZM13 8A1.5 1.5 0 1 1 10 8A1.5 1.5 0 1 1 13 8ZM7 12A1.5 1.5 0 1 1 4 12A1.5 1.5 0 1 1 7 12Z"

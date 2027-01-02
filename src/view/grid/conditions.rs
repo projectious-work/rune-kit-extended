@@ -16,6 +16,7 @@ use crate::model::grid::{
     Join, Prepared, RowSource,
 };
 use crate::view::messages::GridTexts;
+use crate::view::patterns::joined::sentence;
 
 /// How many values are read at most to count the rows that each condition leaves.
 const COUNTED: usize = 1_000_000;
@@ -537,15 +538,14 @@ impl DataGridState {
             Join::Any => &texts.word_or,
         };
         let parts = group.parts.iter().filter_map(|part| match part {
-            Condition::Test(test) => Some(self.test_words(test, texts, way)),
+            Condition::Test(test) => Some((self.test_words(test, texts, way), false)),
             Condition::Group(inner) if inner.is_empty() => None,
             // A single condition needs no brackets.
-            Condition::Group(inner) if inner.parts.len() == 1 || group.parts.len() == 1 => {
-                Some(self.group_words(inner, texts, way))
+            Condition::Group(inner) => {
+                Some((self.group_words(inner, texts, way), inner.parts.len() > 1))
             }
-            Condition::Group(inner) => Some(format!("({})", self.group_words(inner, texts, way))),
         });
-        parts.collect::<Vec<_>>().join(word)
+        sentence(parts.collect(), group.parts.len() == 1, word)
     }
 
     pub(super) fn test_words(&self, test: &FilterSpec, texts: &GridTexts, way: &Words) -> String {
