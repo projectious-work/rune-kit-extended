@@ -103,7 +103,7 @@ fn view(app: &App, _: &mut Cx<App>) -> El {
         },
     )
     .build(app, &app.kit);
-    let page = col().size(SIZE.0, SIZE.1).padding(16.0).gap(16.0);
+    let page = col().w_full().h_full().padding(16.0).gap(16.0);
     page.child(editor).child(table).children(layer)
 }
 
@@ -431,6 +431,11 @@ fn each_line_has_its_number() {
     assert_eq!(rt.state.changes, 4);
     numbered(&rt);
     save(&mut rt, SIZE, "editing", "numbers-wrong");
+    let wide = top(&rt, FIELD, 4 + long.len());
+    rt.set_viewport((360.0, SIZE.1), 2.0);
+    settle(&mut rt);
+    numbered(&rt);
+    assert!(top(&rt, FIELD, 4 + long.len()) > wide, "the lines did not break anew");
 }
 
 #[test]
@@ -462,4 +467,32 @@ fn a_long_text_scrolls_with_its_numbers_to_the_caret() {
     let [_, y, _, height] = rect(&rt, "s/text");
     let last = top(&rt, FIELD, rt.state.draft.text().len());
     assert!(last > y && last < y + height, "{last} {y} {height}");
+}
+
+#[test]
+fn what_is_missing_after_empty_lines_is_named_where_it_is_marked() {
+    let mut rt = run("red\ngreen\n\n", true);
+    let mut look = |at: std::ops::Range<usize>| {
+        let mistake = SourceMistake::new(at, "The end is missing.");
+        rt.update(|app, _| app.draft.set_mistake(Some(mistake)));
+        settle(&mut rt);
+        let status = rt.element_details("s/status").unwrap();
+        status.displayed_text().unwrap().to_owned()
+    };
+    assert!(look(11..11).starts_with("Line 2, column 6:"));
+    // In the line itself the place is where it was.
+    assert!(look(9..9).starts_with("Line 2, column 6:"));
+    assert!(look(4..9).starts_with("Line 2, column 1:"));
+}
+
+#[test]
+fn a_press_on_the_numbers_goes_into_the_field() {
+    let mut rt = run("red\ngreen", true);
+    let [x, y, ..] = rect(&rt, "gutter");
+    for _ in 0..2 {
+        rt.pointer_down(x + 8.0, y + 20.0);
+        rt.pointer_up(x + 8.0, y + 20.0);
+        settle(&mut rt);
+        assert_eq!(focused(&rt), "input");
+    }
 }

@@ -1,6 +1,6 @@
 //! The field of a source text with a number before each line (`edit-beside`).
 
-use rune::{El, ScrollSpec, col, el, row};
+use rune::{El, ScrollSpec, TxHandler, col, el, row};
 use rune_kit::{
     FieldMetrics, GutterLineFill, Kit, LineNumberGutter, ScrollBar, TextArea, TextAreaMetrics,
 };
@@ -23,6 +23,8 @@ pub(in crate::view) struct Numbered<'a> {
     pub(in crate::view) invalid: bool,
     /// The line with the mistake, counted from one.
     pub(in crate::view) wrong: Option<usize>,
+    /// What a press on the numbers does: it goes into the field.
+    pub(in crate::view) press: TxHandler,
 }
 
 impl Numbered<'_> {
@@ -57,7 +59,12 @@ impl Numbered<'_> {
         let lines = row()
             .w_full()
             .items_stretch()
-            .child(numbers.build(kit))
+            .child(
+                numbers
+                    .build(kit)
+                    .preserve_focus_on_press(true)
+                    .on_press(self.press),
+            )
             .child(area.grow(1.0).w(0.0).min_w(0.0));
         let scroll = col()
             .key("scroll")

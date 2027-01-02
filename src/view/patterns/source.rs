@@ -471,6 +471,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
         };
         let shown = part.as_ref().unwrap_or(&self.draft.edit);
         let place = self.draft.place().filter(|_| part.is_none());
+        let field = self.field_key();
         Numbered {
             key: self.field_key(),
             source: &shown.text,
@@ -478,6 +479,7 @@ impl<'a, S: 'static> SourceEditor<'a, S> {
             focused: shown.focused,
             invalid: self.draft.mistake().is_some(),
             wrong: place.map(|[line, _]| line),
+            press: TxHandler::new(move |_: &mut S, tx: &mut Tx| tx.focus(field.clone(), false)),
         }
         .build(area, kit)
     }
