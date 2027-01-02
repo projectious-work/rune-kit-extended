@@ -38,6 +38,7 @@ impl LinkRange {
 
 /// What a filter on one field accepts. The host maps it to the filters of its views.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum LinkFilter {
     /// One of these texts.
     OneOf(BTreeSet<String>),
@@ -47,6 +48,7 @@ pub enum LinkFilter {
 
 /// What a view changed.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum LinkChange {
     /// The filter of a field; `None` removes it.
     Filter {

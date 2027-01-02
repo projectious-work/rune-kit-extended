@@ -52,7 +52,7 @@ pub(crate) fn menu_rich(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         .center()
         .radius(4.0)
         .fill(k.c.layer_03)
-        .child(text("A").font(k.ty.small_medium).color(k.c.text_base));
+        .child(text("A").selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_base));
     row().child(
         Menu::new("menu-rich")
             .trigger(menu_button(k, "Open rich menu", "menu-rich", open))
@@ -200,14 +200,14 @@ pub(crate) fn popup_list_rich_inline(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
     let items = entries.into_iter().map(|(id, full, hit, rest, desc, hint, disabled)| {
         let rich = row()
             .center_y()
-            .child(text(hit).font(k.ty.ui_medium).color(k.c.text_accent))
-            .child(text(rest).font(k.ty.ui_compact).color(k.c.text_base));
+            .child(text(hit).selectable(true).selection_color(k.selection()).font(k.ty.ui_medium).color(k.c.text_accent))
+            .child(text(rest).selectable(true).selection_color(k.selection()).font(k.ty.ui_compact).color(k.c.text_base));
         let mut item = PopupItem::new(id, full)
             .label_with(rich)
             .description(desc)
             .disabled(disabled);
         if !hint.is_empty() {
-            item = item.trailing(text(hint).font(k.ty.small_medium).color(k.c.text_faint));
+            item = item.trailing(text(hint).selectable(true).selection_color(k.selection()).font(k.ty.small_medium).color(k.c.text_faint));
         }
         item
     });
@@ -232,5 +232,5 @@ pub(crate) fn popup_list_rich_inline(s: &G, k: &Kit, _: &mut Vec<El>) -> El {
                 .border(1.0, k.c.border_weak)
                 .child(list),
         )
-        .child(text(format!("Chosen: {chosen}")).font(k.ty.small).color(k.c.text_muted))
+        .child(text(format!("Chosen: {chosen}")).selectable(true).selection_color(k.selection()).font(k.ty.small).color(k.c.text_muted))
 }

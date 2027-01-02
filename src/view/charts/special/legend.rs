@@ -1,5 +1,6 @@
 //! The legend: what the signs mean, which series are drawn, and the ends of a scale of colors.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, Tx, el, row, text};
 use rune_kit::Kit;
 
@@ -85,6 +86,7 @@ fn drawing(sign: Sign, shown: bool, inks: &Inks, kit: &Kit) -> Vec<Figure> {
 
 fn label(kit: &Kit, words: &str) -> El {
     text(effort::name(words).into_owned())
+        .readable(kit)
         .font(caption(kit))
         .color(kit.c.text_muted)
         .single_line()

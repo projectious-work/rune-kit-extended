@@ -104,6 +104,24 @@ pub struct Look<'a> {
     pub planned: &'a [Option<Scheduled>],
 }
 
+impl<'a> Look<'a> {
+    /// Grid lines at the starts of this unit, in weeks from Monday, and nothing else.
+    pub fn new(grid: Unit, pending: &'a BTreeSet<Id>) -> Look<'a> {
+        Look {
+            grid,
+            first_day: 0,
+            calendar: None,
+            today: None,
+            current: None,
+            pending,
+            critical: None,
+            latest: &[],
+            pauses: &[],
+            planned: &[],
+        }
+    }
+}
+
 /// The shapes of the shown part, in their order: ground, today, planned dates, dependency lines, tasks.
 /// `rows` holds the position of the task of each row, and `row_of` the row of each task.
 pub fn draw(

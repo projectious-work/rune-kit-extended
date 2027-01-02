@@ -8,7 +8,8 @@ use rune_kit::Kit;
 
 use super::common::{
     Emit, Entry, Heights, Link, ListAction, PAGE, amount, choice, grouped_toolbar, handled, say,
-    shell, some_titles, task_list, waiting_outline, way, with_pending, with_pending_count,
+    shell, some_titles, task_list, waiting_outline, way, with_edge, with_pending,
+    with_pending_count,
 };
 use super::desk::Shift;
 use super::desk_line::goes;
@@ -315,7 +316,7 @@ fn buttons<S: 'static>(link: &Ties<S>, state: &ResourceState, kit: &Kit, live: b
 }
 
 /// The dates above the columns.
-fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
+fn heads<S: 'static>(link: &Ties<S>, draw: &Draw<'_>) -> El {
     let kit = draw.kit;
     let messages = kit.ext::<Messages>();
     let space = measures(kit).space;
@@ -330,7 +331,22 @@ fn heads<S>(link: &Ties<S>, draw: &Draw<'_>) -> El {
             .child(words(kit, seen).color(color).a11y_hidden())
     };
     let title = messages.plan_resource.clone();
-    let mut out = vec![head(title.clone(), title, NAMES, kit.c.text_muted)];
+    let wide = draw.state.beside();
+    let mut names = head(title.clone(), title.clone(), wide, kit.c.text_muted);
+    if link.live {
+        let (get_mut, range) = (link.get_mut, draw.state.names.range(NAMES, COLUMN));
+        let place = (draw.state.key.as_str(), title.as_str());
+        names = with_edge(
+            kit,
+            names,
+            place,
+            (wide, range),
+            move |s: &mut S, what, _| {
+                get_mut(s).widen(what);
+            },
+        );
+    }
+    let mut out = vec![names];
     for &from in &draw.columns {
         let date = link.date(from);
         let seen = link.short_date(from);
@@ -537,7 +553,7 @@ fn name_cell(draw: &Draw<'_>, resource: usize) -> El {
         under = format!("{under}, {without}");
     }
     col()
-        .w(NAMES)
+        .w(state.beside())
         .h(high)
         .justify_center()
         .px(space.control)
@@ -707,9 +723,9 @@ impl<S: 'static> ResourceView<S> {
             return root.child(loadable(key, &self.data, kit, |()| el()));
         }
         let mut layer = Vec::new();
-        let (above, below) = self
-            .link
-            .around(state, kit, state.size[0] + NAMES, &mut layer);
+        let (above, below) =
+            self.link
+                .around(state, kit, state.size[0] + state.beside(), &mut layer);
         let link = self.link.clone();
         let escape = self.link.clone();
         root.on_key(move |s: &mut S, event, tx| {
@@ -761,10 +777,9 @@ impl<S: 'static> ResourceView<S> {
         room = handled(link.live, room, |room| {
             // The room of the cells is that of the body, without the names.
             room.on_layout_tx(move |s: &mut S, [_, _, width, height], _| {
-                let size = [(width - NAMES).max(0.0), height];
                 let state = (measure.get_mut)(s);
                 state.first = measure.first;
-                state.resize(size, measure.high.resource);
+                state.lay([width, height], measure.high.resource);
             })
         });
         // No higher than its rows, so that the list of a cell stands right below them.

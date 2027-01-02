@@ -20,6 +20,7 @@ use crate::model::editor::{
 };
 use crate::model::references::{ReferenceRules, References};
 use crate::view::document::{line_breaks, slow_source};
+use crate::view::patterns::columns::Widths;
 use crate::view::patterns::people::with_presence;
 
 /// The menu that is open.
@@ -48,6 +49,9 @@ pub struct BlockEditorState {
     pub(super) document: BlockDocument,
     history: BlockHistory,
     pub(super) fields: HashMap<Field, TextEdit>,
+    /// The widths of the columns of the tables. They belong to the view: Markdown has no place for
+    /// them.
+    pub(super) tables: HashMap<BlockId, Widths>,
     /// Where the caret is or was last.
     pub(super) active: Option<Field>,
     /// How wide the page was when it was last laid out; 0 before that.
@@ -153,6 +157,7 @@ impl BlockEditorState {
             document: BlockDocument::default(),
             history: BlockHistory::default(),
             fields: HashMap::new(),
+            tables: HashMap::new(),
             active: None,
             width: Rc::default(),
             limits: BlockLimits::default(),
@@ -230,6 +235,7 @@ impl BlockEditorState {
         self.document = document;
         self.history = BlockHistory::default();
         self.fields.clear();
+        self.tables.clear();
         self.active = None;
         self.saving = Saving::No;
         self.simplified = false;

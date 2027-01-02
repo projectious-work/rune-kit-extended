@@ -26,6 +26,7 @@ pub const MOST_RELATION_ENDS: usize = 6;
 
 /// How entities and relations are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum EntityNotation {
     /// Entities as rectangles, relations as diamonds and attributes as ellipses. For a first idea of what
     /// belongs together.
@@ -39,6 +40,7 @@ pub enum EntityNotation {
 /// How many of the things at one end of a relation belong to one combination of the things at the
 /// other ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Cardinality {
     /// Exactly one.
     One,

@@ -1,5 +1,6 @@
 //! `ChessView`: a game with its board, its players, its moves and the buttons to go through it.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Icon, LiveRegion, TextStyle, Tx, col, row, text};
@@ -119,6 +120,7 @@ impl<S: 'static> ChessView<S> {
             (ChessSide::Black, ChessSide::White)
         };
         let told = text(spoken::state(&messages, state.game().position(state.at())))
+            .readable(kit)
             .role("status")
             .font(caption(kit))
             .color(kit.c.text_muted)
@@ -142,6 +144,7 @@ impl<S: 'static> ChessView<S> {
             );
         let event = spoken::event(&room, state.game()).map(|event| {
             text(event)
+                .readable(kit)
                 .font(caption(kit))
                 .color(kit.c.text_muted)
                 .w_full()
@@ -208,6 +211,7 @@ fn player(
         .unwrap_or(spoken::side(messages, side));
     let rating = state.game().tag(elo).map(|elo| {
         text(room.text(elo.to_owned()))
+            .readable(kit)
             .font(caption(kit))
             .color(kit.c.text_muted)
             .single_line()
@@ -226,6 +230,7 @@ fn player(
         )
         .child(
             text(room.text(name.to_owned()))
+                .readable(kit)
                 .font(TextStyle {
                     weight: STRONG,
                     ..roles.style(roles.body)

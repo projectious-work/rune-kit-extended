@@ -401,6 +401,7 @@ pub(super) fn signature(state: &Gallery, k: &Kit) -> El {
         None => "No signature reported".into(),
         Some(SignatureValue::Drawn(drawn)) => format!("Lines reported: {}", drawn.lines().len()),
         Some(SignatureValue::Typed(name)) => format!("Name reported: {name}"),
+        Some(_) => "Signature reported".into(),
     };
     section(k, vec![pad, note(k, "entries/signature-said", &said)])
 }

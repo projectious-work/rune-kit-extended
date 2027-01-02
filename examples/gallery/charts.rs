@@ -28,10 +28,11 @@ const VEHICLES: usize = 8;
 /// The charts of the page.
 #[derive(Debug)]
 pub struct Charts {
-    /// Daily, by region, points and logarithmic.
-    states: [ChartState; 4],
+    /// Daily, by region, points and logarithmic. On the heap one by one, as all that is large for the stack
+    /// of a debug build.
+    states: Vec<ChartState>,
     /// The table beside each of them.
-    values: [EntryState; 4],
+    values: Vec<EntryState>,
     pub(super) prices: Prices,
     pub(super) statistics: Statistics,
 }
@@ -251,17 +252,16 @@ impl Charts {
     /// The charts as the page first shows them. Their data are fixed; an error would be one of
     /// this file, which the tests of the page would show.
     pub fn new() -> Option<Charts> {
-        let values = [
-            daily_values().ok()?,
-            region_values().ok()?,
-            point_values().ok()?,
-            growth_values().ok()?,
-        ];
-        let made =
-            (0..4).map(|at| ChartState::new(KEYS[at], DRAWN[at](values[at].table()).ok()?).ok());
-        let states: Vec<ChartState> = made.collect::<Option<_>>()?;
+        let mut states = Vec::with_capacity(KEYS.len());
+        let mut values = Vec::with_capacity(KEYS.len());
+        let tables = [daily_values, region_values, point_values, growth_values];
+        for ((key, table), drawn) in KEYS.into_iter().zip(tables).zip(DRAWN) {
+            values.push(table().ok()?);
+            let spec = drawn(values.last()?.table()).ok()?;
+            states.push(ChartState::new(key, spec).ok()?);
+        }
         Some(Charts {
-            states: states.try_into().ok()?,
+            states,
             values,
             prices: Prices::new()?,
             statistics: statistics::statistics()?,

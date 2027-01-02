@@ -137,6 +137,17 @@ pub struct Place {
     pub before: Option<Id>,
 }
 
+impl Place {
+    /// The end of the column, on a board without lanes.
+    pub fn new(column: Id) -> Place {
+        Place {
+            column,
+            lane: None,
+            before: None,
+        }
+    }
+}
+
 /// A move of one card (`KAN-003`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CardMove {

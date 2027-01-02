@@ -10,7 +10,7 @@ use rune_kit::{
 };
 
 use super::{Form, FormEdits, Handler, Host, report_submit};
-use crate::model::base::Id;
+use crate::model::base::{Id, effort};
 use crate::model::form::{ChoiceOption, FieldState, FieldValue, FormEvent};
 use crate::view::messages::{DateStyle, InputMessages, Locale};
 
@@ -213,7 +213,7 @@ impl Form<'_> {
             shown.push(SelectOption::new(NONE, messages.list_none.clone()));
         }
         let named = options.iter();
-        shown.extend(named.map(|o| SelectOption::new(o.id.key_part(), o.label.clone())));
+        shown.extend(named.map(|o| SelectOption::new(o.id.key_part(), effort::name(&o.label))));
         let chosen = match field.value() {
             FieldValue::Choice(Some(option)) => Some(option.key_part()),
             _ => None,

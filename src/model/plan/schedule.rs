@@ -9,6 +9,7 @@ use crate::model::time::{DAY_MS, Zone};
 
 /// What a task is on the axis.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Kind {
     /// A task with a bar.
     Task,

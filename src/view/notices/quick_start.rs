@@ -1,6 +1,7 @@
 //! `QuickStart`: the first tasks in an application, as a list that the user works through
 //! (`guided-tours`).
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{El, Tx, col, icon, row, text};
@@ -127,6 +128,7 @@ impl<'a, S: 'static> QuickStart<'a, S> {
         }
         let end = first.is_none().then(|| {
             text(messages.all_done.clone())
+                .readable(kit)
                 .key(format!("{}/all-done", self.key))
                 .role("status")
                 .font(kit.ty.body)
@@ -176,6 +178,7 @@ impl<'a, S: 'static> QuickStart<'a, S> {
             hide
         };
         let title = text(self.title.clone())
+            .readable(kit)
             .role("heading")
             .font(roles.style(roles.h5))
             .color(kit.c.text_base)
@@ -212,7 +215,12 @@ impl<'a, S: 'static> QuickStart<'a, S> {
             .h(style.line_height)
             .justify_center()
             .child(icon(sign, layout.icon.regular).color(color));
-        let title = text(task.title.clone()).font(style).wrap().self_stretch();
+        let title = text(task.title.clone())
+            .font(style)
+            .selectable(true)
+            .selection_color(kit.selection())
+            .wrap()
+            .self_stretch();
         let title = title.color(if task.done {
             kit.c.text_muted
         } else {
@@ -229,7 +237,14 @@ impl<'a, S: 'static> QuickStart<'a, S> {
                 .press_on_return(true)
                 .label_with({
                     let label = task.action.clone();
-                    move |font, ink| text(label).font(font).color(ink).truncate().min_w(0.0)
+                    move |font, ink| {
+                        text(label)
+                            .readable_by(ink)
+                            .font(font)
+                            .color(ink)
+                            .truncate()
+                            .min_w(0.0)
+                    }
                 });
             let begun = QuickStartEvent::Begun(task.id.clone());
             pressed(button, self.report.clone(), begun)
@@ -240,6 +255,7 @@ impl<'a, S: 'static> QuickStart<'a, S> {
         });
         let detail = (!task.done).then(|| quiet(kit, task.detail.clone()));
         let words = col()
+            .selection_group(true)
             .w(0.0)
             .grow(1.0)
             .min_w(WORDS)

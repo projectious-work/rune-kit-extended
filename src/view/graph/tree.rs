@@ -2,6 +2,7 @@
 
 mod editing;
 
+use crate::view::tokens::Readable;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -648,6 +649,7 @@ impl<S: 'static> TreeDiagramView<S> {
         }
         frame.child(
             text(effort::brief(state.summary(&words)))
+                .readable(kit)
                 .key(format!("{}/summary", state.key))
                 .role("status")
                 .font(caption(kit))

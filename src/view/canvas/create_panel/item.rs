@@ -41,6 +41,7 @@ pub enum CreateItem {
 
 /// A kind of things that a panel offers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum CreateKind {
     /// Shapes.
     #[default]

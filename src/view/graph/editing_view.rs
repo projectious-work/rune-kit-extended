@@ -1,6 +1,7 @@
 //! What shows while a user edits a hierarchy, a network or a topology: the line of buttons, what is
 //! held and where it lands, the box for a name and the choice of a target.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Color, El, Key, KeyEvent, TextEdit, Tx, col, el, row, text};
@@ -93,7 +94,9 @@ pub(super) fn line<S: 'static, H: Hand<S>>(
 /// below it, near the thumb, so that the drawing begins higher.
 pub(super) fn framed(frame: El, line: Option<El>, pane: El, key: &str, kit: &Kit) -> El {
     if pane::narrow(&format!("{key}/pane"), kit) {
-        frame.child(pane).children(line)
+        // What stands below it on a phone must not press the drawing flat; the page scrolls.
+        let least = pane::least_height(kit) * 2.0 / 3.0;
+        frame.child(pane.min_h(least)).children(line)
     } else {
         frame.children(line).child(pane)
     }
@@ -199,6 +202,8 @@ fn ghost(name: &str, [x, y]: [f32; 2], kit: &Kit) -> El {
     let plate = el()
         .absolute(x + layout.space.related, y + layout.space.related)
         .a11y_hidden()
+        // It goes along with the pointer, so nobody can select it.
+        .selection_enabled(false)
         .max_w(layout.size.touch * 4.0)
         .px(layout.space.group)
         .py(layout.space.control)
@@ -232,7 +237,8 @@ fn pill(landing: &Landing, [x, y]: [f32; 2], [wide, _]: [f32; 2], kit: &Kit) -> 
     } else {
         kit.c.border_muted
     };
-    row().absolute(left, top).w(room).a11y_hidden().child(
+    let place = row().absolute(left, top).w(room).a11y_hidden();
+    place.selection_enabled(false).child(
         row()
             .items_center()
             .max_w_full()
@@ -459,7 +465,12 @@ pub(super) fn choice<S: 'static, H: Hand<S>>(
         .label(title.clone())
         .self_stretch()
         .gap(layout.space.related)
-        .child(text(title).font(caption(kit)).color(kit.c.text_base))
+        .child(
+            text(title)
+                .readable(kit)
+                .font(caption(kit))
+                .color(kit.c.text_base),
+        )
         .child(
             row()
                 .items_center()

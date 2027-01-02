@@ -1,5 +1,6 @@
 //! What stands in the cells of a grid.
 
+use crate::view::tokens::Readable;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
@@ -88,6 +89,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         match pieces {
             // A text that is only long looks as Rune's own cell does, with all of it as a hint.
             [piece] => text(piece.clone())
+                .readable(&self.kit)
                 .font(TableStyle::from_kit(&self.kit).font)
                 .color(self.kit.c.text_base)
                 .truncate()
@@ -198,9 +200,13 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
 
     pub(super) fn label(&self, name: String) -> El {
         text(name)
+            .readable(&self.kit)
             .font(self.kit.ty.ui)
             .color(self.kit.c.text_base)
             .single_line()
+            .truncate()
+            .min_w(0.0)
+            .shrink()
     }
 
     /// The place of a row that a provider has not given; it asks for the row when it comes into view.
@@ -216,6 +222,7 @@ impl<S: 'static, R: RowSource + 'static> Painter<S, R> {
         // Words, not another color of the bar, tell a row that failed from one that is on its way.
         let (place, name) = if failed && first {
             let words = text(messages.grid_row_failed.clone())
+                .readable(&self.kit)
                 .font(caption(&self.kit))
                 .color(self.kit.c.text_muted)
                 .single_line();

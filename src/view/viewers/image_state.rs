@@ -20,6 +20,7 @@ const ADDED: f32 = 0.3;
 
 /// What the pointer does on the image.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ImageTool {
     /// Choose and move marks.
     #[default]

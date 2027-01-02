@@ -68,6 +68,7 @@ impl MaskDraft {
 
 /// What the user did in a masked field. Its debug output does not contain the text.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MaskEvent {
     /// The value changed.
     Changed {
@@ -238,6 +239,7 @@ impl CodeDraft {
 
 /// What the user did in the field of a one-time code.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CodeEvent {
     /// The code changed and is not complete.
     Changed,

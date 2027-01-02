@@ -21,9 +21,9 @@ The [reference](reference.md) lists what each Cargo feature contains, and the
 
 ## Capability areas
 
-{{< callout type="info" title="Ahead of v0.2.1" >}}
+{{< callout type="info" title="Ahead of v0.2.2" >}}
 These areas describe the development version. The [changelog](https://github.com/projectious-work/rune-kit-extended/blob/main/CHANGELOG.md) lists
-under "Unreleased" what is not in v0.2.1.
+under "Unreleased" what is not in v0.2.2.
 {{< /callout >}}
 
 | Area | What it adds to Rune Kit | Try it |
@@ -52,6 +52,8 @@ does not depend on them, so an application without them does not pay for them:
 | `sim` | simulation in fixed steps, with exact replay and physics |
 | `scene` | 2D and 3D scenes, 3D charts and glTF models, linked to the other views |
 
+These packages have version 0.1.0 and are [not stable yet](stability.md#packages-of-their-own).
+
 Rune Kit's own `LineChart`, `BarChart`, `Table` and `EditableGrid` remain the right
 choice for small cases. The library reuses Rune and Rune Kit wherever they already
 do the job.
@@ -73,7 +75,7 @@ do the job.
 
 | Tier | Platforms | What it means |
 |---|---|---|
-| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate compiles for each, and the headless tests pass on Linux. For v0.2.1 they also passed on macOS with Apple silicon. A component is also run in a window where a machine is available. |
+| Supported | macOS, Windows, Linux, WebAssembly in desktop browsers | The crate compiles for each, and the headless tests pass on Linux. For v0.2.2 they also passed on macOS with Apple silicon. A component is also run in a window where a machine is available. |
 | Investigated | iOS, Android, mobile browsers | A trial shows whether it builds and what breaks. No support is claimed. |
 
 No WebView is needed on the desktop. In a browser, the library uses only Rune's

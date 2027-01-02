@@ -42,7 +42,7 @@ pub(super) fn options(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         |s: &mut G| &mut s.table,
         |s: &G| s.table_rows,
         |_: &G, i| Cow::Owned(row_id(i)),
-    )
+    ).selectable_cells(true)
     .selectable_cells(true)
     .name("Live event log")
     .column(TableColumn::new("seq", "#").width(52.0).align(Align::End).resizable(false))
@@ -160,7 +160,7 @@ pub(super) fn options(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .clip_rounded(k.radius.md)
                 .child(table_with_menu),
         )
-        .child(text(status).font(k.ty.small).color(c.text_muted))
+        .child(text(status).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted))
 }
 
 fn wide_columns() -> Vec<TableColumn> {
@@ -197,7 +197,7 @@ pub(super) fn wide(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
         |s: &mut G| &mut s.table,
         |_: &G| 40,
         |_: &G, i| Cow::Owned(format!("req-{i}")),
-    )
+    ).selectable_cells(true)
     .selectable_cells(true)
     .name("Wide query results")
     .scroll_wide(scroll_wide)
@@ -326,7 +326,7 @@ pub(super) fn wide(s: &G, k: &Kit, layer: &mut Vec<El>) -> El {
                 .clip_rounded(k.radius.md)
                 .child(table_with_menu),
         )
-        .child(text(status).font(k.ty.small).color(c.text_muted))
+        .child(text(status).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted))
 }
 
 pub(super) fn overscan(s: &G, k: &Kit, _layer: &mut Vec<El>) -> El {
@@ -340,7 +340,7 @@ pub(super) fn overscan(s: &G, k: &Kit, _layer: &mut Vec<El>) -> El {
         |s: &mut G| &mut s.table,
         |_: &G| 10_000,
         |_: &G, i| Cow::Owned(format!("sig-{i}")),
-    )
+    ).selectable_cells(true)
     .selectable_cells(true)
     .name("Telemetry signals (10,000 rows)")
     .column(TableColumn::new("id", "Signal").width(92.0).resizable(false))
@@ -407,7 +407,7 @@ pub(super) fn overscan(s: &G, k: &Kit, _layer: &mut Vec<El>) -> El {
                 .clip_rounded(k.radius.md)
                 .child(table),
         )
-        .child(text(summary).font(k.ty.small).color(c.text_muted))
+        .child(text(summary).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted))
 }
 
 pub(super) fn virtual_columns(s: &G, k: &Kit, _layer: &mut Vec<El>) -> El {
@@ -420,7 +420,7 @@ pub(super) fn virtual_columns(s: &G, k: &Kit, _layer: &mut Vec<El>) -> El {
         |s: &mut G| &mut s.table,
         |_: &G| 10_000,
         |_: &G, i| Cow::Owned(format!("row-{i}")),
-    )
+    ).selectable_cells(true)
     .selectable_cells(true)
     .name("Wide sheet (10,000 rows × 200 columns)")
     .scroll_wide(true)
@@ -502,5 +502,5 @@ pub(super) fn virtual_columns(s: &G, k: &Kit, _layer: &mut Vec<El>) -> El {
                 .clip_rounded(k.radius.md)
                 .child(table),
         )
-        .child(text(summary).font(k.ty.small).color(c.text_muted))
+        .child(text(summary).selectable(true).selection_color(k.selection()).font(k.ty.small).color(c.text_muted))
 }

@@ -58,6 +58,7 @@ pub trait RowSource {
 
 /// How the text of a user becomes a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Editor {
     /// Any text.
     Text,
@@ -88,8 +89,22 @@ pub struct ColumnSpec {
     pub aggregate: Option<Aggregate>,
 }
 
+impl ColumnSpec {
+    /// A column that is only read and has no total.
+    pub fn new(id: Id, title: impl Into<String>, width: f32) -> ColumnSpec {
+        ColumnSpec {
+            id,
+            title: title.into(),
+            width,
+            editor: None,
+            aggregate: None,
+        }
+    }
+}
+
 /// One line of the planned table.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PlanRow {
     /// A row of the source.
     Data {

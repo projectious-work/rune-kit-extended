@@ -1,6 +1,7 @@
 //! `NoticeBell`: the button that says how many messages are unread, and `NoticePopover`, which
 //! shows the center below it.
 
+use crate::view::tokens::Readable;
 use std::rc::Rc;
 
 use rune::{Color, El, Icon, Tx, col, el, text};
@@ -94,7 +95,13 @@ impl<S: 'static> NoticeBell<S> {
                 .px(size.space.hairline)
                 .radius(size.shape.full)
                 .fill(fill)
-                .child(text(words).font(style).color(ink).single_line())
+                .child(
+                    text(words)
+                        .readable_by(ink)
+                        .font(style)
+                        .color(ink)
+                        .single_line(),
+                )
         });
         rune::row()
             .items_center()

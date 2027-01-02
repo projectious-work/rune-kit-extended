@@ -1,6 +1,7 @@
 //! The marks of each kind of chart, in points of the plot area, and the texts on them. Only what
 //! the range of x shows is drawn.
 
+use crate::view::tokens::Readable;
 use rune::{Color, El, row, text};
 use rune_kit::Kit;
 
@@ -11,7 +12,6 @@ use crate::model::chart::{
     BoxFigures, Figures, HeatAxis, HeatFigures, Reading, StatData, WaterfallKind,
 };
 use crate::model::plot::{AXIS, MarkerShape, PaintRole, Primitive, Scale, StrokePattern};
-use crate::view::charts::parts::start_of_plot;
 use crate::view::charts::parts::stripes;
 use crate::view::render::measure_in;
 use crate::view::tokens::{ChartTokens, caption, ink_on, text_roles, under_words};
@@ -556,14 +556,13 @@ fn notes_of(
     }
 }
 
-/// The texts on the marks as elements of the box of the plot. A text that does not fit is left
+/// The texts on the marks as elements of the plot. A text that does not fit is left
 /// out; the readout and table have it.
 pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> Vec<El> {
     let p = Project::of(state);
     if p.width <= 0.0 || p.height <= 0.0 {
         return Vec::new();
     }
-    let [offset, above] = start_of_plot(kit, state.plot_box[0], p.width);
     let inside = |x: f32| (0.0..=p.width).contains(&x);
     let roles = text_roles(kit);
     // The larger letters where they fit, and all values of a chart in the same ones. Values stand
@@ -601,10 +600,14 @@ pub(super) fn notes(state: &StatisticalState, kit: &Kit, words: &Words<'_>) -> V
     let fitting = sized.into_iter().enumerate().map(|(i, (note, _, wide))| {
         let [x, y] = note.middle;
         let ink = note.ground.map_or(kit.c.text_base, |c| ink_on(kit, c));
-        let label = text(note.text).font(style).color(ink).single_line();
+        let label = text(note.text)
+            .readable_by(ink)
+            .font(style)
+            .color(ink)
+            .single_line();
         row()
             .key(format!("{}/value/{i}", state.key))
-            .absolute(offset + x - wide / 2.0, above + y - line / 2.0)
+            .absolute(x - wide / 2.0, y - line / 2.0)
             .child(label)
             .a11y_hidden()
     });
