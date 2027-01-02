@@ -47,6 +47,8 @@ pub use action::{
 pub use code::{BarcodeModules, CodeError, LinearKind, QrLevel, linear_code, qr_code};
 #[cfg(feature = "conditions")]
 pub(crate) use conditions::first_value;
+#[cfg(feature = "rule-editor")]
+pub(crate) use conditions::free;
 #[cfg(feature = "conditions")]
 pub use conditions::{
     Conditions, FACT_LENGTH, Fact, FactAnswer, FactField, FactKind, FieldTest, TEST_DEPTH,

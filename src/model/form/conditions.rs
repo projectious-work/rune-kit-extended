@@ -85,8 +85,9 @@ impl Fact {
         }
     }
 
-    pub(crate) fn fits_length(&self) -> bool {
-        self.text().is_none_or(|text| text.len() <= FACT_LENGTH)
+    /// How many bytes of text it has.
+    pub(crate) fn length(&self) -> usize {
+        self.text().map_or(0, str::len)
     }
 }
 
@@ -312,7 +313,10 @@ impl TestGroup {
             match part {
                 TestPart::Group(group) => group.check(depth + 1, room, seen)?,
                 TestPart::Test(test) => {
-                    let value = test.value.as_ref().is_none_or(Fact::fits_length);
+                    let value = test
+                        .value
+                        .as_ref()
+                        .is_none_or(|v| v.length() <= FACT_LENGTH);
                     if test.field.as_str().len() > FACT_LENGTH || !value {
                         return Err(over("condition_value"));
                     }
