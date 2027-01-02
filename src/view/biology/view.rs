@@ -427,7 +427,10 @@ impl<S: 'static, N: Parts> NotationView<S, N> {
                         move |_: &S, at| line_key(&key, at).into(),
                         row,
                     );
-                    pane.scroll(ScrollSpec::default()).child(rows)
+                    // Lines that go on below the edge fade there, above the legend.
+                    pane.scroll(ScrollSpec::default())
+                        .scroll_edge_fade(layout.space.section)
+                        .child(rows)
                 }
             }
         };

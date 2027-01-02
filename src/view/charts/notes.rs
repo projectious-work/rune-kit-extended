@@ -164,7 +164,12 @@ fn entry<S: 'static>(
                 .color(kit.c.text_muted)
                 .single_line(),
         )
-        .child(text(note.text.clone()).color(kit.c.text_base));
+        .child(
+            text(note.text.clone())
+                .key(format!("{}/notes/{}/text", state.key, note.id))
+                .color(kit.c.text_base)
+                .wrap(),
+        );
     let mut line = row()
         .key(format!("{}/notes/{}", state.key, note.id))
         .role("listitem")

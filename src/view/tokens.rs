@@ -29,6 +29,8 @@ mod design;
 mod document;
 #[cfg(feature = "editors")]
 mod editor;
+#[cfg(feature = "patterns")]
+mod field;
 #[cfg(feature = "diagrams")]
 mod graph;
 #[cfg(feature = "data-grid")]
@@ -105,6 +107,8 @@ pub(in crate::view) use design::{blend, contrast};
 pub use document::DocumentTokens;
 #[cfg(feature = "editors")]
 pub use editor::EditorTokens;
+#[cfg(feature = "patterns")]
+pub(in crate::view) use field::Labelled;
 #[cfg(feature = "diagrams")]
 pub use graph::GraphTokens;
 #[cfg(feature = "data-grid")]

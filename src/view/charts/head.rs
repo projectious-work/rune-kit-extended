@@ -258,7 +258,8 @@ fn buttons(kit: &Kit, key: String, name: String, parts: Vec<El>) -> El {
 }
 
 /// Title and toolbar in one line of a chart `width` points wide (0 before its first layout), and
-/// below it what has no room there. A title too long for its room wraps.
+/// below it what has no room there. A title too long for its room wraps; where not even a
+/// word of it fits beside the buttons, it has a line of its own above them.
 pub(in crate::view) fn head(
     kit: &Kit,
     chart: &str,
@@ -270,6 +271,8 @@ pub(in crate::view) fn head(
     let title = title.map(|t| brief(t.to_owned()));
     let font = heading_font(kit);
     let room = title.as_ref().map_or(0.0, |t| text_width(t, font).ceil());
+    let words = title.iter().flat_map(|t| t.split_whitespace());
+    let word = words.fold(0.0, |most: f32, w| most.max(text_width(w, font).ceil()));
     let title = title.map(|title| {
         text(title)
             .key(format!("{chart}/title"))
@@ -288,10 +291,11 @@ pub(in crate::view) fn head(
     let Bar {
         first,
         mut kept,
+        wider,
         fold,
-        ..
     } = bar;
     let mut below = None;
+    let mut count = kept.len() as f32;
     if fits {
         kept.splice(0..0, first);
     } else {
@@ -309,6 +313,7 @@ pub(in crate::view) fn head(
                 )
             }
             Fold::Behind(open, press) => {
+                count += 1.0;
                 let name = kit.ext::<MobileMessages>().more.clone();
                 let more = IconButton::new(&MORE)
                     .variant(IconButtonVariant::Ghost)
@@ -328,6 +333,15 @@ pub(in crate::view) fn head(
                 below = open.then(line);
             }
         }
+    }
+    // A word that is wider than the room beside the buttons cannot wrap and would lie under them.
+    // The button that exports the chart may join the others later.
+    let taken = (count + 1.0) * (side(kit) + apart(kit)) + 2.0 * measures(kit).ring() + wider;
+    let left = width - space.related - taken;
+    if !fits && left < word {
+        let line = row().key("head").self_stretch().justify_end();
+        let line = line.child(buttons(kit, format!("{chart}/toolbar"), named(), kept));
+        return title.into_iter().chain([line]).chain(below).collect();
     }
     let line = row()
         .key("head")

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use rune::{Align, Anim, Color, El, SurfaceFit, el, memo, text};
+use rune::{Align, Anim, Color, El, SurfaceFit, TextStyle, el, memo, text};
 use rune_kit::Kit;
 
 use super::camera::Camera;
@@ -25,6 +25,10 @@ use crate::view::tokens::{CanvasTokens, blend, caption, contrast, exact, measure
 
 /// The least size of letters that are drawn, in points of the view.
 const LEGIBLE: f32 = 2.5;
+/// The least size of the name of a frame, in points of the view.
+const READABLE: f32 = 7.0;
+/// How many frames can make the name of another one smaller.
+const FRAMES: usize = 500;
 /// How much is left of an element that the eraser has touched.
 const GOING: f32 = 0.25;
 /// The room between a line and the letters of its label, as a share of their size.
@@ -203,8 +207,17 @@ pub(super) struct Painter<'a, S> {
     pub(super) today: Option<i64>,
     /// Whether it draws a slide: without what the user is doing, and without the edges of frames.
     pub(super) still: bool,
+    /// Where the frames are, for the room that their names have.
+    pub(super) frames: Vec<[f32; 4]>,
     /// What the texts in view may cost together.
     pub(super) room: Room,
+}
+
+/// Where the frames of a state are.
+pub(super) fn frames(state: &CanvasState) -> Vec<[f32; 4]> {
+    let frames = state.canvas.elements();
+    let frames = frames.filter(|e| matches!(e.form, Form::Frame(_)));
+    frames.map(bounds).take(FRAMES).collect()
 }
 
 impl<S: 'static> Painter<'_, S> {
@@ -448,12 +461,25 @@ impl<S: 'static> Painter<'_, S> {
         let style = caption(self.kit);
         // The frame around what is chosen passes below the name.
         let high = style.line_px() + ROOM + layout.shape.line;
+        // Seen from far away, frames stand closer than the name is high: it gets smaller there.
+        let free = self.free_above(element, high);
+        let part = (free / high).min(1.0);
+        let style = TextStyle {
+            size: style.size * part,
+            line_height: style.line_px() * part,
+            ..style
+        };
+        let name = if style.size < READABLE { "" } else { name };
+        let high = high * part;
+        let key = format!("{}/frame/{}", self.key, element.id.key_part());
         [
-            el().absolute(x, y)
+            el().key(format!("{key}/edge"))
+                .absolute(x, y)
                 .size(w, h)
                 .radius(layout.shape.small)
                 .border(layout.shape.line, self.kit.c.border_strong),
             text(name_of(name))
+                .key(format!("{key}/name"))
                 .font(style)
                 .color(self.kit.c.text_muted)
                 .absolute(x, y - high)
@@ -461,6 +487,25 @@ impl<S: 'static> Painter<'_, S> {
                 .truncate()
                 .a11y_hidden(),
         ]
+    }
+
+    /// How many points of the view are free above a frame, up to the next edge of another one, at most
+    /// `most`.
+    fn free_above(&self, element: &Element, most: f32) -> f32 {
+        let scale = self.camera.scale;
+        let [x, y, w, _] = element.area;
+        let beside = self.frames.iter();
+        let beside = beside.filter(|[ox, _, ow, _]| *ox < x + w && ox + ow > x);
+        // The lower edge of a frame above, or the upper one of a frame around.
+        let edges = beside.filter_map(|[_, oy, _, oh]| {
+            let low = oy + oh;
+            if low <= y {
+                Some(low)
+            } else {
+                (*oy < y).then_some(*oy)
+            }
+        });
+        edges.map(|edge| (y - edge) * scale).fold(most, f32::min)
     }
 
     fn object(&self, element: &Element, object: &Object) -> El {
