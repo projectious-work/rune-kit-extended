@@ -1,0 +1,80 @@
+# Interface catalog of mailbox (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+
+[view]
+modules = ["model.mailbox", "view.mailbox"]
+feature = "mailbox"
+mailbox = "MailboxView::new(fn(&S) -> &MailboxState, fn(&mut S) -> &mut MailboxState).on_event(Fn(&mut S, MailEvent, &mut Tx)).actions(Vec<MailAction>).layout(MailLayout).images(Fn(&str) -> Option<Image>).pane(Option<El>).build(&S, &Kit, &mut Vec<El>)"
+composer = "MailComposer::new(fn(&S) -> &MailDraftState, fn(&mut S) -> &mut MailDraftState, fn(&S) -> &BlockEditorState, fn(&mut S) -> &mut BlockEditorState).attaches(bool).on_event(Fn(&mut S, MailDraftEvent, &mut Tx)).build(&S, &Kit, &mut Vec<El>)"
+layout = ["Beside", "Below, one line for each message", "Single, the open message takes the place of the list"]
+files = "AttachmentStrip of view.patterns (talks@v1)"
+
+[state]
+mailbox = "MailboxState::new(key, Zone)"
+messages = "set(Vec<MailSummary>) -> Result<(), ModelError>; put(messages), adds and replaces; remove(identities); list() -> &MailList"
+reading = "set_now(Instant); open(&Id) -> bool; close(); opened(); show(MailLetter) -> bool; failed(&Id, reason) -> bool; letter()"
+choosing = "selected() -> Vec<Id>; select(identities); set_open(thread, bool)"
+people = "set_colleagues(&Id, Vec<MailColleague>); colleagues(&Id)"
+draft = "MailDraftState::new(key, Zone): recipients(MailField), set_recipients, subject(), set_subject, text(), text_mut(), set_quote(Option<MailBody>) -> Result<(), ModelError>, attachments(), attach(Attachment), detach(&Id), status(), set_status(MailDraftStatus), suggest(RequestId, Vec<MailAddress>) -> Applied, draft() -> MailDraft"
+
+[message]
+summary = "MailSummary { id, thread, who, subject, preview, at, unread, flagged, attachments, labels }"
+letter = "MailLetter { mail, from, to, cc, bcc, subject, at, body, attachments, pictures }"
+body = ["Plain(String)", "Markdown(String)"]
+address = "MailAddress { name, address }; is_address(text) -> bool; read_addresses(text) -> Vec<MailAddress>, as people write them"
+label = "MailLabel { name, tone }"
+tone = ["Neutral", "Info", "Success", "Warning", "Danger"]
+colleague = "MailColleague::reading(name), MailColleague::answering(name)"
+
+[action]
+type = "MailAction::new(id, label).icon(&'static Icon).danger().single().swipe(MailSwipe).keys(text)"
+swipe = ["Start", "End"]
+
+[event]
+type = "MailEvent, non-exhaustive"
+Opened = "(Id), the host calls show or failed"
+Closed = "the user went back to the list"
+Selected = "other messages are selected"
+Action = "{ action: Id, mails: Vec<Id> }"
+Flagged = "{ mails: Vec<Id>, on: bool }"
+Read = "{ mails: Vec<Id>, on: bool }"
+PicturesAllowed = "{ mail: Id, always: bool }"
+Link = "{ mail: Id, target: LinkTarget }"
+FileOpened = "{ mail: Id, file: Id }"
+FileSaved = "{ mail: Id, file: Id }"
+
+[draft_event]
+type = "MailDraftEvent, non-exhaustive"
+Changed = "the host saves when it likes and calls set_status"
+Save = "save now"
+SuggestionsWanted = "{ request: RequestId, query: String }"
+Attach = "let the user choose a file; the host calls attach"
+FileRemoved = "(Id)"
+FileRetried = "(Id)"
+Send = "(Box<MailDraft>)"
+Discard = "throw the draft away"
+Link = "(LinkTarget)"
+status = ["New", "Unsaved", "Saving", "Saved(Option<Instant>)", "SaveFailed(String)", "Sending", "SendFailed(String)"]
+
+# Fixed limits. What is above is shortened or refused, and the view says so where the user would miss it.
+[limits]
+address_bytes = 320
+body_bytes = 2000000 # a longer text shows its beginning
+recipients = 500 # of one field of a draft
+subject_letters = 2000 # of a draft
+suggestions = 8 # that show
+preview_letters = 200 # that show
+
+[keys]
+list = "Up, Down, PageUp, PageDown, Home, End; Shift extends the selection; Space selects; Cmd+A selects all; Escape clears; Enter opens; Right and Left open and close a thread; f flags; u counts as unread or read; keys of the host"
+recipients = "Enter, Tab and comma take what is written; Down and Up choose a suggestion; Backspace in the empty field removes the last one"
+
+[element_keys]
+mailbox = ["{key}", "{key}/list", "{key}/every", "{key}/count", "{key}/{action}", "{key}/day/{n}", "{key}/thread/{id}", "{key}/mail/{id}", "{key}/mail/{id}/select"]
+letter = ["{key}/letter", "{key}/letter/back", "{key}/letter/recipients", "{key}/letter/pictures/once", "{key}/letter/pictures/always", "{key}/letter/cut", "{key}/letter/files", "{key}/letter/{action}"]
+draft = ["{key}/{field}/input", "{key}/{field}/chip/{n}", "{key}/{field}/remove/{n}", "{key}/{field}/add", "{key}/subject", "{key}/send", "{key}/attach", "{key}/discard", "{key}/status", "{key}/quoted/fold", "{key}/quoted/leave"]
+field = ["to", "cc", "bcc"]
+
+[messages]
+type = "MailMessages in view.messages, read from the kit, in English and German"

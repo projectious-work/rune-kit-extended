@@ -13,10 +13,14 @@ mod parts;
 mod recipients;
 mod rows;
 mod state;
+#[cfg(feature = "stories")]
+mod story;
 mod view;
 
 pub use action::{MailAction, MailEvent, MailSwipe};
 pub use composer::{MailComposer, MailDraftEvent};
 pub use draft::{MailDraft, MailDraftState, MailDraftStatus, MailField};
 pub use state::MailboxState;
+#[cfg(feature = "stories")]
+pub(in crate::view) use story::{story_mail_composer, story_mailbox};
 pub use view::{MailLayout, MailboxView};

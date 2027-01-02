@@ -33,6 +33,8 @@ pub enum Page {
     Approvals,
     /// A conversation with a made-up assistant.
     Conversation,
+    /// The messages of a made-up mailbox.
+    Mailbox,
     /// The versions of a document and of a record.
     Versions,
     /// The data grid with 10,000 orders.
@@ -345,6 +347,7 @@ const GROUPS: [Group; 10] = [
             Page::States,
             Page::Approvals,
             Page::Conversation,
+            Page::Mailbox,
             Page::Phones,
             Page::Versions,
         ],
@@ -518,6 +521,7 @@ impl Page {
             Page::States => about("states", "States and notices", &glyphs::WARNING, "What a view says while data are missing or changes are not saved."),
             Page::Approvals => about("approvals", "Agent actions", &signs::SHIELD, "What an agent wants to do, to read and approve before it runs."),
             Page::Conversation => about("conversation", "AI conversation", &glyphs::SPARKLE, "Questions and answers with sources, steps and actions to approve."),
+            Page::Mailbox => about("mailbox", "Mailbox", &signs::LETTER, "Messages by day and thread, a reading pane, and a message to write."),
             Page::Versions => about("versions", "Version history", &signs::HISTORY, "Earlier versions of a document or record, to compare and restore."),
             Page::DataGrid => about("data-grid", "Local data grid", &signs::TABLE, "10,000 orders to sort, filter, group, edit and export."),
             Page::RemoteGrid => about("data-grid-remote", "Remote data grid", &signs::TABLE_FAR, "100,000 orders that arrive in blocks when the server answers."),
@@ -653,6 +657,7 @@ impl Page {
             Page::States => "One look for loading, empty, failed, unsaved, conflicting and signed-out states.",
             Page::Approvals => "The user reads exactly what an agent wants to do and approves it, action by action.",
             Page::Conversation => "Answers that arrive word by word, with their sources, the steps of the agent and its actions to approve.",
+            Page::Mailbox => "Messages by day and thread with actions of the host, the open one beside or below, pictures from outside that wait for a yes, and a message to write with recipients as chips.",
             Page::Versions => "Rune compares two texts; the version history adds the list of versions, the comparison of records and the question before one is restored.",
             Page::DataGrid => "Filter, group, total, edit, paste and export, on top of a table.",
             Page::RemoteGrid => "Rows that load in blocks from a server and never show an outdated answer.",
@@ -791,6 +796,7 @@ impl Page {
                 | Page::Tours
                 | Page::Documents
                 | Page::Conversation
+                | Page::Mailbox
                 | Page::Logs
                 | Page::Services
                 | Page::MarkdownEditor

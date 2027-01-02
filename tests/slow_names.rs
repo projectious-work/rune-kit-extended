@@ -11,6 +11,7 @@
     feature = "data-grid",
     feature = "document-view",
     feature = "drawings",
+    feature = "mailbox",
     feature = "maps",
     feature = "node-editor",
     feature = "notices",
@@ -37,7 +38,8 @@ use rune_kit_extended::model::drawing::{
     NetPlace, NetTransition, PetriNet, Relation, State, Tikz, Transition,
 };
 use rune_kit_extended::model::form::{
-    ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn, RecordList,
+    Attachment, ChoiceOption, FieldKind, FieldSpec, FormState, Record as FormRecord, RecordColumn,
+    RecordList,
 };
 use rune_kit_extended::model::graph::{
     Arrangement, Connection, Health, Network, NetworkNode, System, SystemGroup, Topology, Tree,
@@ -45,6 +47,9 @@ use rune_kit_extended::model::graph::{
 };
 use rune_kit_extended::model::grid::{CellValue, ColumnSpec, Editor, EntryTable};
 use rune_kit_extended::model::log::{LogEntry, LogLevel, LogLimits};
+use rune_kit_extended::model::mailbox::{
+    MailAddress, MailBody, MailColleague, MailLabel, MailLetter, MailSummary,
+};
 use rune_kit_extended::model::map::{MapPlace, MapShapes, MapSpec};
 use rune_kit_extended::model::plan::{
     Assignment, CapacityRules, Plan, Portfolio, Project, Resource as Worker, Scenario, Task,
@@ -70,6 +75,9 @@ use rune_kit_extended::view::graph::{
     TopologyView, TreeDiagramState, TreeDiagramView,
 };
 use rune_kit_extended::view::grid::{EntryEditor, EntryState};
+use rune_kit_extended::view::mailbox::{
+    MailComposer, MailDraftState, MailField, MailLayout, MailboxState, MailboxView,
+};
 use rune_kit_extended::view::map::{MapState, MapView};
 use rune_kit_extended::view::notices::{
     Activity, ActivityHistory, ActivityState, Notice, NoticeCenter, NoticeClock,
@@ -989,6 +997,86 @@ fn conversation(text: &str) -> [Option<String>; 3] {
     ]
 }
 
+/// A list of messages in both forms, an open message with all its people, and one to write.
+fn mailbox(text: &str) -> [Option<String>; 4] {
+    let mut seed = 11;
+    let mut any = || another(text, &mut seed);
+    let (mut list, mut read) = (
+        MailboxState::new("m", Zone::utc()),
+        MailboxState::new("m", Zone::utc()),
+    );
+    let mails: Vec<_> = (0..COUNT)
+        .map(|at| {
+            let who = MailAddress::new(any()).named(any());
+            MailSummary::new(format!("{at}"), who, any(), instant(0))
+                .preview(any())
+                .label(MailLabel::new(any()))
+                .label(MailLabel::new(any()))
+        })
+        .collect();
+    list.set(mails.clone()).unwrap();
+    for at in 0..COUNT {
+        let all = vec![
+            MailColleague::reading(any()),
+            MailColleague::answering(any()),
+        ];
+        list.set_colleagues(&Id::new(format!("{at}")), all);
+    }
+    let long = list_of(&mails);
+    read.set(mails).unwrap();
+    read.open(&Id::new("0"));
+    let mut people = || {
+        (0..COUNT)
+            .map(|_| MailAddress::new(any()).named(any()))
+            .collect::<Vec<_>>()
+    };
+    let (to, cc, chips) = (people(), people(), people());
+    let files = (0..COUNT).map(|at| Attachment::new(format!("f{at}"), any()).detail(any()));
+    let from = MailAddress::new("a@b.example").named(text);
+    let body = MailBody::Plain(text.to_owned());
+    let letter = MailLetter::new("0", from, text, instant(0), body)
+        .to(to)
+        .cc(cc);
+    read.show(letter.attachments(files));
+    let mut draft = MailDraftState::new("d", Zone::utc());
+    draft.set_recipients(MailField::To, chips);
+    draft.set_subject(text);
+    let _ = draft.set_quote(Some(MailBody::Plain(text.to_owned())));
+    let wide: Page<MailboxState> = |h| mails_page(h, MailLayout::Beside);
+    let slim: Page<MailboxState> = |h| mails_page(h, MailLayout::Below);
+    let write: Page<MailDraftState> = |h| {
+        let view = MailComposer::new(
+            |h: &Host<MailDraftState>| &h.state,
+            |h: &mut Host<MailDraftState>| &mut h.state,
+            |h: &Host<MailDraftState>| h.state.text(),
+            |h: &mut Host<MailDraftState>| h.state.text_mut(),
+        );
+        view.build(h, &h.kit, &mut Vec::new())
+    };
+    let press = ["m/letter/recipients", "m/letter/recipients"];
+    [
+        draw("mailbox", list, wide),
+        draw("mailbox, one line", long, slim),
+        draw_with("mailbox, message", read, wide, Some(press), &DOWN),
+        draw("mailbox, writing", draft, write),
+    ]
+}
+
+fn list_of(mails: &[MailSummary]) -> MailboxState {
+    let mut state = MailboxState::new("m", Zone::utc());
+    state.set(mails.to_vec()).unwrap();
+    state
+}
+
+fn mails_page(h: &Host<MailboxState>, layout: MailLayout) -> El {
+    MailboxView::new(
+        |h: &Host<MailboxState>| &h.state,
+        |h: &mut Host<MailboxState>| &mut h.state,
+    )
+    .layout(layout)
+    .build(h, &h.kit, &mut Vec::new())
+}
+
 struct Written {
     draft: SourceDraft,
     drawing: DrawingState,
@@ -1330,6 +1418,7 @@ fn all(text: &str) {
     slow.push(catalog(text));
     slow.push(log(text));
     slow.extend(conversation(text));
+    slow.extend(mailbox(text));
     slow.extend(drawings(text));
     slow.extend(special_charts(text));
     slow.extend(rolled_tables(text));

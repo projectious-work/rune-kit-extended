@@ -1,14 +1,17 @@
 //! The open message.
 
 use rune_kit_extended::model::base::Id;
-use rune_kit_extended::model::mailbox::{MailAddress, MailBody, MailColleague, MailLetter};
+use rune_kit_extended::model::mailbox::{
+    MailAddress, MailBody, MailColleague, MailLetter, MailSummary,
+};
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::mailbox::MailEvent;
 use rune_kit_extended::view::tokens::Design;
 
 use crate::host::{App, app, at, letter, run};
-use crate::window::{click, has, names, nodes, save, settle};
-use rune_kit_extended::rune::Runtime;
+use crate::window::{click, has, names, nodes, press, save, settle};
+use rune_kit_extended::rune::{Key, Runtime};
+use rune_kit_extended::view::document::LinkTarget;
 
 fn opened(app: App, mail: &str) -> Runtime<App> {
     let mut rt = run(app);
@@ -101,10 +104,6 @@ fn mbx073_pictures_wait_wherever_they_stand_in_the_text() {
         if blocked {
             click(&mut rt, "m/letter/pictures/once");
         }
-        println!(
-            "{source:?}: blocked {blocked}, asked {:?}",
-            rt.state.asked.borrow()
-        );
         assert!(blocked || rt.state.asked.borrow().is_empty());
     }
 }
@@ -114,10 +113,18 @@ fn mbx071_a_name_that_is_another_address_is_shown_with_a_warning() {
     let mut app = app();
     app.answers = false;
     app.kit = Design::look(Kit::neutral(true));
-    let mut rt = opened(app, "5");
     let from = MailAddress::new("thief@evil.example").named("boss@bakery.example");
-    let body = MailBody::Plain("Pay at once: https://evil.example/pay\n> really?".into());
     let time = at("2027-01-02T09:30:00Z");
+    app.mail
+        .put([MailSummary::new("5", from.clone(), "Invoice", time)]);
+    let mut rt = opened(app, "5");
+    // The list names the address that the message comes from.
+    let rows = names(&mut rt, "list-box-option");
+    assert!(
+        rows.iter().any(|r| r.contains("thief@evil.example")),
+        "{rows:?}"
+    );
+    let body = MailBody::Plain("Pay at once: https://evil.example/pay\n> really?".into());
     assert!(
         rt.state
             .mail
@@ -154,7 +161,7 @@ fn mbx075_a_text_without_end_shows_its_beginning() {
             assert!(rt.state.mail.show(letter));
             settle(&mut rt);
             let took = start.elapsed();
-            println!("{:?}: {took:?}", &text[..8]);
+
             assert!(took.as_secs() < 30, "{took:?}");
             let cut = rt.find("m/letter/cut").is_some();
             assert!(cut || text.len() < 2_000_001);
@@ -179,4 +186,32 @@ fn mbx062_an_answer_for_another_message_changes_nothing() {
     assert!(has(&mut rt, "The message could not be loaded"));
     click(&mut rt, "m/letter/failed/action");
     assert_eq!(rt.state.events.len(), 2, "asked again");
+}
+
+#[test]
+fn mbx074_links_and_files_are_only_reported() {
+    let mut rt = opened(app(), "5");
+    click(&mut rt, "m/letter/files/file/a/save");
+    let (mail, file) = (Id::new("5"), Id::new("a"));
+    assert_eq!(
+        rt.state.events.last(),
+        Some(&MailEvent::FileSaved { mail, file })
+    );
+    for _ in 0..60 {
+        press(&mut rt, Key::Tab);
+        let on_link = nodes(&mut rt).iter().any(|n| {
+            let states = n["states"].as_array();
+            n["role"] == "link" && states.is_some_and(|s| s.iter().any(|s| s == "focused"))
+        });
+        if on_link {
+            break;
+        }
+    }
+    press(&mut rt, Key::Enter);
+    let target = LinkTarget::Address("https://fair.example/plan".into());
+    let mail = Id::new("5");
+    assert_eq!(
+        rt.state.events.last(),
+        Some(&MailEvent::Link { mail, target })
+    );
 }

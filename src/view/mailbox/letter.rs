@@ -286,7 +286,12 @@ impl<S: 'static> Pane<'_, S> {
     fn head(&self, state: &MailboxState, shown: &Shown) -> El {
         let (kit, words, letter) = (self.kit, self.messages, &shown.letter);
         let layout = measures(kit);
-        let name = who(words, &letter.from);
+        // The whole name stands here, with a word of warning where it pretends to be another.
+        let name = if letter.from.is_misleading() {
+            named(letter.from.short())
+        } else {
+            who(words, &letter.from)
+        };
         let person = crate::model::base::Person::new(Id::new(letter.from.address()), name.clone());
         let address = named(letter.from.address());
         let named_too = (name != address).then(|| {
@@ -428,7 +433,9 @@ impl<S: 'static> Pane<'_, S> {
                 }
             },
         );
-        Some(row().child(button.expanded(shown.everyone)))
+        // The word itself stands under the words above, not the edge of its button.
+        let room = measures(self.kit).space.related;
+        Some(row().mx(-room).child(button.expanded(shown.everyone)))
     }
 
     /// Who else has the message open.
@@ -518,7 +525,9 @@ impl<S: 'static> Pane<'_, S> {
                 ),
             ])
         });
-        let why = quiet(kit, words.pictures_why.clone());
+        let why = quiet(kit, words.pictures_why.clone())
+            .self_stretch()
+            .min_w(0.0);
         Some(
             col()
                 .key(format!("{}/letter/pictures", state.key))

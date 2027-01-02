@@ -99,9 +99,13 @@ pub(super) fn said(words: &str) -> String {
     brief(named(words))
 }
 
-/// How a message names someone.
+/// How a message names someone: by the address where the name pretends to be another one.
 pub(super) fn who(messages: &MailMessages, who: &MailAddress) -> String {
-    let name = named(who.short());
+    let name = named(if who.is_misleading() {
+        who.address()
+    } else {
+        who.short()
+    });
     if name.is_empty() {
         messages.no_sender.clone()
     } else {

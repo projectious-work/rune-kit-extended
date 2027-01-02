@@ -1,0 +1,59 @@
+[[node]]
+id = "user"
+name = "User opens a message"
+type = "person"
+column = 0
+row = 0
+role = "person"
+source = "MBX-060"
+
+[[node]]
+id = "view"
+name = "View reports it"
+column = 1
+row = 0
+new = true
+source = "MBX-060"
+
+[[node]]
+id = "host"
+name = "Application fetches it"
+column = 2
+row = 0
+source = "MBX-060"
+
+[[node]]
+id = "shown"
+name = "Message shows without outside pictures"
+column = 2
+row = 1
+new = true
+source = "MBX-072"
+
+[[node]]
+id = "allowed"
+name = "View asks for the pictures"
+column = 1
+row = 1
+new = true
+source = "MBX-072"
+
+[[link]]
+from = "user"
+to = "view"
+text = "press"
+
+[[link]]
+from = "view"
+to = "host"
+text = "Opened"
+
+[[link]]
+from = "host"
+to = "shown"
+text = "show"
+
+[[link]]
+from = "shown"
+to = "allowed"
+text = "user allows"

@@ -57,6 +57,9 @@ signs! {
     /// Words spoken about a text.
     SPEECH "speech"
         "M2 2.5H14V11H7.5L4.5 13.8V11H2ZM5 5.5H11M5 8H9"
+    /// A letter.
+    LETTER "letter"
+        "M2 3.5H14V12.5H2ZM2.3 4L8 8.6L13.7 4"
     /// Two people side by side.
     TWO "two"
         "M5.5 7.6A2.2 2.2 0 1 0 5.5 3.2A2.2 2.2 0 1 0 5.5 7.6ZM1.5 13C1.5 10.6 3.2 9.4 5.5 9.4C7.8 9.4 9.5 10.6 9.5 13M10 3.4A2.2 2.2 0 1 1 10 7.4M11.3 9.6C13.3 9.9 14.5 11 14.5 13"

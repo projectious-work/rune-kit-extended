@@ -238,6 +238,7 @@ fn content(page: Page) -> Option<Result<&'static str, &'static str>> {
         Page::Notifications => Ok("notices/list"),
         Page::Activity => Ok("activity/list"),
         Page::Conversation => Ok("chat/messages"),
+        Page::Mailbox => Ok("mailbox/list"),
         Page::Docking => Ok("docking/area"),
         Page::Ribbon => Ok("ribbon/panel"),
         Page::DataGrid => Ok("orders/root"),

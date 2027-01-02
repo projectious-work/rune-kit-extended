@@ -36,12 +36,12 @@ use rune::{Cx, El, Env, Label, Runtime};
 use rune_kit_extended::model::chart::Functions;
 use rune_kit_extended::rune_kit::Kit;
 use rune_kit_extended::view::messages::{
-    AlgorithmMessages, AssistantMessages, BibliographyMessages, BiologyMessages,
-    CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages, CanvasMessages,
-    CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages, CanvasPresenceMessages,
-    CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages, CanvasTableMessages,
-    CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages, ChordMessages,
-    CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
+    AlgorithmMessages, AssistantMessages, AttachmentMessages, BibliographyMessages,
+    BiologyMessages, CanvasCreateMessages, CanvasLibraryMessages, CanvasLookMessages,
+    CanvasMessages, CanvasMindMessages, CanvasNoteMessages, CanvasPokerMessages,
+    CanvasPresenceMessages, CanvasRecordsMessages, CanvasRemarkMessages, CanvasSlidesMessages,
+    CanvasTableMessages, CanvasVoteMessages, ChartMessages, ChemistryMessages, ChessMessages,
+    ChordMessages, CommentMessages, DateStyle, DrawingMessages, EditorMessages, ExportMessages,
     FileManagerMessages, FunctionMessages, GanttDetailMessages, GraphMessages, GridTexts,
     InputMessages, Locale, MailMessages, MapMessages, MathInputMessages, MathMessages, Messages,
     MobileMessages, MoveMessages, NetworkEditMessages, NotationMessages, NoticeMessages,
@@ -99,6 +99,7 @@ fn tables() -> Vec<Table> {
         InputMessages
         WorkbenchMessages
         AssistantMessages
+        AttachmentMessages
         MailMessages
         BiologyMessages
         CanvasMessages
@@ -213,6 +214,8 @@ fn ger001_and_ger002_each_text_has_a_german_one_with_the_same_places() {
 fn ger003_no_text_was_left_in_english() {
     let shared = [
         "Online",
+        "Bcc",
+        "Cc",
         "Navigation",
         "in",
         "Ideal",
