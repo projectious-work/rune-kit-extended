@@ -2,11 +2,13 @@
 # Build and show the scenes of rune-kit-extended (crates/scene), also for the trial of F-58.
 #
 #   scripts/scene-gallery.sh run     build it for this computer and open its window
+#   scripts/scene-gallery.sh scans   load the scans of the page Forest (100 MB, once; "run" does it too)
 #   scripts/scene-gallery.sh web     build the browser version into target/scene-gallery/web
 #   scripts/scene-gallery.sh serve   show the browser version at http://localhost:8001
 #   scripts/scene-gallery.sh speed   measure all scenes without a window, into target/scene-speed.txt
 #
-# It installs nothing and writes only under target/. It works with the bash 3.2 of macOS.
+# The scans come from Poly Haven (CC0, https://polyhaven.com/license). Without a connection the page
+# Forest makes its own pictures. It installs nothing and writes only under target/. It works with the bash 3.2 of macOS.
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
@@ -42,8 +44,39 @@ print(pathlib.Path(rune["manifest_path"]).parents[2] / "scripts" / "web-build.sh
   printf 'web ok: %s\n' "$out"
 }
 
+# Loads what is missing and keeps a file only if it is the expected one.
+scans() {
+  local into="target/scene-gallery/scans" sum file url said=""
+  mkdir -p -- "$into"
+  while read -r sum file url; do
+    if [[ -f "$into/$file" ]]; then
+      continue
+    fi
+    if [[ -z "$said" ]]; then
+      printf 'Loading the scans of the page Forest from Poly Haven (100 MB, only once) ...\n'
+      said=yes
+    fi
+    if ! curl --fail --silent --show-error --location --proto '=https' --max-time 300 \
+      --output "$into/$file.new" "$url"; then
+      rm -f -- "$into/$file.new"
+      printf 'scene-gallery: %s is missing; the page Forest makes its own picture instead\n' "$file" >&2
+      return 0
+    fi
+    if [[ "$(shasum -a 256 "$into/$file.new" | cut -d ' ' -f 1)" != "$sum" ]]; then
+      rm -f -- "$into/$file.new"
+      printf 'scene-gallery: %s is not the expected file and was removed\n' "$file" >&2
+      continue
+    fi
+    mv -- "$into/$file.new" "$into/$file"
+  done <crates/scene/examples/scene-gallery/scans.txt
+}
+
 case "${1:-}" in
-  run) cargo run --release --locked --package "$package" --example "$example" ;;
+  scans) scans ;;
+  run)
+    scans
+    cargo run --release --locked --package "$package" --example "$example"
+    ;;
   web) web ;;
   speed)
     cargo run --release --locked --package "$package" --example scene-speed | tee target/scene-speed.txt
@@ -56,7 +89,7 @@ case "${1:-}" in
     python3 -m http.server 8001 --bind 127.0.0.1 --directory "$out"
     ;;
   *)
-    sed -n '2,7p' "$0" >&2
+    sed -n '2,8p' "$0" >&2
     exit 2
     ;;
 esac

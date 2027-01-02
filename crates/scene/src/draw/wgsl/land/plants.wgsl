@@ -1,9 +1,10 @@
 @group(1) @binding(0) var flora_color: texture_2d_array<f32>;
 @group(1) @binding(1) var flora_surface: texture_2d_array<f32>;
 @group(1) @binding(2) var soil_color: texture_2d_array<f32>;
-@group(1) @binding(3) var soil_surface: texture_2d_array<f32>;
+@group(1) @binding(3) var soil_way: texture_2d_array<f32>;
 @group(1) @binding(4) var tree_color: texture_2d_array<f32>;
 @group(1) @binding(5) var tree_surface: texture_2d_array<f32>;
+@group(1) @binding(6) var soil_high: texture_2d_array<f32>;
 
 // What belongs to one drawing: where it fades in and out, which matrix it is for, and the sizes of
 // the trees: height and width, two in each.
@@ -92,7 +93,7 @@ fn plant_corner(
     out.uv = uv * 8.0;
     out.layer = i32(round_up(look.x));
     // Bark and stones need to know how far up they are.
-    out.color = select(tint(place), vec3<f32>(local.y, plant.turn, 0.0), out.layer >= 8);
+    out.color = select(tint(place), vec3<f32>(local.y, plant.turn, part_of(chance(place, 5u))), out.layer >= 8);
     // Fine grades fade where coarser ones start.
     let starts = smoothstep(kind.fade.x, kind.fade.y, plant.far);
     let ends = smoothstep(kind.fade.z, kind.fade.w, plant.far);
@@ -104,8 +105,6 @@ fn round_up(part: f32) -> f32 {
 }
 @fragment
 fn plant_color(in: Leaf, @builtin(front_facing) front: bool) -> Surface {
-    let color = textureSample(flora_color, again, in.uv, in.layer);
-    let own = textureSample(flora_surface, again, in.uv, in.layer);
     let dx = dpdx(in.at);
     let dy = dpdy(in.at);
     let du = dpdx(in.uv);
@@ -113,35 +112,96 @@ fn plant_color(in: Leaf, @builtin(front_facing) front: bool) -> Surface {
     if (kind.own.y < 0.0 && !grade_shows(in.look.y, in.position.xy)) {
         discard;
     }
-    if (color.a < mix(0.3, 0.6, dots(in.position.yx + 11.0))) {
-        discard;
-    }
     var way = normalize(in.way.xyz);
     let leaf = in.layer < 8;
     // The directions in which the picture goes over the surface.
     let side = dx * dv.y - dy * du.y;
     let along = dy * du.x - dx * dv.x;
-    let scale = inverseSqrt(max(max(dot(side, side), dot(along, along)), 1e-20));
-    let bend = own.xy * 2.0 - 1.0;
+    let long = max(max(dot(side, side), dot(along, along)), 1e-20);
+    let scale = inverseSqrt(long);
     let sign = select(-1.0, 1.0, du.x * dv.y - du.y * dv.x > 0.0);
-    way = normalize(way + (side * bend.x + along * bend.y) * scale * sign * select(1.0, 0.55, leaf));
+    let eye = normalize(frame.eye.xyz - in.at);
     if (leaf) {
-        let eye = normalize(frame.eye.xyz - in.at);
+        let color = textureSampleGrad(flora_color, again, in.uv, in.layer, du, dv);
+        let own = textureSampleGrad(flora_surface, again, in.uv, in.layer, du, dv);
+        if (color.a < mix(0.3, 0.6, dots(in.position.yx + 11.0))) {
+            discard;
+        }
+        let bend = own.xy * 2.0 - 1.0;
+        way = normalize(way + (side * bend.x + along * bend.y) * scale * sign * 0.55);
         // A leaf that turns its back shows the other side.
         way = normalize(way + eye * max(-dot(way, eye) + 0.05, 0.0) * 1.2);
         return surface(color.rgb * in.color, in.way.w * mix(0.65, 1.0, own.w), way, 0.5,
             in.look.x * mix(0.5, 1.0, own.z) * 0.9);
     }
+    let layer = in.layer - 2;
+    let stone = in.layer == 12;
+    var first = in.uv;
+    var du_own = du;
+    var dv_own = dv;
+    var right = side * scale * sign;
+    var down = along * scale * sign;
+    if (stone) {
+        // A stone takes its picture from the side that it faces; between two sides chance decides.
+        let parts = pow(abs(way), vec3<f32>(5.0));
+        let pick = dots(in.position.yx + 5.0) * (parts.x + parts.y + parts.z);
+        let size = 1.0 / frame.soils[layer].x;
+        let at = in.at + in.color.z * 7.0;
+        if (pick < parts.x) {
+            first = at.zy * size;
+            right = vec3<f32>(0.0, 0.0, 1.0);
+            down = vec3<f32>(0.0, 1.0, 0.0);
+        } else if (pick < parts.x + parts.y) {
+            first = at.xz * size;
+            right = vec3<f32>(1.0, 0.0, 0.0);
+            down = vec3<f32>(0.0, 0.0, 1.0);
+        } else {
+            first = at.xy * size;
+            right = vec3<f32>(1.0, 0.0, 0.0);
+            down = vec3<f32>(0.0, 1.0, 0.0);
+        }
+        du_own = vec2<f32>(dot(dx, right), dot(dx, down)) * size;
+        dv_own = vec2<f32>(dot(dy, right), dot(dy, down)) * size;
+    }
+    var uv = first;
+    let far = distance(frame.eye.xyz, in.at);
+    let depth = frame.soils[layer].y * (1.0 - smoothstep(6.0, 11.0, far));
+    if (depth > 0.001) {
+        // The view goes on into the bark. One picture is about as wide as it says.
+        let across = vec3<f32>(dot(eye, right), dot(eye, down), max(dot(eye, way), 0.25));
+        let most = across.xy / across.z * depth / frame.soils[layer].x;
+        let dot = dots(in.position.xy);
+        for (var i = 0.0; i < 10.0; i += 1.0) {
+            let t = (i + dot) / 10.0;
+            uv = first - most * t;
+            if (1.0 - t <= textureSampleGrad(soil_high, again, uv, layer, du_own, dv_own).x) {
+                break;
+            }
+        }
+    }
+    let color = textureSampleGrad(soil_color, again, uv, layer, du_own, dv_own);
+    let bend = textureSampleGrad(soil_way, again, uv, layer, du_own, dv_own).xy * 2.0 - 1.0;
+    let rough = textureSampleGrad(soil_high, again, uv, layer, du_own, dv_own).y;
+    way = normalize(way + (right * bend.x + down * bend.y) * 1.3);
     // Moss grows at the foot of trees and on the top of stones, more on one side.
     let patchy = textureSampleGrad(grain, again, in.at.xz * 0.21 + vec2<f32>(in.at.y * 0.17, in.color.y),
             dx.xz * 0.21, dy.xz * 0.21).b;
-    let stone = in.layer == 12;
     let damp = select(1.5 - in.color.x + way.z * 0.7, (way.y - 0.35) * 2.2, stone);
     let moss = smoothstep(0.35, 0.95, damp * 0.55 + (patchy - 0.5) * 2.0) * 0.85;
     let fine = textureSampleGrad(grain, again, in.at.xz * 1.9 + in.at.y * 1.3, dx.xz * 1.9, dy.xz * 1.9).b;
     let green = vec3<f32>(0.072, 0.094, 0.022) * mix(0.45, 1.5, fine);
-    let foot = mix(0.45, 1.0, smoothstep(-0.1, 0.6, in.color.x));
-    return surface(mix(color.rgb, green, moss), in.way.w * own.w * foot, way, mix(own.z, 0.95, moss), 0.0);
+    // Small things are too low for shade at their foot and for moss.
+    let low = kind.own.x < 0.15;
+    let foot = select(mix(0.45, 1.0, smoothstep(-0.1, 0.6, in.color.x)), 1.0, low);
+    var own = mix(color.rgb, green, select(moss, 0.0, low));
+    if (stone) {
+        // Gray, brown and reddish ones lie beside each other.
+        let gray = dot(color.rgb, vec3<f32>(0.3, 0.5, 0.2));
+        let kinds = mix(vec3<f32>(1.22, 1.0, 0.74), vec3<f32>(1.06, 1.0, 0.92), smoothstep(0.25, 0.6, in.color.z));
+        let pebble = mix(0.16, gray, 0.55) * kinds * mix(0.6, 1.4, fract(in.color.z * 7.3));
+        own = select(own, pebble, low);
+    }
+    return surface(own, in.way.w * color.a * foot, way, mix(rough, 0.95, moss), 0.0);
 }
 // `part` is how much of this grade shows: above 0 where it ends, and below where it starts. The
 // neighbour takes exactly the other pixels.
@@ -152,7 +212,8 @@ fn grade_shows(part: f32, pixel: vec2<f32>) -> bool {
 
 @fragment
 fn plant_shade(in: Leaf) {
-    if (textureSample(flora_color, again, in.uv, in.layer).a < 0.4) {
+    let cover = textureSample(flora_color, again, in.uv, min(in.layer, 7)).a;
+    if (in.layer < 8 && cover < 0.4) {
         discard;
     }
 }
@@ -288,12 +349,14 @@ fn paint_corner(
 }
 @fragment
 fn paint_color(in: Leaf) -> Surface {
-    let color = textureSampleLevel(flora_color, again, in.uv, in.layer, 1.0);
+    let leaf = in.layer < 8;
+    let bark = textureSampleLevel(soil_color, again, in.uv, max(in.layer - 2, 0), 3.0);
+    let color = select(vec4<f32>(bark.rgb, 1.0), textureSampleLevel(flora_color, again, in.uv, min(in.layer, 7), 1.0), leaf);
     if (color.a < 0.45 || in.at.y < 0.0) {
         discard;
     }
-    let own = textureSampleLevel(flora_surface, again, in.uv, in.layer, 1.0);
+    let open = select(bark.a, textureSampleLevel(flora_surface, again, in.uv, min(in.layer, 7), 1.0).w, leaf);
     var way = normalize(in.way.xyz);
     way = normalize(way + in.color * max(-dot(way, in.color) + 0.05, 0.0) * 1.2);
-    return Surface(vec4<f32>(sqrt(color.rgb), 1.0), vec4<f32>(way * 0.5 + 0.5, in.way.w * mix(0.65, 1.0, own.w)));
+    return Surface(vec4<f32>(sqrt(color.rgb), 1.0), vec4<f32>(way * 0.5 + 0.5, in.way.w * mix(0.65, 1.0, open)));
 }

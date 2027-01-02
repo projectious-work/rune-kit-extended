@@ -8,6 +8,7 @@ pub(crate) mod ground;
 pub(crate) mod models;
 pub(crate) mod noise;
 pub(crate) mod paint;
+pub(crate) mod scan;
 pub(crate) mod sky;
 pub(crate) mod woods;
 
@@ -19,6 +20,7 @@ use crate::error::{SceneError, check};
 use ground::{COARSE, COARSE_STEP, FINE, Map, STEP};
 use models::{Model, TREES};
 use paint::Pictures;
+pub use scan::{LandPart, LandScan, LandScans, MAX_SCAN};
 use woods::{LAND, Woods};
 
 /// The most trees of a landscape.
@@ -106,6 +108,12 @@ impl Landscape {
     /// Grows a landscape. This takes several seconds, so show something meanwhile, and call it on
     /// another thread where the system has threads. The same plan always grows the same landscape.
     pub fn grow(plan: LandPlan) -> Result<Landscape, SceneError> {
+        Landscape::grow_with(plan, LandScans::new())
+    }
+
+    /// The same with scans of real surfaces for some of its parts. All parts get as many pixels as
+    /// the largest scan; with 2,048 along each side they take about 190 MB.
+    pub fn grow_with(plan: LandPlan, scans: LandScans) -> Result<Landscape, SceneError> {
         let seed = plan.seed % 1_000_000;
         let country = Country {
             seed,
@@ -113,7 +121,7 @@ impl Landscape {
             far: Map::new(COARSE, COARSE_STEP, seed),
             trees: models::trees(seed),
             plants: models::plants(seed),
-            pictures: Pictures::new(seed),
+            pictures: Pictures::new(seed, scans)?,
         };
         Ok(Landscape {
             number: crate::solid::next_revision(),

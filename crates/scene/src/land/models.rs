@@ -54,7 +54,13 @@ pub(crate) mod small {
     pub(crate) const STONE_FLAT: u8 = 8;
     pub(crate) const LOG: u8 = 9;
     pub(crate) const BRANCH: u8 = 10;
-    pub(crate) const COUNT: usize = 11;
+    /// What lies around the eye only: pebbles, twigs and cones.
+    pub(crate) const PEBBLE: u8 = 11;
+    pub(crate) const PEBBLE_FLAT: u8 = 12;
+    pub(crate) const PEBBLE_SHARP: u8 = 13;
+    pub(crate) const TWIG: u8 = 14;
+    pub(crate) const CONE: u8 = 15;
+    pub(crate) const COUNT: usize = 16;
 }
 
 /// What a leaf picture is fixed to.
@@ -110,6 +116,8 @@ struct Growth {
     heart: Vec3,
     /// How much they do.
     round: f32,
+    /// Whether its trunk spreads into roots at the ground.
+    roots: bool,
 }
 
 fn byte(part: f32) -> u8 {
@@ -131,7 +139,7 @@ fn corner(at: Vec3, up: Vec3, open: f32, uv: [f32; 2], look: [u8; 4]) -> Corner 
 }
 
 impl Shape {
-    fn tube(&mut self, knots: &[Knot], layer: u8, sides: u32, repeat: f32, sway: f32) {
+    fn tube(&mut self, knots: &[Knot], layer: u8, sides: u32, repeat: f32, sway: f32, roots: bool) {
         let first = self.corners.len() as u32;
         let mut long = 0.0;
         let thick = knots.first().map_or(0.1, |own| own.1);
@@ -147,13 +155,14 @@ impl Shape {
             for side in 0..=sides {
                 let angle = side as f32 / sides as f32 * TAU;
                 let out = right * angle.cos() + front * angle.sin();
+                let wide = *wide * if roots { root(angle, place.y) } else { 1.0 };
                 // Around it a whole number of pictures, so that no seam shows.
                 let around = (thick * TAU / repeat * 1.6).round().max(1.0);
                 let uv = [side as f32 / sides as f32 * around, long / repeat];
                 let look = [layer, byte(sway * part), 0, 0];
                 let open = mix(0.75, 0.95, part);
                 self.corners
-                    .push(corner(*place + out * *wide, out, open, uv, look));
+                    .push(corner(*place + out * wide, out, open, uv, look));
             }
         }
         for ring in 0..count.saturating_sub(1) as u32 {
@@ -216,7 +225,7 @@ impl Growth {
                     knots.clone()
                 };
                 let sway = if *own == 0 { 0.0 } else { 0.12 * *own as f32 };
-                shape.tube(&some, *layer, sides, *repeat, sway);
+                shape.tube(&some, *layer, sides, *repeat, sway, self.roots && *own == 0);
             }
         }
         for card in self.cards.iter().step_by(grade.every) {
@@ -236,16 +245,36 @@ impl Growth {
     }
 }
 
+/// How much thicker a trunk is on one side near the ground, where its roots start.
+fn root(angle: f32, high: f32) -> f32 {
+    let near = (-high.max(0.0) / 0.32).exp();
+    let lobes = (angle * 5.0 + (angle * 2.0).sin() * 0.9).sin() * 0.5 + 0.5;
+    1.0 + near * (0.1 + 0.95 * lobes * lobes)
+}
+
 /// A trunk that goes up with small bends, thicker at its foot.
 fn trunk(chance: &mut Chance, high: f32, wide: f32, bend: f32, knots: usize) -> Vec<Knot> {
     let seed = (chance.next() * 1e6) as u32;
-    (0..=knots)
-        .map(|at| {
-            let t = at as f32 / knots as f32;
+    // More of them near the ground, where the roots start.
+    let feet = [0.0, 0.12, 0.3, 0.6, 1.1].map(|y: f32| y / high);
+    let feet = feet.into_iter().filter(|_| high > 6.0);
+    let parts = (0..=knots).map(|at| at as f32 / knots as f32);
+    let parts = parts.filter(|t| *t == 0.0 || high <= 6.0 || t * high > 1.3);
+    let mut parts: Vec<f32> = std::iter::once(-1.0)
+        .chain(feet)
+        .chain(parts.skip(1))
+        .collect();
+    if high <= 6.0 {
+        parts.insert(1, 0.0);
+    }
+    parts
+        .into_iter()
+        .map(|t| {
+            let (first, t) = (t < 0.0, t.max(0.0));
             let sway = |own: u32| rough(t * 2.3, 0.5, seed + own, 2, None) * bend * t.sqrt();
             let foot = 1.0 + 0.55 * (-t * high / 0.5).exp();
             // It starts below the ground, which may be steep.
-            let y = if at == 0 { -0.6 } else { t * high };
+            let y = if first { -0.6 } else { t * high };
             (
                 Vec3::new(sway(1), y, sway(2)),
                 wide * foot * (1.0 - t).powf(0.85) + 0.012,
@@ -293,6 +322,7 @@ fn conifer(seed: u32, own: &Conifer) -> Growth {
     let mut growth = Growth {
         heart: Vec3::new(0.0, own.high * 0.42, 0.0),
         round: 0.45,
+        roots: own.high > 6.0,
         ..Growth::default()
     };
     for bare in 0..own.bare {
@@ -369,7 +399,7 @@ fn conifer(seed: u32, own: &Conifer) -> Growth {
             }
         }
     }
-    growth.limbs.push((stem, own.bark, 12, 1.1, 0));
+    growth.limbs.push((stem, own.bark, 20, 1.1, 0));
     growth
 }
 
@@ -466,6 +496,7 @@ fn broad(seed: u32, own: &Broad) -> Growth {
     let mut growth = Growth {
         heart: Vec3::new(0.0, own.high * mix(own.from, 1.0, 0.4), 0.0),
         round: 0.62,
+        roots: own.high > 6.0,
         ..Growth::default()
     };
     for at in 0..own.boughs {
@@ -477,7 +508,7 @@ fn broad(seed: u32, own: &Broad) -> Growth {
         let order = if t > 0.72 { 2 } else { 1 };
         bough(&mut growth, chance, own, (foot, wide * 0.5), way, order);
     }
-    growth.limbs.push((stem, own.bark, 12, 1.3, 0));
+    growth.limbs.push((stem, own.bark, 20, 1.3, 0));
     growth
 }
 
@@ -603,46 +634,56 @@ fn leaves(seed: u32, rings: &[Ring], pieces: [u32; 2], every: usize) -> Model {
     growth.model(&[grade(1, 1.0, 9, 1, fine), grade(every, grow, 9, 1, coarse)])
 }
 
-/// A ball with dents.
-fn boulder(seed: u32, size: Vec3) -> Model {
+/// A stone: a ball cut by planes, with dents. `rings` are those of its two grades, and `sharp` says
+/// how hard its edges are.
+fn boulder(seed: u32, size: Vec3, rings: [u32; 2], sharp: f32) -> Model {
+    let chance = &mut Chance::new(seed);
+    let cuts: Vec<(Vec3, f32)> = (0..15)
+        .map(|at| {
+            // Spread over the ball, so that no side stays round.
+            let (up, around) = (1.0 - (at as f32 + 0.5) / 7.5, at as f32 * 2.4);
+            let flat = (1.0 - up * up).sqrt();
+            let way = Vec3::new(flat * around.sin(), up, flat * around.cos());
+            let wish = [0.4; 3].map(|far| chance.around(far));
+            (
+                (way + Vec3::from(wish)).normalize(),
+                chance.within(0.62, 0.95),
+            )
+        })
+        .collect();
+    let far = |way: Vec3| {
+        let sum: f32 = cuts
+            .iter()
+            .map(|(cut, far)| (way.dot(*cut).max(0.0) / far).powf(sharp))
+            .sum();
+        sum.powf(-1.0 / sharp).min(1.3)
+    };
     let ball = |rings: u32| {
         let mut shape = Shape::default();
         let sides = rings * 2;
         let place = |ring: u32, side: u32| {
             let (up, around) = (
                 ring as f32 / rings as f32 * PI,
-                side as f32 / sides as f32 * TAU,
+                (side % sides) as f32 / sides as f32 * TAU,
             );
             let way = Vec3::new(up.sin() * around.sin(), up.cos(), up.sin() * around.cos());
-            let dent = rough(
-                way.x * 1.3 + way.y * 2.1,
-                way.z * 1.3 - way.y,
-                seed,
-                4,
-                None,
-            );
-            let edge = rough(
-                way.x * 3.0 - way.y,
-                way.z * 3.0 + way.y * 2.0,
-                seed + 9,
-                3,
-                None,
-            );
-            way * size * (0.85 + 0.45 * dent + 0.18 * edge)
+            let (x, y) = (way.x * 2.0 + way.y * 3.1, way.z * 2.0 - way.y * 1.7);
+            let dent = rough(x, y, seed, 4, None);
+            way * size * far(way) * (1.0 + 0.1 * dent)
         };
         for ring in 0..=rings {
             for side in 0..=sides {
                 let at = place(ring, side);
-                let (next, below) = (place(ring, side + 1), place((ring + 1).min(rings), side));
-                let up = (below - at)
-                    .cross(next - at)
-                    .normalize_or(at.normalize_or(Vec3::Y));
+                let before = (side + sides - 1) % sides;
+                let across = place(ring, side + 1) - place(ring, before);
+                let down = place((ring + 1).min(rings), side) - place(ring.saturating_sub(1), side);
+                let up = down.cross(across).normalize_or(at.normalize_or(Vec3::Y));
                 let up = if up.dot(at) < 0.0 { -up } else { up };
                 let uv = [
                     side as f32 / sides as f32 * 2.0,
                     ring as f32 / rings as f32 * 1.5,
                 ];
-                let open = smooth(-0.6, 0.4, at.y / size.y) * 0.6 + 0.4;
+                let open = smooth(-0.5, 0.35, at.y / size.y) * 0.75 + 0.25;
                 shape
                     .corners
                     .push(corner(at, up, open, uv, [layer::STONE, 0, 0, 0]));
@@ -656,9 +697,31 @@ fn boulder(seed: u32, size: Vec3) -> Model {
         shape
     };
     Model {
-        grades: vec![ball(14), ball(6)],
+        grades: rings.map(ball).into(),
         high: size.y * 1.3,
         wide: size.x.max(size.z) * 1.3,
+    }
+}
+
+/// A cone of a spruce that lies on the ground.
+fn cone() -> Model {
+    let make = |rings: u32, sides: u32| {
+        let mut shape = Shape::default();
+        let knots: Vec<Knot> = (0..=rings)
+            .map(|at| {
+                let t = at as f32 / rings as f32;
+                let scale = if at % 2 == 0 { 1.0 } else { 0.72 };
+                let wide = 0.021 * (1.0 - (t * 1.9 - 0.8).powi(2)).max(0.03).sqrt() * scale;
+                (Vec3::new((t - 0.5) * 0.11, 0.016, 0.0), wide)
+            })
+            .collect();
+        shape.tube(&knots, layer::PINE_BARK, sides, 0.5, 0.0, false);
+        shape
+    };
+    Model {
+        grades: vec![make(14, 8), make(3, 4)],
+        high: 0.04,
+        wide: 0.06,
     }
 }
 
@@ -777,10 +840,15 @@ pub(crate) fn plants(seed: u32) -> Vec<Model> {
         ),
         sapling(&conifer(seed + 35, &young)),
         sapling(&broad(seed + 36, &slim)),
-        boulder(seed + 37, Vec3::new(0.75, 0.5, 0.62)),
-        boulder(seed + 38, Vec3::new(0.95, 0.26, 0.7)),
+        boulder(seed + 37, Vec3::new(0.8, 0.56, 0.68), [22, 8], 14.0),
+        boulder(seed + 38, Vec3::new(1.05, 0.34, 0.8), [22, 8], 18.0),
         log(seed + 39, 7.5, 0.24, layer::SPRUCE_BARK),
         log(seed + 40, 1.9, 0.045, layer::BEECH_BARK),
+        boulder(seed + 41, Vec3::new(0.075, 0.052, 0.062), [6, 3], 9.0),
+        boulder(seed + 42, Vec3::new(0.085, 0.032, 0.066), [6, 3], 8.0),
+        boulder(seed + 43, Vec3::new(0.07, 0.056, 0.06), [7, 3], 20.0),
+        log(seed + 44, 0.42, 0.0075, layer::SPRUCE_BARK),
+        cone(),
     ];
     debug_assert_eq!(all.len(), small::COUNT);
     all.into()

@@ -18,6 +18,8 @@ mod charts;
 mod forest;
 #[path = "game.rs"]
 mod game;
+#[path = "scans.rs"]
+mod scans;
 #[path = "trial.rs"]
 mod trial;
 #[path = "twin.rs"]

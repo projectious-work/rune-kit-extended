@@ -31,6 +31,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a", default-features = false, features = ["a11y-tree", "accessibility", "cpu-boot", "devtools", "embedded-fonts", "headless", "icc", "json", "png", "svg", "uber-shaders"] }
 rune-kit-extended = { path = "../..", features = ["charts-core", "data-grid", "patterns", "planning", "theme-projectious"] }
 rune-kit-extended-sim = { path = "../sim", features = ["game", "navigation-mesh", "particles", "physics-2d", "physics-3d", "tiles"] }
+zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 
 # Speakers and gamepads for the example. On Linux they need system packages, so it goes without.
 [target.'cfg(not(target_os = "linux"))'.dev-dependencies]

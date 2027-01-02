@@ -10,8 +10,8 @@ use rune_kit_extended_scene::land::{LandDetail, LandPlan, LandTimes, Landscape, 
 use rune_kit_extended_scene::solid::{Camera3, Lens, Scene3};
 use rune_kit_extended_scene::{SceneError, SceneState3, SceneView3, Stage, Tool};
 
-use super::App;
 use super::trial::{COVERED, Frames, Watch, all_drawn, p95};
+use super::{App, scans};
 
 const TIMES: [&str; 4] = ["Morning", "Noon", "Afternoon", "Evening"];
 /// Around from the north and up, in degrees.
@@ -111,7 +111,7 @@ fn grow(old: Option<Arc<Landscape>>, trees: u32) -> Growing {
     let work = move || {
         let land = match old {
             Some(land) => land.replant(trees),
-            None => Landscape::grow(LandPlan::new().trees(trees)),
+            None => Landscape::grow_with(LandPlan::new().trees(trees), scans::load()),
         };
         // Nobody waits for it once the window is closed.
         drop(send.send(land));

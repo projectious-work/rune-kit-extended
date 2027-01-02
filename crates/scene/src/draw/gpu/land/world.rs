@@ -12,6 +12,7 @@ use crate::draw::land::{Land3, SHADES, fades, land_part, tree_reach};
 use crate::land::ground::Map;
 use crate::land::models::{GRADES, Model, TREES, small};
 use crate::land::paint::{GRAIN, SIDE, Sheet, smaller};
+use crate::land::scan::{Grounds, PARTS, unpacked_color, unpacked_pair};
 use crate::land::woods::Woods;
 use crate::land::{Country, Landscape};
 
@@ -142,6 +143,95 @@ fn sheets(f: &PaintFrame<'_>, all: &[Sheet]) -> [wgpu::TextureView; 2] {
         levels(f, &colors, side, wgpu::TextureFormat::Rgba8UnormSrgb),
         levels(f, &surfaces, side, SURFACE),
     ]
+}
+
+/// The pictures of the ground: packed where the graphics card can unpack them, else as large as is
+/// bearable without.
+fn grounds(f: &PaintFrame<'_>, own: &Grounds) -> [wgpu::TextureView; 3] {
+    let features = f.device.features();
+    let packs = features.contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+    let most = f.device.limits().max_texture_dimension_2d.min(1024) as usize;
+    let skip = if packs {
+        0
+    } else {
+        (0..8).find(|by| own.side >> by <= most).unwrap_or(0)
+    };
+    let side = own.side >> skip;
+    let view = |all: &[Vec<u8>], packed, plain, size: usize| {
+        let format = if packs { packed } else { plain };
+        let levels = all.get(skip..).unwrap_or_default();
+        let count = levels.len() as u32;
+        let usage = wgpu::TextureUsages::COPY_DST;
+        let whole = [side as u32, side as u32, PARTS as u32];
+        let own = texture(f.device, whole, count, format, usage);
+        for (level, bytes) in (0_u32..).zip(levels) {
+            let side = side >> level;
+            let rows = side / 4;
+            let plain = (!packs).then(|| plain_pixels(bytes, side, size));
+            let (row, height) = if packs {
+                (rows * 16, rows)
+            } else {
+                (side * size, side)
+            };
+            f.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &own,
+                    mip_level: level,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                plain.as_deref().unwrap_or(bytes),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(row as u32),
+                    rows_per_image: Some(height as u32),
+                },
+                wgpu::Extent3d {
+                    width: side as u32,
+                    height: side as u32,
+                    depth_or_array_layers: PARTS as u32,
+                },
+            );
+        }
+        own.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        })
+    };
+    use wgpu::TextureFormat::{Bc5RgUnorm, Bc7RgbaUnormSrgb, Rg8Unorm, Rgba8UnormSrgb};
+    let [color, way, high] = &own.packed;
+    [
+        view(color, Bc7RgbaUnormSrgb, Rgba8UnormSrgb, 4),
+        view(way, Bc5RgUnorm, Rg8Unorm, 2),
+        view(high, Bc5RgUnorm, Rg8Unorm, 2),
+    ]
+}
+
+/// Unpacks a level of all layers into `size` bytes for each pixel.
+fn plain_pixels(bytes: &[u8], side: usize, size: usize) -> Vec<u8> {
+    let mut all = vec![0; side * side * size * PARTS];
+    let across = side / 4;
+    let blocks = bytes.chunks_exact(16);
+    let blocks = blocks.filter_map(|own| <[u8; 16]>::try_from(own).ok());
+    for (at, block) in blocks.enumerate() {
+        let (x, y) = (at % across * 4, at / across * 4);
+        let mut put = |pixel: usize, own: &[u8]| {
+            let place = (y + pixel / 4) * side + x + pixel % 4;
+            if let Some(to) = all.get_mut(place * size..(place + 1) * size) {
+                to.copy_from_slice(own);
+            }
+        };
+        if size == 4 {
+            for (pixel, own) in unpacked_color(block).iter().enumerate() {
+                put(pixel, own);
+            }
+        } else {
+            for (pixel, own) in unpacked_pair(block).iter().enumerate() {
+                put(pixel, own);
+            }
+        }
+    }
+    all
 }
 
 impl Maps {
@@ -413,9 +503,12 @@ impl World {
             }
         }
         let [flora, flora_way] = sheets(f, &country.pictures.flora);
-        let [soil, soil_way] = sheets(f, &country.pictures.soils);
+        let [soil, soil_way, soil_high] = grounds(f, &country.pictures.grounds);
         let pictures = |f: &PaintFrame<'_>, [trees, trees_way]: &[wgpu::TextureView; 2]| {
-            let all = [&flora, &flora_way, &soil, &soil_way, trees, trees_way].map(reads);
+            let all = [
+                &flora, &flora_way, &soil, &soil_way, trees, trees_way, &soil_high,
+            ];
+            let all = all.map(reads);
             group(f.device, &pipelines.pictures_layout, &all)
         };
         let uniform = |size: u64| {

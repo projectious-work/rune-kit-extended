@@ -25,6 +25,8 @@ pub(super) struct LandPipelines {
     pub(super) halve: wgpu::RenderPipeline,
     pub(super) grass: [wgpu::RenderPipeline; 3],
     pub(super) soil: wgpu::RenderPipeline,
+    /// The same with the depth of its pictures, which costs more.
+    pub(super) deep: wgpu::RenderPipeline,
     pub(super) water: wgpu::RenderPipeline,
     pub(super) far: wgpu::RenderPipeline,
     pub(super) air: wgpu::RenderPipeline,
@@ -166,7 +168,7 @@ impl Layouts {
                     Sampler,
                 ],
             ),
-            pictures: layout(device, &[Layers; 6]),
+            pictures: layout(device, &[Layers; 7]),
             kind: layout(device, &[Numbers { moves: true }]),
             light: layout(
                 device,
@@ -278,11 +280,11 @@ fn plants(device: &wgpu::Device, layouts: &Layouts) -> [wgpu::RenderPipeline; 5]
     .map(|plan| build(device, &plan))
 }
 
-/// The pipelines of the ground: three grades of grass, soil and water.
+/// The pipelines of the ground: three grades of grass, soil far and near, and water.
 fn ground(
     device: &wgpu::Device,
     layouts: &Layouts,
-) -> ([wgpu::RenderPipeline; 3], [wgpu::RenderPipeline; 2]) {
+) -> ([wgpu::RenderPipeline; 3], [wgpu::RenderPipeline; 3]) {
     let all = [Some(&layouts.frame), Some(&layouts.pictures)];
     let (bare, all) = (groups_of(device, &all[..1]), groups_of(device, &all));
     let tile = attributes(0, &[Kind::Float32x4]);
@@ -315,14 +317,18 @@ fn ground(
         buffers: &[],
         ..soil
     };
-    (blades, [build(device, &soil), build(device, &water)])
+    let deep = Plan {
+        fragment: "soil_deep_at",
+        ..soil
+    };
+    (blades, [&soil, &deep, &water].map(|own| build(device, own)))
 }
 
 impl LandPipelines {
     pub(super) fn new(device: &wgpu::Device) -> LandPipelines {
         let layouts = Layouts::new(device);
         let [plant, plant_shade, picture, picture_shade, paint] = plants(device, &layouts);
-        let (grass, [soil, water]) = ground(device, &layouts);
+        let (grass, [soil, deep, water]) = ground(device, &layouts);
         let over =
             |source: String, fragment: &str, group: Option<&wgpu::BindGroupLayout>, format| {
                 let own = [Some(&layouts.frame), group];
@@ -357,6 +363,7 @@ impl LandPipelines {
             paint,
             grass,
             soil,
+            deep,
             water,
             halve: over(shaders::halve(), "halved", Some(&layouts.halve), SURFACE),
             far: over(shaders::far(), "far_sun", None, SURFACE),

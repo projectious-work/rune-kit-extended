@@ -229,3 +229,59 @@ pub(crate) fn bed(map: &Map, bx: i32, bz: i32, seed: u32) -> Vec<Plant> {
     }
     all
 }
+
+/// Metres along each side of a patch of what lies on the ground around the eye.
+pub(crate) const PATCH: f32 = 4.0;
+/// How many such things along each side of a patch.
+const IN_PATCH: i32 = 12;
+
+/// Pebbles, twigs and cones of a patch.
+pub(crate) fn litter(map: &Map, px: i32, pz: i32, seed: u32) -> Vec<Plant> {
+    let mut all = Vec::new();
+    let apart = PATCH / IN_PATCH as f32;
+    for at in 0..IN_PATCH * IN_PATCH {
+        let (cx, cz) = (px * IN_PATCH + at % IN_PATCH, pz * IN_PATCH + at / IN_PATCH);
+        let bits = hash(cx, cz, seed + 970);
+        let more = bits.wrapping_mul(0x2545_f491);
+        let x = (cx as f32 + unit(bits)) * apart;
+        let z = (cz as f32 + unit(more)) * apart;
+        if x.abs().max(z.abs()) > LAND / 2.0 - 4.0 {
+            continue;
+        }
+        let cover = map.cover(x, z);
+        let bare = cover
+            .path
+            .max(smooth(0.3, 0.6, cover.wet))
+            .max(cover.rock * 0.7);
+        let wood = cover.wood * (1.0 - bare);
+        // Pebbles lie in groups, and fewer where people walk.
+        let group = super::noise::rough(x / 1.3, z / 1.3, seed + 980, 3, None);
+        let track = smooth(0.1, 0.8, (z - path(x)).abs());
+        let stones = (bare * mix(0.3, 1.0, track) + 0.05) * smooth(-0.45, 0.35, group);
+        let chances = [
+            (small::PEBBLE, 0.3 * stones),
+            (small::PEBBLE_FLAT, 0.22 * stones),
+            (small::PEBBLE_SHARP, 0.24 * stones),
+            (small::TWIG, 0.2 * wood + 0.03 * bare),
+            (small::CONE, 0.09 * wood * cover.needles),
+        ];
+        let pick = unit(bits.wrapping_mul(0x9e37_79b1) ^ more);
+        let mut sum = 0.0;
+        let found = chances.into_iter().find(|(_, part)| {
+            sum += part;
+            pick < sum
+        });
+        let Some((model, _)) = found else {
+            continue;
+        };
+        let part = unit(more.rotate_left(13));
+        // Many small ones and few large ones.
+        let size = if model <= small::PEBBLE_SHARP {
+            0.16 + 1.5 * part.powi(5)
+        } else {
+            mix(0.6, 1.5, part)
+        };
+        all.push(Plant::new(x, z, model, size, more.rotate_left(5)));
+    }
+    all
+}

@@ -367,10 +367,13 @@ impl Drawn<'_> {
     fn ground(&self, pass: &mut wgpu::RenderPass<'_>) {
         if let Some(tiles) = self.tiles.slice() {
             let soil = &self.world.soil;
-            pass.set_pipeline(&self.pipelines.soil);
             pass.set_vertex_buffer(0, tiles);
             pass.set_index_buffer(soil.triangles.slice(..), wgpu::IndexFormat::Uint32);
-            pass.draw_indexed(0..soil.count, 0, 0..self.shown.tiles.len() as u32);
+            let (near, all) = (self.shown.near_tiles, self.shown.tiles.len() as u32);
+            pass.set_pipeline(&self.pipelines.deep);
+            pass.draw_indexed(0..soil.count, 0, 0..near);
+            pass.set_pipeline(&self.pipelines.soil);
+            pass.draw_indexed(0..soil.count, 0, near..all);
         }
         pass.set_pipeline(&self.pipelines.water);
         pass.draw(0..6, 0..1);

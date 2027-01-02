@@ -10,7 +10,8 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use super::solid::Drawing3;
 use crate::land::ground::{Map, WATER};
 use crate::land::models::{GRADES, TREES, small};
-use crate::land::woods::{BED, BLOCK, BLOCKS, Block, LAND, Plant, bed};
+use crate::land::scan::PARTS;
+use crate::land::woods::{BED, BLOCK, BLOCKS, Block, LAND, PATCH, Plant, bed, litter};
 use crate::land::{LandTimes, Landscape, Weather};
 
 /// Pictures of shadows, from the nearest to the widest.
@@ -21,6 +22,10 @@ const SHADE_REACH: [f32; SHADES] = [20.0, 80.0, 330.0];
 pub(crate) const BLADES: usize = 3;
 /// Until where trees have each grade, in metres, and their pictures start.
 const TREE_ENDS: [f32; GRADES] = [32.0, 75.0, 140.0];
+/// Until where the pictures of the ground have depth, in metres, as in `ground.wgsl`.
+const DEEP: f32 = 16.0;
+/// How far from the eye pebbles, twigs and cones lie.
+const LITTER: f32 = 20.0;
 /// The part of a distance over which one grade fades into the next.
 const FADE: f32 = 0.16;
 /// How high the closed tops of far trees stand, in parts of a usual tree.
@@ -126,6 +131,8 @@ pub(crate) struct Shade {
 pub(crate) struct Shown {
     /// Corner, length, and until where each tile of ground is the finest.
     pub(crate) tiles: Vec<[f32; 4]>,
+    /// How many of them, from the first, are so near that their pictures need depth.
+    pub(crate) near_tiles: u32,
     /// The same for tiles of grass, for each grade.
     pub(crate) grass: [Vec<[f32; 4]>; BLADES],
     pub(crate) plants: Vec<Plant>,
@@ -228,6 +235,8 @@ pub(crate) struct Walk {
     groves: HashMap<usize, Grove>,
     lists: Lists,
     beds: HashMap<(i32, i32), Bed>,
+    /// What lies on the ground near the eye.
+    patches: HashMap<(i32, i32), Bed>,
     /// The landscape that they belong to.
     number: u64,
     frame: u32,
@@ -291,6 +300,8 @@ fn small_ends(model: u8) -> [f32; 2] {
         small::FLOWER => [14.0, 52.0],
         small::SPRUCE | small::BEECH => [22.0, 120.0],
         small::BRANCH => [12.0, 38.0],
+        small::PEBBLE | small::PEBBLE_FLAT | small::PEBBLE_SHARP => [5.0, LITTER],
+        small::TWIG | small::CONE => [6.0, LITTER * 0.8],
         _ => [26.0, 130.0],
     }
 }
@@ -399,12 +410,13 @@ const TILE: f32 = 32.0;
 const TILE_REACH: f32 = 2.6;
 
 impl Bed {
-    fn middle(map: &Map, bx: i32, bz: i32) -> Vec3 {
-        let [x, z] = [bx, bz].map(|n| (n as f32 + 0.5) * BED);
+    /// The middle of a square of the ground with a side of so many metres.
+    fn middle(map: &Map, bx: i32, bz: i32, side: f32) -> Vec3 {
+        let [x, z] = [bx, bz].map(|n| (n as f32 + 0.5) * side);
         Vec3::new(x, map.height(x, z) + 1.0, z)
     }
 
-    fn new(map: &Map, bx: i32, bz: i32, seed: u32) -> Bed {
+    fn new(map: &Map, middle: Vec3, plants: Vec<Plant>) -> Bed {
         let near = |own: Plant| {
             let [x, z] = own.place();
             Near {
@@ -416,9 +428,67 @@ impl Bed {
                 },
             }
         };
-        Bed {
-            middle: Bed::middle(map, bx, bz),
-            plants: bed(map, bx, bz, seed).into_iter().map(near).collect(),
+        let plants = plants.into_iter().map(near).collect();
+        Bed { middle, plants }
+    }
+}
+
+/// Makes the plants of a square of the ground.
+type Sows = fn(&Map, i32, i32, u32) -> Vec<Plant>;
+
+/// Squares of one size around the eye, until where they reach and what makes them.
+struct Field {
+    side: f32,
+    most: f32,
+    sows: Sows,
+}
+
+impl Field {
+    /// Adds what shows of these squares, and makes those that are missing.
+    fn add(&self, beds: &mut HashMap<(i32, i32), Bed>, lists: &mut Lists, eye: &Eye, land: &Land3) {
+        let (detail, map) = (land.weather.detail, &land.land.country.fine);
+        let (most, side) = (self.most * detail.reach, self.side);
+        if eye.at.y - map.height(eye.at.x, eye.at.z) > most || detail.grass <= 0.0 {
+            return;
+        }
+        let seed = land.land.country.seed;
+        let cells = (most / side).ceil() as i32;
+        let (cx, cz) = ((eye.at.x / side) as i32, (eye.at.z / side) as i32);
+        let ends: [[f32; 2]; small::COUNT] =
+            std::array::from_fn(|model| small_ends(model as u8).map(|end| end * detail.reach));
+        let kept = 0.35 + detail.grass * 0.65;
+        for bz in cz - cells..=cz + cells {
+            for bx in cx - cells..=cx + cells {
+                let old = beds.get(&(bx, bz)).map(|own| own.middle);
+                let middle = old.unwrap_or_else(|| Bed::middle(map, bx, bz, side));
+                let far = middle.distance(eye.at);
+                if far > most + side || !eye.sees(middle, side * 0.75 + 1.6) {
+                    continue;
+                }
+                let own = beds.entry((bx, bz));
+                let own =
+                    own.or_insert_with(|| Bed::new(map, middle, (self.sows)(map, bx, bz, seed)));
+                for own in &own.plants {
+                    let Some(ends) = ends.get(usize::from(own.plant.model) - TREES) else {
+                        continue;
+                    };
+                    let far = own.foot.distance(eye.at);
+                    if far > ends[1] || f32::from(own.plant.rank) / 256.0 >= kept {
+                        continue;
+                    }
+                    if far < ends[0] {
+                        lists.add(own.plant, 0);
+                    }
+                    if far > ends[0] * (1.0 - FADE) {
+                        lists.add(own.plant, 1);
+                    }
+                }
+            }
+        }
+        // Those far away are made again when somebody comes back.
+        if beds.len() > 6000 {
+            let near = |(x, z): &(i32, i32)| (x - cx).abs().max((z - cz).abs()) <= cells + 2;
+            beds.retain(|at, _| near(at));
         }
     }
 }
@@ -439,6 +509,7 @@ impl Walk {
         if self.number != land.land.number {
             (self.number, self.frame) = (land.land.number, 0);
             self.beds.clear();
+            self.patches.clear();
             self.groves.clear();
             self.shades.clear();
         }
@@ -457,6 +528,15 @@ impl Walk {
             (Vec2::new(tile[0], tile[1]) + tile[2] / 2.0).distance_squared(middle)
         };
         shown.tiles.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        let deep = |tile: &[f32; 4]| {
+            let low = Vec2::new(tile[0], tile[1]);
+            let near = middle.clamp(low, low + tile[2]);
+            let high = eye.at.y - land.land.country.fine.height(near.x, near.y);
+            middle.distance(near) < DEEP && high < DEEP * 2.0
+        };
+        shown.near_tiles = shown.tiles.iter().filter(|own| deep(own)).count() as u32;
+        // Those come first, and both parts stay in the order of their distance.
+        shown.tiles.sort_by_key(|own| !deep(own));
         for list in &mut shown.grass {
             list.clear();
         }
@@ -544,52 +624,20 @@ impl Walk {
         pictures
     }
 
-    /// The smaller plants around the eye.
+    /// The smaller plants around the eye, and what lies on the ground.
     fn beds(&mut self, lists: &mut Lists, eye: &Eye, land: &Land3) {
-        let detail = land.weather.detail;
-        let map = &land.land.country.fine;
-        let most = 130.0 * detail.reach;
-        if eye.at.y - map.height(eye.at.x, eye.at.z) > most || detail.grass <= 0.0 {
-            return;
-        }
-        let seed = land.land.country.seed;
-        let cells = (most / BED).ceil() as i32;
-        let (cx, cz) = ((eye.at.x / BED) as i32, (eye.at.z / BED) as i32);
-        let ends: [[f32; 2]; small::COUNT] =
-            std::array::from_fn(|model| small_ends(model as u8).map(|end| end * detail.reach));
-        let kept = 0.35 + detail.grass * 0.65;
-        for bz in cz - cells..=cz + cells {
-            for bx in cx - cells..=cx + cells {
-                let old = self.beds.get(&(bx, bz)).map(|own| own.middle);
-                let middle = old.unwrap_or_else(|| Bed::middle(map, bx, bz));
-                let far = middle.distance(eye.at);
-                if far > most + BED || !eye.sees(middle, BED * 0.95) {
-                    continue;
-                }
-                let own = self.beds.entry((bx, bz));
-                let own = own.or_insert_with(|| Bed::new(map, bx, bz, seed));
-                for own in &own.plants {
-                    let Some(ends) = ends.get(usize::from(own.plant.model) - TREES) else {
-                        continue;
-                    };
-                    let far = own.foot.distance(eye.at);
-                    if far > ends[1] || f32::from(own.plant.rank) / 256.0 >= kept {
-                        continue;
-                    }
-                    if far < ends[0] {
-                        lists.add(own.plant, 0);
-                    }
-                    if far > ends[0] * (1.0 - FADE) {
-                        lists.add(own.plant, 1);
-                    }
-                }
-            }
-        }
-        // Those far away are made again when somebody comes back.
-        if self.beds.len() > 6000 {
-            let near = |(x, z): &(i32, i32)| (x - cx).abs().max((z - cz).abs()) <= cells + 2;
-            self.beds.retain(|at, _| near(at));
-        }
+        let plants = Field {
+            side: BED,
+            most: 130.0,
+            sows: bed,
+        };
+        plants.add(&mut self.beds, lists, eye, land);
+        let things = Field {
+            side: PATCH,
+            most: LITTER,
+            sows: litter,
+        };
+        things.add(&mut self.patches, lists, eye, land);
     }
 
     /// The pictures of shadows: the nearest is drawn in every frame, the others less often.
@@ -917,6 +965,7 @@ pub(crate) struct Numbers {
     shift: [f32; 4],
     trees: [f32; 4],
     shades: [f32; 4],
+    soils: [[f32; 4]; PARTS],
 }
 
 /// What the numbers need besides the drawing.
@@ -956,6 +1005,7 @@ impl Numbers {
         shades[3] = grass_end(weather.detail.grass, reach);
         let air = f32::from(u8::from(weather.detail.air));
         let crowd = (given.land.land.woods.apart / 3.3).clamp(0.45, 1.0).sqrt();
+        let country = &given.land.land.country;
         Numbers {
             clip: clip.to_cols_array_2d(),
             still: still.to_cols_array_2d(),
@@ -994,6 +1044,11 @@ impl Numbers {
                 weather.detail.grass.min(1.0),
             ],
             shades,
+            soils: country
+                .pictures
+                .grounds
+                .sizes
+                .map(|[metres, depth]| [metres, depth, 0.0, 0.0]),
         }
     }
 }

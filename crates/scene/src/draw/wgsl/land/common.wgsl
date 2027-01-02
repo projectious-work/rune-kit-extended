@@ -27,6 +27,8 @@ struct Frame {
     trees: vec4<f32>,
     // Half of the width of each picture of shadows, and pixels along their side.
     shades: vec4<f32>,
+    // Metres along a side and metres of depth of each picture of the ground, bark and stone.
+    soils: array<vec4<f32>, 11>,
 }
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var fine_heights: texture_2d<f32>;

@@ -5,11 +5,14 @@ use std::f32::consts::TAU;
 use glam::{Vec2, Vec3};
 
 use super::noise::{Chance, cells, mix, rough, smooth};
+use super::scan::{Grounds, LandPart, LandScan, LandScans};
+use crate::error::SceneError;
 
 /// Pixels along each side of a picture.
 pub(crate) const SIDE: usize = 512;
 
-/// Which picture is which.
+/// Which picture is which. Bark and stone are among the pictures of the ground, see
+/// [`super::scan::LandPart`], two layers before the number here.
 pub(crate) mod layer {
     pub(crate) const SPRUCE: u8 = 0;
     pub(crate) const PINE: u8 = 1;
@@ -623,7 +626,7 @@ fn rock(at: Vec2, seed: u32) -> (Vec3, f32, f32) {
     (own * (0.55 + 0.45 * crack), high * (0.7 + 0.3 * crack), 0.9)
 }
 
-/// All pictures of leaves and bark, in the order of [`layer`].
+/// All pictures of leaves, in the order of [`layer`].
 pub(crate) fn flora(seed: u32) -> Vec<Sheet> {
     let birch = Foliage {
         color: Vec3::new(0.32, 0.4, 0.185),
@@ -655,8 +658,6 @@ pub(crate) fn flora(seed: u32) -> Vec<Sheet> {
         twigs: 18,
         each: 21,
     };
-    let brown = Vec3::new(0.34, 0.25, 0.19);
-    let red = Vec3::new(0.5, 0.33, 0.2);
     let chance = &mut Chance::new(seed + 400);
     vec![
         spruce(chance).sheet(1.2, false),
@@ -667,11 +668,6 @@ pub(crate) fn flora(seed: u32) -> Vec<Sheet> {
         broad(chance, &bush).sheet(2.0, false),
         flowers(chance).sheet(1.4, false),
         herbs(chance).sheet(1.8, false),
-        bark(seed + 1, brown, brown * 0.3, 12, 18, 0.45).sheet(3.0, false),
-        bark(seed + 2, red, red * 0.25, 6, 6, 0.1).sheet(4.0, false),
-        birch_bark(seed + 3).sheet(2.0, false),
-        beech_bark(seed + 4).sheet(1.5, false),
-        stone(seed + 5).sheet(5.0, false),
     ]
 }
 
@@ -795,15 +791,42 @@ fn track(seed: u32) -> Canvas {
     c
 }
 
-/// The pictures of soil: under trees, turf, path and rock.
-pub(crate) fn soils(seed: u32) -> Vec<Sheet> {
-    let chance = &mut Chance::new(seed + 500);
-    vec![
-        forest_floor(chance, seed + 21).sheet(2.5, true),
-        turf(chance, seed + 22).sheet(2.5, true),
-        track(seed + 23).sheet(3.5, true),
-        stone(seed + 24).sheet(7.0, true),
-    ]
+/// A picture with heights as a scan: how many metres it shows, and how deep it is.
+fn scan(canvas: &Canvas, steep: f32, metres: f32, depth: f32) -> Result<LandScan, SceneError> {
+    let sheet = canvas.sheet(steep, true);
+    let first = |all: &[Vec<u8>]| -> Vec<[u8; 4]> {
+        let first = all.first().map_or(&[][..], Vec::as_slice);
+        first.as_chunks().0.to_vec()
+    };
+    let (mut color, mut surface) = (first(&sheet.color), first(&sheet.surface));
+    for (color, surface) in color.iter_mut().zip(&mut surface) {
+        let [x, y, rough, open] = *surface;
+        *surface = [x, y, color[3], rough];
+        color[3] = open;
+    }
+    LandScan::new(canvas.side as u32, metres, depth, color, surface)
+}
+
+/// The picture of a part of the ground, of bark or of stone.
+fn part(part: LandPart, seed: u32) -> Result<LandScan, SceneError> {
+    let chance = &mut Chance::new(seed + 500 + part as u32);
+    let brown = Vec3::new(0.34, 0.25, 0.19);
+    let red = Vec3::new(0.5, 0.33, 0.2);
+    let spruce = || bark(seed + 1, brown, brown * 0.3, 12, 18, 0.45);
+    let pine = || bark(seed + 2, red, red * 0.25, 6, 6, 0.1);
+    match part {
+        LandPart::Needles => scan(&forest_floor(chance, seed + 21), 2.5, 1.9, 0.02),
+        LandPart::Leaves => scan(&forest_floor(chance, seed + 25), 2.5, 1.9, 0.02),
+        LandPart::Turf => scan(&turf(chance, seed + 22), 2.5, 1.5, 0.02),
+        LandPart::Path => scan(&track(seed + 23), 3.5, 2.3, 0.03),
+        LandPart::Rock => scan(&stone(seed + 24), 7.0, 7.0, 0.15),
+        LandPart::Shore => scan(&track(seed + 26), 3.5, 2.3, 0.03),
+        LandPart::SpruceBark => scan(&spruce(), 3.0, 1.1, 0.03),
+        LandPart::PineBark => scan(&pine(), 4.0, 1.1, 0.04),
+        LandPart::BirchBark => scan(&birch_bark(seed + 3), 2.0, 1.2, 0.01),
+        LandPart::BeechBark => scan(&beech_bark(seed + 4), 1.5, 1.2, 0.01),
+        LandPart::Stone => scan(&stone(seed + 5), 5.0, 1.5, 0.04),
+    }
 }
 
 /// Pixels along each side of the picture of chance.
@@ -829,16 +852,16 @@ pub(crate) fn grain(seed: u32) -> Vec<Vec<u8>> {
 #[derive(Debug)]
 pub(crate) struct Pictures {
     pub(crate) flora: Vec<Sheet>,
-    pub(crate) soils: Vec<Sheet>,
+    pub(crate) grounds: Grounds,
     pub(crate) grain: Vec<Vec<u8>>,
 }
 
 impl Pictures {
-    pub(crate) fn new(seed: u32) -> Pictures {
-        Pictures {
+    pub(crate) fn new(seed: u32, scans: LandScans) -> Result<Pictures, SceneError> {
+        Ok(Pictures {
             flora: flora(seed),
-            soils: soils(seed),
+            grounds: Grounds::new(scans, |own| part(own, seed))?,
             grain: grain(seed),
-        }
+        })
     }
 }
