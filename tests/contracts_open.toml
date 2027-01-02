@@ -15,7 +15,6 @@ open = [
     "grid-formats@v1", # tables
     "narrow-layouts@v1", # tables
     "chart-from-cells@v1", # tables
-    "edit-beside@v1", # forms
     "plot-engine@v2", # charts
     "core-charts@v2", # charts
     "financial-charts@v1", # charts

@@ -21,6 +21,13 @@ mod code_reader;
 mod command_palette;
 mod common;
 mod connection_states;
+mod edit_beside_drag;
+mod edit_beside_lines;
+#[cfg(feature = "editors")]
+mod edit_beside_markdown;
+mod edit_beside_notations;
+mod edit_beside_text;
+mod edit_beside_values;
 mod form_groups;
 mod form_view;
 mod forms_and_validation;
