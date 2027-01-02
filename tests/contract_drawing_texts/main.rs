@@ -41,6 +41,8 @@
 ))]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+#[path = "../../examples/gallery/app.rs"]
+mod app;
 #[path = "../contract_support/mod.rs"]
 mod support;
 

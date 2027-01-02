@@ -1,9 +1,6 @@
 //! The pages of the gallery with a text beside a drawing: `diagram-texts@v1`, `figure-texts@v1`, `drag-parts@v1` and
 //! `tikz-reader@v1`.
 
-#[path = "../../examples/gallery/app.rs"]
-mod app;
-
 use rune_kit_extended::model::drawing::{
     Circuit, CommutativeDiagram, FeynmanDiagram, Figure, Logic, Mindmap, PetriNet, Picture, Sets,
     Tikz,
@@ -11,6 +8,7 @@ use rune_kit_extended::model::drawing::{
 use rune_kit_extended::rune::{ClipboardContent, Env, Key, Mods, Runtime};
 use serde_json::Value;
 
+use crate::app;
 use crate::common::*;
 use crate::support;
 use crate::window::{Host, bounds, center, drag, open};
