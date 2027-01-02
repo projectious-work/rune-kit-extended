@@ -116,6 +116,11 @@ impl Ink {
         self.pixels[y * self.width + x]
     }
 
+    /// Whether two pictures have the same pixels.
+    pub fn same(&self, other: &Ink) -> bool {
+        self.width == other.width && self.pixels == other.pixels
+    }
+
     /// The color in the corner, where nothing stands.
     pub fn ground(&self) -> [u8; 3] {
         self.at(0, 0)
