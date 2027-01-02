@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 fn main() -> std::io::Result<()> {
     let file = PathBuf::from(std::env::args().nth(1).unwrap_or_default());
-    let outcome = folder::run_file(&file, std::env::args().nth(2).is_some())?;
+    let outcome = folder::run_file(&file)?;
     println!("{}", outcome.log);
     println!("{}", outcome.stop);
     Ok(())

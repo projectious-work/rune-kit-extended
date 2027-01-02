@@ -22,13 +22,13 @@ const MOST_JOINS: u32 = 10_000;
 #[derive(Default)]
 pub(crate) struct Hyphens {
     /// From a place in the tree with a letter to the next place. Languages begin above the letters.
-    next: HashMap<(u32, u32), u32>,
+    pub next: HashMap<(u32, u32), u32>,
     /// The levels of the patterns that end at a place.
-    levels: HashMap<u32, Vec<u8>>,
-    places: u32,
-    exceptions: HashMap<(u8, Vec<u32>), Vec<usize>>,
+    pub levels: HashMap<u32, Vec<u8>>,
+    pub places: u32,
+    pub exceptions: HashMap<(u8, Vec<u32>), Vec<usize>>,
     /// Whether a word was broken, after which TeX takes no more patterns.
-    used: bool,
+    pub used: bool,
 }
 
 const LANGUAGES: u32 = 0x0020_0000;

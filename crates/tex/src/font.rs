@@ -21,11 +21,11 @@ pub(crate) struct Extent {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-struct Sign {
-    extent: Extent,
-    exists: bool,
-    tag: u8,
-    rest: u8,
+pub(crate) struct Sign {
+    pub extent: Extent,
+    pub exists: bool,
+    pub tag: u8,
+    pub rest: u8,
 }
 
 /// The places of the numbers in `codes`.
@@ -43,20 +43,20 @@ pub(crate) struct Font {
     pub file: String,
     pub size: Scaled,
     pub design: Scaled,
-    first: u32,
-    signs: Vec<Sign>,
-    joins: Vec<[u8; 4]>,
-    kerns: Vec<Scaled>,
+    pub first: u32,
+    pub signs: Vec<Sign>,
+    pub joins: Vec<[u8; 4]>,
+    pub kerns: Vec<Scaled>,
     pub params: Vec<Scaled>,
     /// The parts of the signs that grow.
-    recipes: Vec<[u8; 4]>,
+    pub recipes: Vec<[u8; 4]>,
     pub hyphen: i32,
     pub skew: i32,
     /// The sign that stands for the edge of a word, and where its program begins.
     pub edge: Option<u8>,
-    edge_start: Option<usize>,
+    pub edge_start: Option<usize>,
     /// The numbers of pdfTeX for each sign; nothing as long as all are the usual ones.
-    codes: [Option<Box<[i32; 256]>>; 9],
+    pub codes: [Option<Box<[i32; 256]>>; 9],
     /// Whether pdfTeX made it from another one, so that it is a font of its own.
     pub made: bool,
     /// How far it may be made wider and narrower.
@@ -276,7 +276,7 @@ impl Font {
     }
 
     /// Whether the lists of larger signs end, and all the signs they name are there.
-    fn is_sound(&self) -> bool {
+    pub fn is_sound(&self) -> bool {
         let is_there = |c: u8| self.sign(char::from(c)).is_some();
         let good = |s: &Sign| match s.tag {
             2 => is_there(s.rest),

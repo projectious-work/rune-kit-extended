@@ -54,6 +54,7 @@ fn start(source: &str, job: &str, limits: Limits) -> Outcome {
         clock: CLOCK,
         limits,
         bytes: false,
+        format: None,
     };
     run(&mut files, &job)
 }
@@ -213,6 +214,55 @@ fn broken_text_does_not_stop_the_program() {
             clock: CLOCK,
             limits: small(),
             bytes: false,
+            format: None,
         },
     );
+}
+
+fn start_with(source: &str, format: Option<&[u8]>) -> Outcome {
+    let mut files = Files(HashMap::from([(
+        "cmr10.tfm".to_string(),
+        include_bytes!("cases/cmr10.tfm").to_vec(),
+    )]));
+    let job = Job {
+        source: source.as_bytes(),
+        name: "stored",
+        clock: CLOCK,
+        limits: small(),
+        bytes: false,
+        format,
+    };
+    run(&mut files, &job)
+}
+
+const STORED: &str = r"\catcode`\{=1 \catcode`\}=2 \catcode`\#=6
+\def\w#1{\immediate\write16{R:#1}}\let\v=\w \font\r=cmr10 \r
+\patterns{a1b}\count5=7 \dimen300=3pt \skip2=1pt plus 1fil \toks0={x#y}
+\setbox3=\hbox{fi a\hskip 0pt plus 1fil\kern1pt\vrule}\lccode`a=`a \lccode`b=`b
+\parshape 1 2pt 30pt \everyjob{\w{begin}}\dump";
+
+const USES: &str = r"\v{\the\count5,\the\dimen300,\the\skip2,\the\toks0,\fontname\r,\the\wd3,\the\parshape}
+\showboxdepth=9 \showboxbreadth=99 \showbox3
+\w{\meaning\v,\the\year}\end";
+
+#[test]
+fn a_stored_state_goes_on_where_it_was() {
+    let format = start_with(STORED, None).format.unwrap();
+    let whole = STORED.replace("\\dump", "\\w{begin}") + "\n" + USES;
+    let (once, twice) = (start_with(&whole, None), start_with(USES, Some(&format)));
+    assert_eq!(twice.stop, Stop::End);
+    assert!(twice.log.contains("R:begin") && twice.log.contains("R:7,3.0pt"));
+    assert_eq!(chosen(&once.log), chosen(&twice.log));
+    assert_eq!(start_with(STORED, None).format, Some(format));
+}
+
+#[test]
+fn a_damaged_state_is_refused() {
+    let format = start_with(STORED, None).format.unwrap();
+    for i in (0..format.len()).step_by(7) {
+        let mut damaged = format.clone();
+        damaged[i] ^= 4;
+        assert_eq!(start_with(USES, Some(&damaged)).stop, Stop::Format);
+        assert_eq!(start_with(USES, Some(&format[..i])).stop, Stop::Format);
+    }
 }

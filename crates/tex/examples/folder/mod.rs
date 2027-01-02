@@ -8,6 +8,8 @@ use std::process::Command;
 struct Folder {
     path: PathBuf,
     written: HashMap<String, Vec<u8>>,
+    /// Where `kpsewhich` found files, also in earlier runs; it takes longer than the engine.
+    found: HashMap<String, String>,
 }
 
 impl Host for Folder {
@@ -17,8 +19,13 @@ impl Host for Folder {
             return Some(content.clone());
         }
         std::fs::read(self.path.join(name)).ok().or_else(|| {
+            if let Some(path) = self.found.get(name) {
+                return std::fs::read(path).ok();
+            }
             let found = Command::new("kpsewhich").arg(name).output().ok()?.stdout;
-            std::fs::read(String::from_utf8(found).ok()?.trim_end()).ok()
+            let found = String::from_utf8(found).ok()?.trim_end().to_string();
+            self.found.insert(name.to_string(), found.clone());
+            std::fs::read(found).ok()
         })
     }
 
@@ -27,11 +34,18 @@ impl Host for Folder {
     }
 }
 
-/// Runs a file. With `bytes`, each byte is a sign of its own, as LaTeX for pdfTeX expects it.
-pub fn run_file(file: &Path, bytes: bool) -> std::io::Result<Outcome> {
+/// Runs a file. With a second word on the command line, each byte is a sign of its own, as LaTeX for
+/// pdfTeX expects it. A third word names a stored state (`\dump`) to begin with.
+pub fn run_file(file: &Path) -> std::io::Result<Outcome> {
+    let bytes = std::env::args().nth(2).is_some();
+    let format = std::env::args().nth(3).map(std::fs::read).transpose()?;
     let source = std::fs::read(file)?;
     let name = file.file_stem().unwrap_or_default().to_string_lossy();
+    let places = std::env::temp_dir().join("rune-kit-extended-tex-places");
+    let known = std::fs::read_to_string(&places).unwrap_or_default();
+    let known = known.lines().filter_map(|l| l.split_once('\t'));
     let mut host = Folder {
+        found: known.map(|(n, p)| (n.to_string(), p.to_string())).collect(),
         path: file.parent().map(PathBuf::from).unwrap_or_default(),
         written: HashMap::new(),
     };
@@ -46,6 +60,13 @@ pub fn run_file(file: &Path, bytes: bool) -> std::io::Result<Outcome> {
         },
         limits: Limits::default(),
         bytes,
+        format: format.as_deref(),
     };
-    Ok(run(&mut host, &job))
+    let outcome = run(&mut host, &job);
+    let found = host.found.iter().map(|(n, p)| format!("{n}\t{p}\n"));
+    std::fs::write(places, found.collect::<String>())?;
+    if let Some(format) = &outcome.format {
+        std::fs::write(file.with_extension("fmt"), format)?;
+    }
+    Ok(outcome)
 }

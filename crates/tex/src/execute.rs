@@ -136,6 +136,9 @@ impl Machine<'_> {
             Prim::End | Prim::Dump if self.cur.inner => self.illegal_case(),
             Prim::End | Prim::Dump => {
                 if self.end_document()? {
+                    if prim == Prim::Dump {
+                        self.dump()?;
+                    }
                     return Err(Stop::End);
                 }
                 Ok(())
@@ -784,6 +787,15 @@ impl Machine<'_> {
     }
 
     /// What the log says when the document ends within something.
+    /// `\dump`: keeps the state for later runs.
+    fn dump(&mut self) -> Run<()> {
+        if self.values.level > 1 {
+            return self.error("You can't dump inside a group");
+        }
+        self.format = Some(self.stored()?);
+        Ok(())
+    }
+
     pub fn unfinished(&mut self) -> Run<()> {
         let level = self.values.level - 1;
         let escape = self.escape();

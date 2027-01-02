@@ -19,6 +19,7 @@ mod expand;
 mod expression;
 mod font;
 mod fonts;
+mod format;
 mod host;
 mod hyphen;
 mod image;
@@ -65,6 +66,8 @@ pub struct Job<'a> {
     /// Whether each byte of a file is a sign of its own, as LaTeX expects it from pdfTeX. Otherwise
     /// files are read as UTF-8.
     pub bytes: bool,
+    /// The state that an earlier run stored with `\dump` ([`Outcome::format`]).
+    pub format: Option<&'a [u8]>,
 }
 
 /// What a run gave.
@@ -79,16 +82,16 @@ pub struct Outcome {
     pub drawing: drawing::Drawing,
     /// The files that the host did not have: metrics and outlines of fonts, pictures and lists.
     pub missing: Vec<String>,
+    /// The state after `\dump`, to begin later documents with.
+    pub format: Option<Vec<u8>>,
     /// Why the run ended; [`Stop::End`] if the document came to its end.
     pub stop: Stop,
 }
 
-/// Runs a document with the commands of TeX, e-TeX and pdfTeX alone, without any format.
+/// Runs a document: with the commands of TeX, e-TeX and pdfTeX alone, or with a stored state.
 pub fn run(host: &mut dyn Host, job: &Job) -> Outcome {
     let mut machine = engine::Machine::new(host, job);
-    let result = machine
-        .push_file(job.source.to_vec(), true, false)
-        .and_then(|()| machine.run());
+    let result = start(&mut machine, job).and_then(|()| machine.run());
     let mut stop = result.err().unwrap_or(Stop::End);
     if stop == Stop::End
         && let Err(e) = machine.unfinished()
@@ -119,6 +122,22 @@ pub fn run(host: &mut dyn Host, job: &Job) -> Outcome {
         errors: errors.into_iter().map(text).collect(),
         drawing: std::mem::take(&mut machine.drawing),
         missing: std::mem::take(&mut machine.missing),
+        format: machine.format.take(),
         stop,
+    }
+}
+
+/// Gets ready to read the document.
+fn start(machine: &mut engine::Machine, job: &Job) -> Result<(), Stop> {
+    if let Some(format) = job.format {
+        if machine.take_stored(format).is_none() {
+            return Err(Stop::Format);
+        }
+        machine.set_date();
+    }
+    machine.push_file(job.source.to_vec(), true, false)?;
+    match machine.values.toks(param::at::EVERYJOB) {
+        Some(tokens) => machine.push_list(tokens),
+        None => Ok(()),
     }
 }

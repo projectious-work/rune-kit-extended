@@ -263,6 +263,7 @@ pub(crate) mod at {
     pub const EVERYPAR: u32 = REGISTERS + 1;
     pub const EVERYHBOX: u32 = REGISTERS + 4;
     pub const EVERYVBOX: u32 = REGISTERS + 5;
+    pub const EVERYJOB: u32 = REGISTERS + 6;
     pub const EVERYCR: u32 = REGISTERS + 7;
     pub const EVERY_EOF: u32 = REGISTERS + 9;
     /// The font, which has no name as a parameter but belongs to a group like one.

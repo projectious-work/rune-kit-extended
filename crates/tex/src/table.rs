@@ -36,6 +36,15 @@ impl<T: Clone> Table<T> {
         self.pages.get(index / PAGE)?.as_ref()?.get(index % PAGE)
     }
 
+    /// All values of the pages that were used, in order.
+    pub fn cells(&self) -> impl Iterator<Item = (u32, &T)> {
+        let pages = (0_u32..).step_by(PAGE).zip(&self.pages);
+        pages.flat_map(|(first, p)| {
+            let cells = p.iter().flat_map(|p| p.iter());
+            (first..).zip(cells.map(|c| &c.0))
+        })
+    }
+
     /// A value that was set, to change it in place at its level.
     pub fn value_mut(&mut self, index: u32) -> Option<&mut T> {
         let index = index as usize;

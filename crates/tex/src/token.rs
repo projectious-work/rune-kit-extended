@@ -109,8 +109,8 @@ pub(crate) enum Name {
 
 /// All names that were ever used.
 pub(crate) struct Names {
-    list: Vec<Name>,
-    numbers: HashMap<Name, Cs>,
+    pub list: Vec<Name>,
+    pub numbers: HashMap<Name, Cs>,
 }
 
 impl Names {
@@ -129,6 +129,21 @@ impl Names {
             names.numbers.insert(name, cs);
         }
         names
+    }
+
+    /// The names of a stored state; nothing if they cannot be right.
+    pub fn from_list(list: Vec<Name>) -> Option<Names> {
+        let fixed = Names::new().list;
+        if list.len() >= CONTROL as usize || !list.starts_with(&fixed) {
+            return None;
+        }
+        let mut numbers = HashMap::with_capacity(list.len());
+        for (n, name) in (0..).zip(&list) {
+            if matches!(name, Name::Word(_) | Name::Active(_)) {
+                numbers.insert(name.clone(), Cs(n));
+            }
+        }
+        Some(Names { list, numbers })
     }
 
     fn number(&mut self, name: Name) -> Cs {

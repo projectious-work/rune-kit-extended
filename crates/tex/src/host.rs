@@ -58,6 +58,9 @@ pub enum Stop {
     /// The document went over a limit of [`Limits`].
     #[error("the document needs too much: {0}")]
     Limit(&'static str),
+    /// The stored state is damaged or comes from another version.
+    #[error("the stored state cannot be used")]
+    Format,
     /// TeX gave up after an error it cannot repair.
     #[error("{0}")]
     Fatal(String),

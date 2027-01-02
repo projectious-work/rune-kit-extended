@@ -120,17 +120,17 @@ pub(crate) type Shape = Rc<[i32]>;
 
 /// Everything that a document can change.
 pub(crate) struct Values {
-    cs: Table<Meaning>,
-    ints: Table<i32>,
-    dimens: Table<Scaled>,
-    glues: Table<Glue>,
-    mus: Table<Glue>,
-    toks: Table<Option<Tokens>>,
-    codes: [Table<i32>; 6],
-    boxes: Table<Option<Rc<BoxNode>>>,
+    pub cs: Table<Meaning>,
+    pub ints: Table<i32>,
+    pub dimens: Table<Scaled>,
+    pub glues: Table<Glue>,
+    pub mus: Table<Glue>,
+    pub toks: Table<Option<Tokens>>,
+    pub codes: [Table<i32>; 6],
+    pub boxes: Table<Option<Rc<BoxNode>>>,
     /// `\parshape`, then the four lists of penalties.
-    shapes: Table<Option<Shape>>,
-    saved: Vec<Saved>,
+    pub shapes: Table<Option<Shape>>,
+    pub saved: Vec<Saved>,
     pub level: Level,
 }
 
@@ -164,7 +164,7 @@ fn restore<T: Clone>(table: &mut Table<T>, index: u32, value: T, level: Level) {
 const INCH: i32 = 4_736_287;
 
 impl Values {
-    fn new() -> Values {
+    pub fn new() -> Values {
         Values {
             cs: Table::new(|_| Meaning::Undefined),
             ints: Table::new(|_| 0),
@@ -510,6 +510,8 @@ pub(crate) struct Machine<'h> {
     pub missing: Vec<String>,
     /// Whether each byte of a file is a sign of its own.
     pub bytes: bool,
+    /// The state that `\dump` stored.
+    pub format: Option<Vec<u8>>,
     /// How many names between `\csname` and `\endcsname` are being read.
     pub names_open: usize,
     pub job: String,
@@ -561,9 +563,11 @@ impl<'h> Machine<'h> {
             drawing: Drawing::default(),
             missing: Vec::new(),
             bytes: job.bytes,
+            format: None,
             names_open: 0,
         };
         m.name_primitives();
+        m.set_date();
         for (index, value) in [
             (at::MAG, 1000),
             (at::PDFMINORVERSION, 4),
@@ -576,10 +580,6 @@ impl<'h> Machine<'h> {
             (at::MAXDEADCYCLES, 25),
             (at::ESCAPECHAR, 92),
             (at::ENDLINECHAR, 13),
-            (at::TIME, clock.minutes),
-            (at::DAY, clock.day),
-            (at::MONTH, clock.month),
-            (at::YEAR, clock.year),
         ] {
             m.values.set_int(index, value, true);
         }
@@ -596,6 +596,19 @@ impl<'h> Machine<'h> {
             m.values.set_dimen(index, value, true);
         }
         m
+    }
+
+    /// Sets `\time`, `\day`, `\month` and `\year`, also after a stored state was read.
+    pub fn set_date(&mut self) {
+        let clock = self.clock;
+        for (index, value) in [
+            (at::TIME, clock.minutes),
+            (at::DAY, clock.day),
+            (at::MONTH, clock.month),
+            (at::YEAR, clock.year),
+        ] {
+            self.values.set_int(index, value, true);
+        }
     }
 
     /// Reads a file, and remembers it if it is not there.
