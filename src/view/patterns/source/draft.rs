@@ -139,6 +139,11 @@ impl SourceDraft {
         }
     }
 
+    /// How many steps can be taken back, and how many taken again.
+    pub fn steps(&self) -> [usize; 2] {
+        self.edit.history_len().into()
+    }
+
     /// Takes back the last step; `false` if there is none.
     pub fn undo(&mut self) -> bool {
         self.step(self.edit.history_len().0, TextEdit::undo, TextEdit::redo)

@@ -17,7 +17,7 @@ pub use carousel::{Carousel, CarouselState};
 pub use compare::{CompareState, ImageCompare};
 pub use image_editor::{ImageEditor, ImageEditorEvent};
 pub use image_state::{ImageEditorState, ImageTool};
-pub use json::{JsonTreeState, JsonTreeView};
+pub use json::{JsonTreeEvent, JsonTreeState, JsonTreeView};
 pub use page_state::{PageContent, PageViewEvent, PageViewState};
 pub use page_view::PageView;
 pub use picture::MediaItem;
@@ -29,6 +29,6 @@ pub(super) use compare::story_compare;
 #[cfg(feature = "stories")]
 pub(super) use image_editor::story_editor;
 #[cfg(feature = "stories")]
-pub(super) use json::story_json;
+pub(super) use json::{story_json, story_json_edit};
 #[cfg(feature = "stories")]
 pub(super) use page_view::story_pages;

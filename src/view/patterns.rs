@@ -66,7 +66,7 @@ pub use connection::{ConnectionState, ConnectionStatus};
 #[cfg(feature = "stories")]
 pub(super) use file_drop::story_files;
 pub use file_drop::{FileDrop, FileDropEvent, FileDropState};
-#[cfg(feature = "charts-core")]
+#[cfg(any(feature = "charts-core", feature = "viewers"))]
 pub(in crate::view) use folded_toolbar::MORE;
 #[cfg(feature = "stories")]
 pub(super) use folded_toolbar::story_toolbar;

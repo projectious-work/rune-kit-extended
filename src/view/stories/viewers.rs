@@ -7,7 +7,9 @@ use rune_kit::Kit;
 
 use super::{Story, page};
 use crate::view::files::story_file_manager;
-use crate::view::viewers::{story_carousel, story_compare, story_editor, story_json, story_pages};
+use crate::view::viewers::{
+    story_carousel, story_compare, story_editor, story_json, story_json_edit, story_pages,
+};
 
 pub(super) fn stories() -> Vec<Story> {
     let story = |id, component, variant, states, build: fn(&Kit) -> El| Story {
@@ -31,6 +33,16 @@ pub(super) fn stories() -> Vec<Story> {
                 "open",
                 &["objects", "list", "each kind of value", "match"],
                 |kit| page(kit, story_json(kit)),
+            )
+        },
+        Story {
+            expected: &[("tree", "Order")],
+            ..story(
+                "viewers.json-tree.edit",
+                "JsonTreeView",
+                "edit",
+                &["a value in its field", "a value that is no number"],
+                |kit| page(kit, story_json_edit(kit)),
             )
         },
         Story {

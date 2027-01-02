@@ -51,7 +51,7 @@ use rune_kit_extended::model::plan::{
 };
 use rune_kit_extended::model::schedule::{Appointment, Guest, Schedule, When};
 use rune_kit_extended::model::time::{Date, Instant, Zone};
-use rune_kit_extended::model::viewers::FileEntry;
+use rune_kit_extended::model::viewers::{FileEntry, JsonDocument, JsonLimits};
 use rune_kit_extended::rune::{Cx, El, Env, Key, KeyEvent, Mods, Runtime, col};
 use rune_kit_extended::rune_kit::{self, Kit};
 use rune_kit_extended::view::assistant::{
@@ -88,6 +88,7 @@ use rune_kit_extended::view::planning::{
     RoadmapState, RoadmapView,
 };
 use rune_kit_extended::view::schedule::{ScheduleMode, ScheduleState, ScheduleView};
+use rune_kit_extended::view::viewers::{JsonTreeState, JsonTreeView};
 
 const SIZE: (f32, f32) = (1_100.0, 700.0);
 /// Far more than it takes, because the tests of other programs run beside this one. Without
@@ -989,6 +990,54 @@ fn conversation(text: &str) -> [Option<String>; 3] {
     ]
 }
 
+/// Structured data with such names and values, shown, and changed in a field of the tree.
+fn structured(text: &str) -> [Option<String>; 2] {
+    let quoted: String = text.chars().filter(|c| !matches!(c, '"' | '\\')).collect();
+    let quoted = &quoted[..quoted.floor_char_boundary(40_000)];
+    let entries = (0..COUNT).map(|at| format!("\"{at}{quoted}\": \"{at}{quoted}\""));
+    let all = format!("{{{}}}", entries.collect::<Vec<_>>().join(","));
+    let new = || {
+        let document = JsonDocument::parse(all.as_str(), &JsonLimits::default()).unwrap();
+        JsonTreeState::new(document)
+    };
+    let page: Page<JsonTreeState> = |h| {
+        let mut layer = Vec::new();
+        let tree = JsonTreeView::new(
+            "j",
+            "Data",
+            |h: &Host<JsonTreeState>| &h.state,
+            |h: &mut Host<JsonTreeState>| &mut h.state,
+        )
+        .on_edit(|h: &mut Host<JsonTreeState>, event, _| {
+            h.state.take(&event);
+        })
+        .build_in(h, &h.kit, &mut layer);
+        rune_kit::root(tree, layer)
+    };
+    // Such a text opens in the dialog, where the button to save takes it.
+    let typed = [
+        Key::Enter,
+        Key::Text("x".into()),
+        Key::Tab,
+        Key::Tab,
+        Key::Enter,
+    ];
+    // A text that takes too long to lay out does not open, so nothing changes.
+    let changed = |state: &JsonTreeState| state.steps()[1] == 0;
+    let mut chosen = new();
+    chosen.tree_mut().move_to(1);
+    [
+        draw("structured data", new(), page),
+        keys(
+            "structured data, a field",
+            chosen,
+            page,
+            "j/value/1",
+            (&typed, changed),
+        ),
+    ]
+}
+
 struct Written {
     draft: SourceDraft,
     drawing: DrawingState,
@@ -1337,6 +1386,7 @@ fn all(text: &str) {
     slow.push(path(text));
     slow.extend(networks(text));
     slow.extend(sources(text));
+    slow.extend(structured(text));
     let slow: Vec<_> = slow.into_iter().flatten().collect();
     assert!(slow.is_empty(), "{slow:#?}");
 }

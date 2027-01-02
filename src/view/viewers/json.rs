@@ -1,21 +1,30 @@
-//! `JsonTreeView`: structured data as a tree to open, search and copy from (`json-tree`).
+//! `JsonTreeView`: structured data as a tree to open, search, copy from and change (`json-tree`).
+
+mod act;
+mod drag;
+mod field;
+mod menu;
+mod state;
 
 use crate::view::tokens::Readable;
-use std::fmt;
 use std::rc::Rc;
 
 use rune::{
-    El, GrowthSpec, Key, KeyEvent, LiveRegion, ScrollSpec, TextEdit, Tx, TxHandler, col, icon, row,
-    text,
+    El, GrowthSpec, Key, KeyEvent, LiveRegion, PointerPress, ScrollSpec, Tx, TxHandler, col, icon,
+    row, text,
 };
-use rune_kit::{Kit, TextInput, glyphs};
+use rune_kit::{ControlSize, IconButton, IconButtonVariant, Kit, TextInput, glyphs};
 
 use crate::model::base::Id;
 use crate::model::base::effort::brief;
 use crate::model::viewers::{JsonDocument, JsonKind, JsonRow, JsonTree};
-use crate::view::messages::{ViewerMessages, fill};
-use crate::view::patterns::{Act, Fold, FoldedLine, ToolItem};
-use crate::view::tokens::{Measures, ViewerTokens, measures};
+use crate::view::messages::{JsonEditMessages, ViewerMessages, fill};
+use crate::view::patterns::signs::{REDO, UNDO};
+use crate::view::patterns::{Act, FoldedLine, MORE, ToolItem};
+use crate::view::tokens::{Measures, ViewerTokens, caption, measures};
+use act::{Back, Deed, Hands, possible};
+use state::Part;
+pub use state::{JsonTreeEvent, JsonTreeState};
 
 /// The rows that PageUp and PageDown move by.
 const PAGE: usize = 10;
@@ -25,46 +34,6 @@ const LETTERS: usize = 400;
 const INDENTS: usize = 16;
 /// The most of a row that a name takes, so that the value stays in view.
 const NAME: f32 = 0.5;
-
-/// The tree and the search of one view. The host keeps it. Its debug output holds no content.
-#[derive(Clone)]
-pub struct JsonTreeState {
-    tree: JsonTree,
-    search: TextEdit,
-    focused: bool,
-    /// The line of buttons.
-    tools: Fold,
-}
-
-impl fmt::Debug for JsonTreeState {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("JsonTreeState")
-            .field("tree", &self.tree)
-            .finish_non_exhaustive()
-    }
-}
-
-impl JsonTreeState {
-    /// The state for a document, with its first level open.
-    pub fn new(document: JsonDocument) -> JsonTreeState {
-        JsonTreeState {
-            tree: JsonTree::new(document),
-            search: TextEdit::default(),
-            focused: false,
-            tools: Fold::default(),
-        }
-    }
-
-    /// What shows of the document.
-    pub fn tree(&self) -> &JsonTree {
-        &self.tree
-    }
-
-    /// The same to change, such as to open some levels.
-    pub fn tree_mut(&mut self) -> &mut JsonTree {
-        &mut self.tree
-    }
-}
 
 /// What a button does.
 #[derive(Clone, Copy)]
@@ -81,12 +50,15 @@ struct Link<S> {
     key: Rc<str>,
     get: fn(&S) -> &JsonTreeState,
     get_mut: fn(&mut S) -> &mut JsonTreeState,
+    /// How the data is changed; without it the view only shows it.
+    hands: Option<Hands<S>>,
 }
 
 impl<S> Clone for Link<S> {
     fn clone(&self) -> Link<S> {
         Link {
             key: Rc::clone(&self.key),
+            hands: self.hands.clone(),
             ..*self
         }
     }
@@ -141,6 +113,19 @@ impl<S: 'static> Link<S> {
     }
 
     fn key(&self, s: &mut S, event: &KeyEvent, copied: &str, tx: &mut Tx) -> bool {
+        if (self.get)(s).open_field().is_some() {
+            return false;
+        }
+        let note = (self.get_mut)(s).note.take();
+        let taken = self.edit_key(s, event, tx) || self.walk(s, event, copied, tx);
+        if !taken {
+            (self.get_mut)(s).note = note;
+        }
+        taken
+    }
+
+    /// A key that moves, opens, closes or copies.
+    fn walk(&self, s: &mut S, event: &KeyEvent, copied: &str, tx: &mut Tx) -> bool {
         let mods = event.mods;
         let command = mods.cmd || mods.ctrl;
         if event.is_command('c') {
@@ -193,6 +178,11 @@ impl<S: 'static> Link<S> {
 /// Structured data as a tree. Arrow keys move, open and close; a search goes from match to match;
 /// the current value and the path to it can be copied. Only the rows in view are built.
 ///
+/// With [`on_edit`](Self::on_edit) the user also changes it: values, names and kinds in their rows, and
+/// by the menu of a row, by keys or by dragging where an entry stands. Each change is an event with the
+/// one part of the text that it replaces. The tree shows what the host does with it:
+/// [`JsonTreeState::take`] does as the user wants.
+///
 /// ```
 /// # use rune_kit_extended::model::viewers::{JsonDocument, JsonLimits};
 /// # use rune_kit_extended::rune_kit::Kit;
@@ -208,6 +198,9 @@ impl<S: 'static> Link<S> {
 ///     |app: &App| &app.answer,
 ///     |app: &mut App| &mut app.answer,
 /// )
+/// .on_edit(|app: &mut App, event, _| {
+///     app.answer.take(&event);
+/// })
 /// .build(&app, &Kit::neutral(false));
 /// # Ok::<(), rune_kit_extended::model::viewers::JsonError>(())
 /// ```
@@ -215,6 +208,9 @@ impl<S: 'static> Link<S> {
 pub struct JsonTreeView<S> {
     link: Link<S>,
     label: String,
+    edit: Option<act::Send<S>>,
+    locked: bool,
+    steps: Option<[usize; 2]>,
 }
 
 impl<S: 'static> JsonTreeView<S> {
@@ -230,9 +226,32 @@ impl<S: 'static> JsonTreeView<S> {
                 key: key.into().into(),
                 get: state,
                 get_mut: state_mut,
+                hands: None,
             },
             label: label.into(),
+            edit: None,
+            locked: false,
+            steps: None,
         }
+    }
+
+    /// Lets the user change the data and reports what they do. The state changes only by what the host
+    /// does with the event, usually [`JsonTreeState::take`].
+    pub fn on_edit(mut self, f: impl Fn(&mut S, JsonTreeEvent, &mut Tx) + 'static) -> Self {
+        self.edit = Some(Rc::new(f));
+        self
+    }
+
+    /// Whether the data cannot be changed now, because the text it comes from has a mistake.
+    pub fn locked(mut self, locked: bool) -> Self {
+        self.locked = locked;
+        self
+    }
+
+    /// How many steps the host can undo and redo, if it keeps them itself.
+    pub fn steps(mut self, steps: [usize; 2]) -> Self {
+        self.steps = Some(steps);
+        self
     }
 
     /// The element, which takes the size its parent gives it. An open menu of its buttons is part of
@@ -244,11 +263,21 @@ impl<S: 'static> JsonTreeView<S> {
     }
 
     /// Like [`Self::build`], with an open menu in `layer`, which the host draws last.
-    pub fn build_in(self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
+    pub fn build_in(mut self, s: &S, kit: &Kit, layer: &mut Vec<El>) -> El {
+        self.link.hands = self.edit.take().map(|send| Hands {
+            send,
+            words: Rc::new(kit.ext::<JsonEditMessages>().into_owned()),
+            locked: self.locked,
+            steps: self.steps,
+        });
         let messages = kit.ext::<ViewerMessages>().into_owned();
         let layout = measures(kit);
         let (keys, focus) = (self.link.clone(), self.link.get_mut);
-        let tree = &(self.link.get)(s).tree;
+        let state = (self.link.get)(s);
+        if self.locked || self.link.hands.is_none() {
+            state.shut_field();
+        }
+        let tree = &state.tree;
         let copied = messages.data_copied.clone();
         let rows = rows(&self.link, tree, kit, &messages);
         let current = tree.row(tree.cursor()).map(|row| row.value).unwrap_or(0);
@@ -269,6 +298,25 @@ impl<S: 'static> JsonTreeView<S> {
             .on_key(move |s: &mut S, event, tx| keys.key(s, event, &copied, tx))
             .on_focus_change(move |s: &mut S, focused, _| focus(s).focused = focused)
             .child(rows);
+        let list = menu::around(list, &self.link, s, (kit, layer), &messages);
+        field::dialog(&self.link, s, kit, &messages, layer);
+        let said = self.link.hands.as_ref().and_then(|hands| {
+            let note = || state.note.map(|note| note.words(&hands.words));
+            // That it is locked is no fault.
+            let locked = (&hands.words.locked, kit.c.text_muted);
+            let fault = || note().map(|note| (note, kit.c.danger.fg));
+            hands.locked.then_some(locked).or_else(fault)
+        });
+        let said = said.map(|(said, ink)| {
+            text(said.clone())
+                .readable(kit)
+                .key(format!("{}/status", self.link.key))
+                .role("status")
+                .font(caption(kit))
+                .color(ink)
+                .wrap()
+                .self_stretch()
+        });
         col()
             .key(self.link.key.to_string())
             .grow(1.0)
@@ -278,6 +326,7 @@ impl<S: 'static> JsonTreeView<S> {
             .gap(layout.space.related)
             .child(tools(&self.link, s, (kit, layer), &messages))
             .child(list)
+            .children(said)
     }
 }
 
@@ -297,23 +346,131 @@ fn rows<S: 'static>(link: &Link<S>, tree: &JsonTree, kit: &Kit, messages: &Viewe
             let Some(row) = state.tree.row(at) else {
                 return col();
             };
-            let current = state.focused && at == state.tree.cursor();
+            let chosen = at == state.tree.cursor();
+            let field = state
+                .open_field()
+                .filter(|f| f.value == row.value && !f.long);
+            let current = chosen && (state.focused || field.is_some());
             let link = of_rows.clone();
             let wide = rune::memo::layout_size(&format!("{}/tree", of_rows.key));
             let most = wide.map_or(SEARCH_WIDTH, |[w, _]| w * NAME);
-            line(&kit, &messages, &state.tree, row, current, most)
+            let parts = of_rows.parts(state, row, chosen, &kit, &messages);
+            let line = line(
+                (&kit, &of_rows.key),
+                &messages,
+                &state.tree,
+                row,
+                (current, most),
+                parts,
+            );
+            let line = line
                 .h(height)
                 .key(of_rows.row_key(row.value))
                 .on_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
-                    let tree = &mut (link.get_mut)(s).tree;
-                    tree.move_to(at);
+                    let state = (link.get_mut)(s);
+                    state.note = None;
+                    state.tree.move_to(at);
                     if let Some(open) = row.open {
-                        tree.set_open(at, !open);
+                        state.tree.set_open(at, !open);
                     }
                     tx.focus(format!("{}/tree", link.key), false);
-                }))
+                }));
+            of_rows.handles(line, state, (at, row), &kit, &messages)
         },
     )
+}
+
+/// What a row shows in the place of its name or its value, and at its end.
+#[derive(Default)]
+struct Parts {
+    name: Option<El>,
+    value: Option<El>,
+    end: Option<El>,
+}
+
+impl<S: 'static> Link<S> {
+    /// The open field and the button of a row.
+    fn parts(
+        &self,
+        state: &JsonTreeState,
+        row: JsonRow,
+        chosen: bool,
+        kit: &Kit,
+        messages: &ViewerMessages,
+    ) -> Parts {
+        let mut parts = Parts::default();
+        let Some(hands) = &self.hands else {
+            return parts;
+        };
+        let (name, _) = words(messages, state.tree.document(), row);
+        let field = state.open_field();
+        if let Some(field) = field.filter(|f| f.value == row.value && !f.long) {
+            let input = field::in_row(self, &hands.words, kit, field, &name);
+            match field.part {
+                Part::Name => parts.name = Some(input),
+                Part::Value => parts.value = Some(input),
+            }
+        } else if chosen {
+            let (link, half) = (self.clone(), measures(kit).size.row / 2.0);
+            let label = fill(&hands.words.menu, &[("name", &name)]);
+            let button = IconButton::new(&MORE)
+                .variant(IconButtonVariant::Ghost)
+                .control_size(ControlSize::Small)
+                .help(label.clone())
+                .on_press(move |s: &mut S, tx: &mut Tx| {
+                    // Below the pointer, so that a second press hits no entry.
+                    if let Some(at) = tx.press_point().map(|point| point.window()) {
+                        let at = PointerPress {
+                            y: at.y + half,
+                            ..at
+                        };
+                        link.open_menu(s, row.value, at);
+                    }
+                })
+                .build(kit)
+                .focusable(false)
+                .preserve_focus_on_press(true)
+                .key(format!("{}/more", self.key))
+                .label(label);
+            parts.end = Some(button);
+        }
+        parts
+    }
+
+    /// Lets the user change a row with the pointer.
+    fn handles(
+        &self,
+        line: El,
+        state: &JsonTreeState,
+        (at, row): (usize, JsonRow),
+        kit: &Kit,
+        messages: &ViewerMessages,
+    ) -> El {
+        let Some(hands) = &self.hands else {
+            return line;
+        };
+        let (menu, twice, value) = (self.clone(), self.clone(), row.value);
+        let mut line = line
+            .on_secondary_press(move |s: &mut S, at: PointerPress, _: &mut Tx| {
+                menu.open_menu(s, value, at);
+            })
+            .on_double_press(TxHandler::new(move |s: &mut S, tx: &mut Tx| {
+                twice.press_twice(s, value, tx);
+            }));
+        if hands.locked {
+            return line;
+        }
+        let (name, _) = words(messages, state.tree.document(), row);
+        line = drag::drags(line, self, kit, (at, value), &name);
+        if let Some(aim) = state.aim.filter(|(row, _)| *row == value) {
+            let layout = measures(kit);
+            let inside = usize::from(row.open == Some(true));
+            let levels = (row.depth + inside).min(INDENTS) as f32;
+            let inset = layout.space.related + levels * layout.space.group;
+            line = line.child(drag::mark(&self.key, kit, aim, inset));
+        }
+        line
+    }
 }
 
 /// A text in one line that is quick to lay out, with signs for the ends of lines.
@@ -351,12 +508,12 @@ fn words(messages: &ViewerMessages, document: &JsonDocument, row: JsonRow) -> (S
 }
 
 fn line(
-    kit: &Kit,
+    (kit, key): (&Kit, &str),
     messages: &ViewerMessages,
     tree: &JsonTree,
     row_of: JsonRow,
-    current: bool,
-    most: f32,
+    (current, most): (bool, f32),
+    parts: Parts,
 ) -> El {
     let layout = measures(kit);
     let tokens = kit.ext::<ViewerTokens>();
@@ -386,21 +543,28 @@ fn line(
         .preserve_focus_on_press(true)
         .child(indent(&layout, row_of.depth))
         .child(fold(kit, &layout, row_of.open))
-        .child(
+        .child(parts.name.unwrap_or_else(|| {
             text(name)
                 .readable(kit)
+                .key(format!("{key}/name/{}", row_of.value))
                 .font(kit.ty.mono)
                 .color(named)
                 .truncate()
-                .max_w(most),
-        )
-        .child(
+                .max_w(most)
+        }))
+        .child(parts.value.unwrap_or_else(|| {
             text(value.clone())
                 .readable(kit)
+                .key(format!("{key}/text/{}", row_of.value))
                 .font(kit.ty.mono)
                 .color(ink)
                 .truncate()
-                .min_w(0.0),
+                .min_w(0.0)
+        }))
+        .children(
+            parts
+                .end
+                .map(|end| row().grow(1.0).justify_end().child(end)),
         );
     if tree.is_match(row_of.value) {
         line = line.fill(tokens.search_match);
@@ -510,6 +674,7 @@ fn tools<S: 'static>(
             word("copy-path", &messages.data_copy_path),
             act(Step::CopyPath),
         );
+    let line = edit_tools(line, link, s);
     row()
         .w_full()
         .items_center()
@@ -525,27 +690,104 @@ fn tools<S: 'static>(
         .child(line.beside(&state.tools, kit, layer))
 }
 
+/// Adds the buttons that change the data.
+fn edit_tools<S: 'static>(mut line: FoldedLine<S>, link: &Link<S>, s: &S) -> FoldedLine<S> {
+    let Some(hands) = &link.hands else {
+        return line;
+    };
+    let own = &hands.words;
+    let tree = &(link.get)(s).tree;
+    let now = tree.current();
+    let deeds = [
+        ("add", &own.add, &glyphs::PLUS, Deed::Add),
+        ("remove", &own.remove, &glyphs::MINUS, Deed::Remove),
+    ];
+    for (part, name, glyph, deed) in deeds {
+        let link = link.clone();
+        let off = hands.locked || !possible(tree.document(), now, deed);
+        let item = ToolItem::action(Id::new(part), name).icon_only(glyph);
+        line.add(
+            item.keep(2).disabled(off),
+            Rc::new(move |s: &mut S, tx: &mut Tx| {
+                let now = (link.get)(s).tree.current();
+                link.act(s, now, deed, Some(part), tx);
+            }),
+        );
+    }
+    let [undo, redo] = link.steps(s);
+    let steps = [
+        ("undo", &own.undo, &UNDO, Back::Undo, undo),
+        ("redo", &own.redo, &REDO, Back::Redo, redo),
+    ];
+    for (part, name, glyph, back, left) in steps {
+        let link = link.clone();
+        let item = ToolItem::action(Id::new(part), name).icon_only(glyph);
+        line.add(
+            item.keep(2).disabled(hands.locked || left == 0),
+            Rc::new(move |s: &mut S, tx: &mut Tx| link.go_back(s, back, Some(part), tx)),
+        );
+    }
+    line
+}
+
 /// The width of the search field, in points.
 const SEARCH_WIDTH: f32 = 240.0;
 
 /// The story: each kind of value, with a match.
 #[cfg(feature = "stories")]
 pub(in crate::view) fn story_json(kit: &Kit) -> El {
+    story(kit, |tree| tree.search("flour"), |_, _| {})
+}
+
+/// The story: a value in its field, which holds no number.
+#[cfg(feature = "stories")]
+pub(in crate::view) fn story_json_edit(kit: &Kit) -> El {
+    story(
+        kit,
+        |tree| tree.move_to(1),
+        |state, link| {
+            link.hands = Some(Hands {
+                send: Rc::new(|_, _, _| {}),
+                words: Rc::new(kit.ext::<JsonEditMessages>().into_owned()),
+                locked: false,
+                steps: None,
+            });
+            state.field = Some(state::Field::story(state.tree.current()));
+        },
+    )
+}
+
+#[cfg(feature = "stories")]
+fn story(
+    kit: &Kit,
+    prepare: impl FnOnce(&mut JsonTree),
+    open: impl FnOnce(&mut JsonTreeState, &mut Link<JsonTreeState>),
+) -> El {
     use crate::model::viewers::JsonLimits;
     let text = r#"{"order": 2048, "customer": "Hill Bakery", "paid": false,
         "lines": [{"item": "Flour", "amount": 12.50}, {"item": "Salt", "amount": 0.80}], "note": null}"#;
     let Ok(document) = JsonDocument::parse(text, &JsonLimits::default()) else {
         return col();
     };
-    let mut tree = JsonTree::new(document);
-    tree.open_levels(3);
-    tree.search("flour");
+    let mut state = JsonTreeState::new(document);
+    state.tree.open_levels(3);
+    prepare(&mut state.tree);
+    let mut link = Link {
+        key: "order".into(),
+        get: |state| state,
+        get_mut: |state| state,
+        hands: None,
+    };
+    open(&mut state, &mut link);
     let messages = kit.ext::<ViewerMessages>();
-    let height = measures(kit).size.row;
+    let (height, tree) = (measures(kit).size.row, &state.tree);
     let rows = (0..tree.len()).filter_map(|at| {
         let row = tree.row(at)?;
         let current = at == tree.cursor();
-        Some(line(kit, &messages, &tree, row, current, STORY_WIDTH * NAME).h(height))
+        let most = STORY_WIDTH * NAME;
+        let parts = link.parts(&state, row, current, kit, &messages);
+        let line = line((kit, "order"), &messages, tree, row, (current, most), parts);
+        Some(line.h(height))
     });
     col()
         .role("tree")
