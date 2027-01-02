@@ -12,8 +12,8 @@ use rune_kit_extended::model::viewers::{
 use rune_kit_extended::rune_kit::{Callout, Kit, SegmentedControl};
 use rune_kit_extended::view::viewers::{
     Carousel, CarouselState, CompareState, ImageCompare, ImageEditor, ImageEditorEvent,
-    ImageEditorState, JsonTreeState, JsonTreeView, MediaItem, PageContent, PageView, PageViewEvent,
-    PageViewState,
+    ImageEditorState, JsonTreeEvent, JsonTreeState, JsonTreeView, MediaItem, PageContent, PageView,
+    PageViewEvent, PageViewState,
 };
 
 use super::patterns::{button, words};
@@ -306,16 +306,11 @@ impl Offer {
     }
 }
 
-static JSON: Kind<JsonTreeState> = Kind {
+static JSON: Kind<JsonDocument> = Kind {
     label: "Data in JSON",
     read: |text| {
         let read = JsonDocument::parse(text.to_owned(), &JsonLimits::default());
-        let mut tree = match read {
-            Ok(document) => JsonTreeState::new(document),
-            Err(error) => return Err(error.mistake(text, &str::to_owned)),
-        };
-        tree.tree_mut().open_levels(2);
-        Ok(tree)
+        read.map_err(|error| error.mistake(text, &str::to_owned))
     },
     suggest: |text, caret| JsonDocument::suggest(text, caret, &str::to_owned),
     hints: |_| JsonDocument::hints(&str::to_owned),
@@ -324,39 +319,72 @@ static JSON: Kind<JsonTreeState> = Kind {
 /// Data of the page `json-tree`.
 struct Data {
     /// The text beside the tree; the long list has none.
-    text: Option<Written<JsonTreeState>>,
-    /// The last text that was JSON.
-    tree: Option<JsonTreeState>,
+    text: Option<Written<JsonDocument>>,
+    /// The tree of the last text that was JSON.
+    tree: JsonTreeState,
 }
 
 impl Data {
     fn new(shown: usize) -> Data {
-        let text = match shown {
-            0 => Written::new(&JSON, ORDER).with_help(),
-            1 => {
-                return Data {
-                    text: None,
-                    tree: JsonDocument::parse(list(), &JsonLimits::default())
-                        .ok()
-                        .map(JsonTreeState::new),
-                };
+        let (text, whole, levels) = match shown {
+            0 => (
+                Some(Written::new(&JSON, ORDER).with_help()),
+                ORDER.into(),
+                2,
+            ),
+            1 => (None, list(), 1),
+            // The end is missing on purpose, as after a broken connection. The tree keeps what was
+            // there before.
+            _ => {
+                let start: String = ORDER.chars().take(300).collect();
+                (Some(Written::new(&JSON, start)), ORDER.into(), 2)
             }
-            // The end is missing on purpose, as after a broken connection.
-            _ => Written::new(&JSON, ORDER.chars().take(300).collect::<String>()),
         };
-        let mut data = Data {
-            text: Some(text),
-            // What was there before the connection broke.
-            tree: (shown == BROKEN).then(|| (JSON.read)(ORDER).ok()).flatten(),
-        };
+        let whole: String = whole;
+        let document = JsonDocument::parse(whole, &JsonLimits::default());
+        // Both are parts of the gallery, and a test reads them.
+        let mut tree = JsonTreeState::new(document.unwrap_or_else(|_| unreachable!()));
+        tree.tree_mut().open_levels(levels);
+        let mut data = Data { text, tree };
         data.draw();
         data
     }
 
+    /// Shows what the text says, unless it is broken.
     fn draw(&mut self) {
-        if let Some(tree) = self.text.as_mut().and_then(Written::read) {
-            self.tree = Some(tree);
+        let read = self.text.as_mut().and_then(Written::read);
+        if let Some(document) = read.filter(|d| d.source() != self.tree.tree().document().source())
+        {
+            self.tree.show(document);
         }
+    }
+
+    /// Does in the text what the user does in the tree. Both have the same steps of undo.
+    fn change(&mut self, event: &JsonTreeEvent) {
+        let Some(text) = &mut self.text else {
+            self.tree.take(event);
+            return;
+        };
+        match event {
+            JsonTreeEvent::Edit(edit) => {
+                if text.draft.replace(edit.range(), edit.by()) {
+                    self.tree.take(event);
+                }
+            }
+            JsonTreeEvent::Undo => {
+                text.draft.undo();
+            }
+            JsonTreeEvent::Redo => {
+                text.draft.redo();
+            }
+            _ => {}
+        }
+        self.draw();
+    }
+
+    fn is_broken(&self) -> bool {
+        let text = self.text.as_ref();
+        text.is_some_and(|text| text.draft.mistake().is_some())
     }
 }
 
@@ -448,25 +476,20 @@ pub fn json_page(state: &Gallery, k: &Kit) -> El {
     let choice = choice(k, "json-data", "Data", &DATA, shown, |s, i| {
         s.viewers.shown_data = i.min(DATA.len() - 1);
     });
-    // The accessors run only while there is a tree.
-    let main = match &data.tree {
-        Some(_) => JsonTreeView::new(
-            "json",
-            DATA[shown].1,
-            |s: &Gallery| {
-                let tree = self::data(s).tree.as_ref();
-                tree.unwrap_or_else(|| unreachable!())
-            },
-            |s: &mut Gallery| {
-                let tree = data_mut(s).tree.as_mut();
-                tree.unwrap_or_else(|| unreachable!())
-            },
-        )
-        .build_in(state, k, &mut state.layers.borrow_mut()),
-        None => col(),
+    let tree = JsonTreeView::new(
+        "json",
+        DATA[shown].1,
+        |s: &Gallery| &self::data(s).tree,
+        |s: &mut Gallery| &mut data_mut(s).tree,
+    )
+    .on_edit(|s: &mut Gallery, event, _| data_mut(s).change(&event))
+    .locked(data.is_broken());
+    let tree = match &data.text {
+        Some(text) => tree.steps(text.draft.steps()),
+        None => tree,
     };
-    let broken = |text: &Written<_>| shown == BROKEN && text.draft.mistake().is_some();
-    let main = if data.text.as_ref().is_some_and(broken) {
+    let main = tree.build_in(state, k, &mut state.layers.borrow_mut());
+    let main = if shown == BROKEN && data.is_broken() {
         let why = Callout::warning()
             .title("This text is broken on purpose")
             .description(

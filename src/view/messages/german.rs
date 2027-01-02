@@ -81,7 +81,7 @@ use super::WorkbenchMessages;
 #[cfg(feature = "patterns")]
 use super::{DateStyle, InputMessages};
 #[cfg(feature = "viewers")]
-use super::{FileManagerMessages, ViewerMessages};
+use super::{FileManagerMessages, JsonEditMessages, ViewerMessages};
 #[cfg(feature = "charts-special")]
 use super::{FunctionMessages, SpecialMessages};
 #[cfg(feature = "planning")]
@@ -316,6 +316,7 @@ pub fn german(kit: Kit) -> Kit {
     #[cfg(feature = "viewers")]
     let kit = kit
         .with_ext(FileManagerMessages::german())
+        .with_ext(JsonEditMessages::german())
         .with_ext(ViewerMessages::german());
     #[cfg(feature = "print")]
     let kit = kit.with_ext(PrintMessages::german());

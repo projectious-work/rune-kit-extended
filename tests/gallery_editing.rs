@@ -239,3 +239,55 @@ fn the_editors_fit_a_dark_page_and_a_phone() {
     let mut rt = open("charts", false, PHONE);
     save(&mut rt, PHONE, "editing", "chart-phone");
 }
+
+/// `JST-080`: an edit in the tree changes the text, and both have the same steps of undo.
+#[cfg(feature = "viewers")]
+#[test]
+fn data_is_changed_in_its_tree_and_in_its_text() {
+    let mut rt = open("json-tree", false, WIDE);
+    let ctrl = Mods {
+        ctrl: true,
+        ..Mods::default()
+    };
+    let before = text(&mut rt, "Data in JSON");
+    assert!(before.contains("2048"), "{before}");
+    click(&mut rt, "json/value/1");
+    press(&mut rt, Key::Enter);
+    press_with(&mut rt, Key::Text("a".into()), ctrl);
+    type_text(&mut rt, "4096");
+    press(&mut rt, Key::Enter);
+    let after = before.replacen("2048", "4096", 1);
+    assert_eq!(text(&mut rt, "Data in JSON"), after);
+    save(&mut rt, WIDE, "editing", "json-tree");
+    press_with(&mut rt, Key::Text("z".into()), ctrl);
+    assert_eq!(text(&mut rt, "Data in JSON"), before);
+    assert!(has(&mut rt, "order: 2048"));
+    // The buttons of the text go back and forth in the same steps.
+    click(&mut rt, "json/redo");
+    assert_eq!(text(&mut rt, "Data in JSON"), after);
+    click(&mut rt, "json-order/undo");
+    assert_eq!(text(&mut rt, "Data in JSON"), before);
+    assert!(has(&mut rt, "order: 2048"));
+}
+
+/// `JST-081`, `JST-082`: no change while the text is broken, and the long list needs no text.
+#[cfg(feature = "viewers")]
+#[test]
+fn a_broken_text_locks_the_tree_and_a_long_list_is_changed_alone() {
+    let mut rt = open("json-tree", false, WIDE);
+    click(&mut rt, "json-data/broken");
+    let before = text(&mut rt, "Data in JSON");
+    click(&mut rt, "json/value/1");
+    press(&mut rt, Key::Delete);
+    assert_eq!(text(&mut rt, "Data in JSON"), before);
+    assert!(has(&mut rt, "order: 2048"));
+    save(&mut rt, WIDE, "editing", "json-broken");
+    click(&mut rt, "json-data/log");
+    assert!(has(&mut rt, "Document: List, 20000"));
+    click(&mut rt, "json/value/1");
+    press(&mut rt, Key::Delete);
+    assert!(has(&mut rt, "Document: List, 19999"));
+    click(&mut rt, "json/undo");
+    assert!(has(&mut rt, "Document: List, 20000"));
+    save(&mut rt, PHONE, "editing", "json-long");
+}

@@ -1,6 +1,6 @@
-//! The German texts of [`ViewerMessages`] and [`FileManagerMessages`].
+//! The German texts of [`ViewerMessages`], [`JsonEditMessages`] and [`FileManagerMessages`].
 
-use crate::view::messages::{FileManagerMessages, ViewerMessages};
+use crate::view::messages::{FileManagerMessages, JsonEditMessages, ViewerMessages};
 
 german_texts! {
     ViewerMessages {
@@ -125,5 +125,45 @@ german_texts! {
         kilobytes: "{count}\u{a0}kB",
         megabytes: "{count}\u{a0}MB",
         gigabytes: "{count}\u{a0}GB",
+    }
+}
+
+german_texts! {
+    JsonEditMessages {
+        new_name: "Name",
+        edit_value: "Wert bearbeiten",
+        edit_name: "Umbenennen",
+        add: "Eintrag hinzufügen",
+        add_inside: "Darin hinzufügen",
+        add_below: "Darunter hinzufügen",
+        duplicate: "Duplizieren",
+        kind: "Typ",
+        kind_text: "Text",
+        kind_number: "Zahl",
+        kind_bool: "Wahr oder falsch",
+        kind_null: "Null",
+        kind_object: "Objekt",
+        kind_list: "Liste",
+        move_up: "Nach oben",
+        move_down: "Nach unten",
+        move_out: "Herausnehmen",
+        move_in: "In den Eintrag darüber",
+        remove: "Entfernen",
+        undo: "Rückgängig",
+        redo: "Wiederholen",
+        menu: "Aktionen für {name}",
+        name_field: "Name",
+        value_field: "Wert von {name}",
+        save: "Speichern",
+        cancel: "Abbrechen",
+        locked: "Der Text hat einen Fehler. Ist er behoben, lässt sich der Baum wieder ändern.",
+        bad_number: "Das ist keine Zahl. Schreibweise: 12, -0.5 oder 1e6.",
+        name_taken: "Ein anderer Eintrag hat diesen Namen.",
+        too_large: "Die Daten würden zu groß.",
+        only_source: "Dieser Text ist zu lang, um ihn hier zu ändern. Er lässt sich im Quelltext ändern.",
+        changed: "Geändert",
+        added: "Hinzugefügt",
+        removed: "Entfernt",
+        moved: "Verschoben",
     }
 }

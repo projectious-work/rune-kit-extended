@@ -150,7 +150,7 @@ pub use grid::GridTexts;
 #[cfg(feature = "viewers")]
 mod viewers;
 #[cfg(feature = "viewers")]
-pub use viewers::{FileManagerMessages, ViewerMessages};
+pub use viewers::{FileManagerMessages, JsonEditMessages, ViewerMessages};
 #[cfg(feature = "charts-core")]
 mod charts;
 #[cfg(feature = "charts-core")]

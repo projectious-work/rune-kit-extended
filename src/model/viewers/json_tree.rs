@@ -1,9 +1,11 @@
 //! Which values of a JSON document show, and the search in them (`json-tree`).
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
 use super::json::{JsonDocument, JsonKind};
+use super::json_edit::JsonEdit;
 
 /// A row: a value that shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,6 +67,15 @@ impl JsonTree {
     /// The document.
     pub fn document(&self) -> &JsonDocument {
         &self.document
+    }
+
+    pub(crate) fn shared(&self) -> Arc<JsonDocument> {
+        Arc::clone(&self.document)
+    }
+
+    /// The value of the current row.
+    pub(crate) fn current(&self) -> usize {
+        self.rows.get(self.cursor).map_or(0, |&at| at as usize)
     }
 
     /// How many rows show.
@@ -155,6 +166,71 @@ impl JsonTree {
         self.version += 1;
     }
 
+    /// Which values are open.
+    #[cfg(test)]
+    pub(super) fn opened(&self) -> &[bool] {
+        &self.open
+    }
+
+    /// Opens what holds a value and makes it the current row.
+    pub(crate) fn reveal(&mut self, value: usize) {
+        let value = value.min(self.document.len() - 1);
+        let mut at = value;
+        while at > 0 {
+            at = self.document.nodes[at].parent;
+            self.open[at] = true;
+        }
+        self.settle();
+        self.cursor = self.rows.binary_search(&(value as u32)).unwrap_or(0);
+    }
+
+    /// Shows what an edit of the document leads to, and goes to the value that it is about. All that is
+    /// open stays so.
+    pub(crate) fn take(&mut self, edit: &JsonEdit) {
+        let shift = &edit.shift;
+        let mut open = self.open.clone();
+        let mut new: Vec<bool> = open.drain(shift.cut.clone()).collect();
+        if !shift.same {
+            let first = self.document.nodes.get(shift.at);
+            let was = new.first().is_some_and(|open| *open) && first.is_some_and(|n| n.count > 0);
+            new = vec![false; shift.count];
+            if let Some(first) = new.first_mut() {
+                *first = was && shift.stays;
+            }
+        }
+        open.splice(shift.at..shift.at, new);
+        self.document = edit.shared();
+        self.open = open;
+        // The rows are of the document before, so they are made before the current one is looked for.
+        self.cursor = 0;
+        self.reveal(edit.value());
+        self.look();
+    }
+
+    /// Shows another document. What has the same path stays open, and the current row stays on its path
+    /// or on what holds it.
+    pub(crate) fn show(&mut self, document: impl Into<Arc<JsonDocument>>) {
+        let (old, new) = (Arc::clone(&self.document), document.into());
+        let mut open = vec![false; new.len()];
+        let (mut pairs, mut to) = (vec![(0, 0)], 0);
+        let here = self.rows.get(self.cursor).copied().unwrap_or(0) as usize;
+        while let Some((before, after)) = pairs.pop() {
+            if (before..old.nodes[before].end).contains(&here) {
+                to = after;
+            }
+            if !self.open[before] {
+                continue;
+            }
+            open[after] = true;
+            pairs.extend(same_entries(&old, before, &new, after));
+        }
+        (self.document, self.open) = (new, open);
+        self.rows = vec![to as u32];
+        self.cursor = 0;
+        self.settle();
+        self.look();
+    }
+
     /// The text that is searched for.
     pub fn query(&self) -> &str {
         &self.query
@@ -167,13 +243,19 @@ impl JsonTree {
             return;
         }
         query.clone_into(&mut self.query);
+        self.version += 1;
+        self.look();
+        self.go_to(self.found);
+    }
+
+    /// Finds the matches. The current one is the first from the current row on, or else the first.
+    fn look(&mut self) {
         self.matches.clear();
         self.found = 0;
-        self.version += 1;
-        if query.is_empty() {
+        if self.query.is_empty() {
             return;
         }
-        let wanted = query.to_lowercase();
+        let wanted = self.query.to_lowercase();
         let has = |text: &str| text.to_lowercase().contains(&wanted);
         let document = &self.document;
         let hits = (0..document.len()).filter(|&at| {
@@ -184,7 +266,7 @@ impl JsonTree {
         self.matches = hits.map(|at| at as u32).collect();
         let here = self.rows.get(self.cursor).copied().unwrap_or(0);
         let next = self.matches.partition_point(|&at| at < here);
-        self.go_to(if next < self.matches.len() { next } else { 0 });
+        self.found = if next < self.matches.len() { next } else { 0 };
     }
 
     /// How many values match.
@@ -217,14 +299,36 @@ impl JsonTree {
             return;
         };
         self.found = found;
-        let mut at = value as usize;
-        while at > 0 {
-            at = self.document.nodes[at].parent;
-            self.open[at] = true;
-        }
-        self.settle();
-        self.cursor = self.rows.binary_search(&value).unwrap_or(0);
+        self.reveal(value as usize);
     }
+}
+
+/// The entries of two lists or objects that have the same name or place. Among equal names the first
+/// stands for the first, and so on.
+fn same_entries(
+    old: &JsonDocument,
+    before: usize,
+    new: &JsonDocument,
+    after: usize,
+) -> Vec<(usize, usize)> {
+    if old.nodes[before].kind != new.nodes[after].kind {
+        return Vec::new();
+    }
+    if old.nodes[before].kind == JsonKind::List {
+        return old.inside(before).zip(new.inside(after)).collect();
+    }
+    let mut named: HashMap<_, Vec<usize>> = HashMap::new();
+    for at in new.inside(after) {
+        named.entry(new.name(at)).or_default().push(at);
+    }
+    let mut seen: HashMap<_, usize> = HashMap::new();
+    let all = old.inside(before).filter_map(|at| {
+        let name = old.name(at);
+        let nth = seen.entry(name.clone()).or_default();
+        *nth += 1;
+        Some((at, *named.get(&name)?.get(*nth - 1)?))
+    });
+    all.collect()
 }
 
 #[cfg(test)]
@@ -283,5 +387,22 @@ mod tests {
         tree.search("nowhere");
         assert_eq!((tree.found(), tree.at_match()), (0, None));
         tree.step_match(false);
+    }
+    #[test]
+    fn jst057_another_document_keeps_what_has_the_same_path() {
+        let read = |text: &str| JsonDocument::parse(text, &JsonLimits::default()).unwrap();
+        let mut tree = JsonTree::new(read(r#"{"a": {"b": [1]}, "a": [[2], [3]], "c": {"d": 1}}"#));
+        tree.open_levels(3);
+        let all = shown(&tree).len();
+        tree.move_to(all - 1);
+        tree.search("1");
+        // The names change their order, and the object `c` is gone.
+        tree.show(read(r#"{"x": 1, "a": {"b": [1, {"z": 1}]}, "a": [[2]]}"#));
+        assert_eq!(tree.cursor(), 0, "what held it is the whole");
+        assert_eq!((tree.found(), tree.at_match()), (3, Some(1)));
+        let open: Vec<_> = (0..tree.len())
+            .filter_map(|at| tree.row(at)?.open)
+            .collect();
+        assert_eq!(open, [true, true, true, false, true, true]);
     }
 }

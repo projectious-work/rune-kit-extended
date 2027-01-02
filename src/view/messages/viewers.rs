@@ -271,3 +271,80 @@ texts! {
         gigabytes: "{count} GB",
     }
 }
+
+texts! {
+    /// The texts for changing structured data in its tree, in English by default. The `Kit` carries
+    /// them.
+    JsonEditMessages {
+        /// The name of a new entry of an object.
+        new_name: "name",
+        /// The entry of the menu that opens the field of a value.
+        edit_value: "Edit value",
+        /// The entry of the menu that opens the field of a name.
+        edit_name: "Rename",
+        /// The button that adds an entry.
+        add: "Add entry",
+        /// The entry of the menu that adds inside of a list or an object.
+        add_inside: "Add inside",
+        /// The entry of the menu that adds after an entry.
+        add_below: "Add below",
+        /// The entry of the menu that adds the same once more.
+        duplicate: "Duplicate",
+        /// The entry of the menu that opens the kinds of values.
+        kind: "Type",
+        /// The kind of a text.
+        kind_text: "Text",
+        /// The kind of a number.
+        kind_number: "Number",
+        /// The kind of true and false.
+        kind_bool: "True or false",
+        /// The kind of nothing.
+        kind_null: "Null",
+        /// The kind of an object.
+        kind_object: "Object",
+        /// The kind of a list.
+        kind_list: "List",
+        /// The entry of the menu that swaps with the entry above.
+        move_up: "Move up",
+        /// The entry of the menu that swaps with the entry below.
+        move_down: "Move down",
+        /// The entry of the menu that takes an entry out of its list or object.
+        move_out: "Move out",
+        /// The entry of the menu that takes an entry into the one above.
+        move_in: "Move into the entry above",
+        /// The button and the entry of the menu that take an entry away.
+        remove: "Remove",
+        /// The button that takes back the last change.
+        undo: "Undo",
+        /// The button that makes a change again that was taken back.
+        redo: "Redo",
+        /// The name of the menu of a row.
+        menu: "Actions for {name}",
+        /// The name of the field for a name.
+        name_field: "Name",
+        /// The name of the field for a value.
+        value_field: "Value of {name}",
+        /// The button of the dialog that takes the text.
+        save: "Save",
+        /// The button of the dialog that leaves everything as it was.
+        cancel: "Cancel",
+        /// Why the tree cannot be changed now.
+        locked: "The text has a mistake. Correct it, then the tree can be changed again.",
+        /// A number that is none.
+        bad_number: "This is no number. Write it like 12, -0.5 or 1e6.",
+        /// A name that another entry of the object has.
+        name_taken: "Another entry has this name.",
+        /// A change above the limits of the data.
+        too_large: "The data would become too large.",
+        /// A text that is too long for a field.
+        only_source: "This text is too long to change here. Change it in the source text.",
+        /// What is said after a change.
+        changed: "Changed",
+        /// What is said after a new entry.
+        added: "Added",
+        /// What is said after an entry went.
+        removed: "Removed",
+        /// What is said after an entry moved.
+        moved: "Moved",
+    }
+}
