@@ -78,7 +78,7 @@ fn uniform(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
     })
 }
 
-fn group(
+pub(super) fn group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
     resource: wgpu::BindingResource<'_>,

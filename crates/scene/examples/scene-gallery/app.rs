@@ -10,6 +10,8 @@ use rune_kit_extended_scene::Stage;
 
 #[path = "bodies.rs"]
 mod bodies;
+#[path = "cave.rs"]
+mod cave;
 #[path = "charts.rs"]
 mod charts;
 #[path = "game.rs"]
@@ -21,6 +23,9 @@ mod trial;
 #[path = "twin.rs"]
 mod twin;
 
+// For the tests.
+#[allow(unused_imports)]
+pub use cave::Sounds;
 pub use trial::Drawn;
 
 /// The pages in the order of their buttons.
@@ -32,16 +37,18 @@ pub enum Page {
     Charts,
     Game,
     Playground,
+    Cave,
     Trial,
 }
 
-pub const PAGES: [(Page, &str); 7] = [
+pub const PAGES: [(Page, &str); 8] = [
     (Page::Twin, "Digital twin"),
     (Page::Solid, "3D scene"),
     (Page::Flat, "2D scene"),
     (Page::Charts, "3D charts"),
     (Page::Game, "Game"),
     (Page::Playground, "Playground"),
+    (Page::Cave, "Cave"),
     (Page::Trial, "Trial"),
 ];
 
@@ -62,6 +69,7 @@ pub struct App {
     pub charts: charts::Charts,
     pub game: game::Game,
     pub playground: playground::Playground,
+    pub cave: cave::Underground,
     pub twin: twin::Twin,
     pub trial: trial::Trial,
 }
@@ -77,6 +85,7 @@ impl App {
             charts: charts::Charts::new()?,
             game: game::Game::new()?,
             playground: playground::Playground::new()?,
+            cave: cave::Underground::new()?,
             twin: twin::Twin::new()?,
             trial: trial::Trial::new(),
         })
@@ -91,6 +100,9 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     if app.page != Page::Playground {
         app.playground.rest();
     }
+    if app.page != Page::Cave {
+        app.cave.rest();
+    }
     if app.page != Page::Twin {
         app.twin.rest();
     }
@@ -100,6 +112,7 @@ pub fn poll(app: &mut App, clock: f64, tx: &mut Tx) -> bool {
     let moves = match app.page {
         Page::Game => app.game.frame(clock),
         Page::Playground => app.playground.frame(clock),
+        Page::Cave => app.cave.frame(clock),
         Page::Twin => app.twin.frame(clock),
         Page::Trial => app.trial.frame(clock),
         _ => return false,
@@ -157,6 +170,7 @@ pub fn view(app: &App, cx: &mut Cx<App>) -> El {
         Page::Charts => charts::view(app, cx, &kit, stage),
         Page::Game => game::view(app, cx, &kit, stage),
         Page::Playground => playground::view(app, cx, &kit, stage),
+        Page::Cave => cave::view(app, cx, &kit, stage),
         Page::Trial => trial::view(app, cx, &kit, stage),
     };
     col()

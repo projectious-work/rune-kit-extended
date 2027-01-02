@@ -69,6 +69,12 @@ pub enum SimError {
         /// The first such step.
         tick: u64,
     },
+    /// A map of another program cannot be read.
+    #[error("the map cannot be read: {reason}")]
+    InvalidMap {
+        /// What is wrong or not supported.
+        reason: &'static str,
+    },
 }
 
 impl SimError {
@@ -89,6 +95,7 @@ impl SimError {
             SimError::WrongKind { .. } => "wrong_kind",
             SimError::UnknownMoment => "unknown_moment",
             SimError::Diverged { .. } => "diverged",
+            SimError::InvalidMap { .. } => "invalid_map",
         }
     }
 }

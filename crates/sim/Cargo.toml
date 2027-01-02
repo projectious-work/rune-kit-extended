@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.99.1"
 license = "MIT"
 publish = false
-description = "Simulation in fixed steps with pause, speed, snapshots and replay, without a window. Physics and game building blocks are options."
+description = "Simulation in fixed steps with pause, speed, snapshots and replay, without a window. Physics, path finding and building blocks for games are options."
 repository = "https://github.com/projectious-work/rune-kit-extended"
 
 [lints]
@@ -21,12 +21,22 @@ physics-3d = ["dep:rapier3d"]
 physics-threads = ["rapier2d?/parallel", "rapier3d?/parallel"]
 game = []
 tree = ["dep:libm"]
+navigation = []
+navigation-mesh = ["navigation", "dep:glam", "dep:rerecast"]
+tiles = []
+tiled = ["tiles", "dep:serde", "dep:serde_json"]
+particles = []
 
 [dependencies]
 serde = { version = "1", optional = true, features = ["derive"] }
+serde_json = { version = "1", optional = true }
 thiserror = "2"
 # Sine and arc tangent by the same code everywhere, as the physics uses them.
 libm = { version = "0.2", optional = true }
+# The same version as in Rerecast, whose interface uses its vectors.
+glam = { version = "0.33", optional = true, default-features = false, features = ["std"] }
+# A port of Recast. It makes the mesh; the search in it is our own.
+rerecast = { version = "1", optional = true, default-features = false, features = ["std"] }
 # `enhanced-determinism` replaces the platform's functions of mathematics by the same code everywhere.
 rapier2d = { version = "0.36", optional = true, default-features = false, features = ["dim2", "enhanced-determinism", "f32", "std"] }
 rapier3d = { version = "0.36", optional = true, default-features = false, features = ["dim3", "enhanced-determinism", "f32", "std"] }
