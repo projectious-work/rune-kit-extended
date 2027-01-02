@@ -12,7 +12,7 @@ prevails for them. "The original" is pdfTeX 1.40.25 with the same files, started
   be those of the original, to within 0.01 points, apart from what the catalog lists under `differs`, `left_out` and `stand_in`. Pages that
   were finished SHALL stand there whatever the reason for the end is.
 - **LXE-003** IF a document has a mistake, THEN the engine SHALL add `<line>: <message>` to `Outcome::errors`, repair it as the original does,
-  and go on. The line is counted from 1 in the file that is being read, and the message is that of the original without `! ` and the full
+  and go on, unless the original ends there, as with a missing file for `\input`; then the run SHALL end with `Stop::Fatal`. The line is counted from 1 in the file that is being read, and the message is that of the original without `! ` and the full
   stop. With the mistake that makes it `errors_most` in the whole run, the run SHALL end with `Stop::Fatal`.
 - **LXE-004** `Outcome::log` SHALL hold what the original writes to its log and the screen, once where it writes it to both, apart from what the
   catalog lists under `log`.
@@ -20,7 +20,7 @@ prevails for them. "The original" is pdfTeX 1.40.25 with the same files, started
   `\input`, `\openin` and the like, `Host::read` or `Host::size` gets the name first with `.tex` added and then as the document says it.
 - **LXE-006** IF the host has no metrics, outlines or picture for a name, THEN the run SHALL go on and the place SHALL stay empty. IF it has
   none for `\input`, THEN the run SHALL end with a mistake and `Stop::Fatal`, as the original does. In both cases the name SHALL stand in
-  `Outcome::missing`, once.
+  `Outcome::missing`, once: for `\input` as the document says it, otherwise the name that the host was asked for last, such as `cmr10.pfb`.
 - **LXE-007** WHEN a document ends with `\dump`, `Outcome::format` SHALL hold the state. A later `Job` with that state SHALL begin where the
   dump was made.
 - **LXE-008** IF a byte of `Job::format` is not as it was, or it comes from a version with other commands or from a job with the other value of

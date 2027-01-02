@@ -32,7 +32,7 @@ fields = ["log: String", "errors: Vec<String>", "drawing: Drawing", "missing: Ve
 type = "Stop: Clone, Debug, PartialEq, Eq, Error, non-exhaustive"
 End = "the document came to \\end or \\dump"
 NoEnd = "the text ended without \\end"
-Limit = "(&'static str): one of limit_names"
+Limit = "(&'static str): a key of limits.names or fixed_limits"
 Host = "Host::goes_on answered false"
 Format = "the stored state cannot be used"
 Fatal = "(String): a mistake that cannot be repaired, or as many as errors_most"
@@ -84,6 +84,7 @@ piece = "one comparison of two edges, or what takes as long"
 
 [log]
 left_out = ["the lines about the program, its version, the name of the document and its output file, and the brackets around the document", "the help texts after a mistake", "the place after \\show, \\showthe, \\showbox and \\showlists", "what the traces under left_out would write"]
+files = "a file that is read stands as ( with the name that the host answered, without ./ before it, and ) at its end"
 compare = "without empty lines and without spaces at the ends of lines, as in fixtures/mistake.log"
 
 [engine.drawing]

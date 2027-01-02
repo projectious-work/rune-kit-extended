@@ -65,9 +65,9 @@ Nothing changes.
 | No PDF file is written | Pages are shown. A PDF file would be a later step. |
 | We maintain the engine | The alternative, Tectonic, would bring foreign code that does not run everywhere. |
 | Up to 1 in 100 documents looks different | Some lines or pages can break elsewhere. A package can need a command that is missing; the mistake names it. |
-| Some things are missing | Writing from right to left, protected PDF files, and some rare kinds of pictures in PDF files. |
+| Some things are missing | Writing from right to left, protected PDF files, and in included PDF files some rare kinds of pictures and some Chinese, Japanese and Korean text. |
 | Some shadows and mixed colors are simpler | On pictures they do not look quite as in a PDF file. |
-| A large document takes time and memory | The application runs it beside its window, up to limits that it can lower. It can stop it between two paragraphs. |
+| A large document takes time and memory | The application has to run it in the background, or its window stands still. It can lower the limits, and stop it between two paragraphs. |
 | The application checks file names | They come from the document, which others may have written. |
 
 ## Terms and idea explained
@@ -94,7 +94,7 @@ Example: Mia opens a paper on a tablet. The application sets it, and Mia copies 
 | Promise | Kept by |
 |---|---|
 | Lines and pages break as with pdfLaTeX, apart from the differences that the contract names. | `LXE-002` |
-| A mistake does not stop a document; after 100 it ends and shows the finished pages. | `LXE-002`, `LXE-003` |
+| Most mistakes do not stop a document. After 100, or when a file that it reads is missing, it ends and shows the finished pages. | `LXE-002`, `LXE-003`, `LXE-006` |
 | A document from others reads only what the application gives it, and ends at the limits. | `LXE-005`, `LXE-040`, `LXE-041`, `LXE-042` |
 | Who does not want it does not get it. | `LXE-045` |
 

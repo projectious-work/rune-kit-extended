@@ -32,8 +32,8 @@ source = "LXE-042"
 [[node]]
 id = "show"
 name = "The view shows a page"
-column = 3
-row = 0
+column = 2
+row = 1
 new = true
 source = "LXE-030"
 
