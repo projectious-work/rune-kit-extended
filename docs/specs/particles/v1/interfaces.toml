@@ -1,0 +1,46 @@
+# Interface catalog of particles (feature v1). All items are additive.
+catalog_version = 1
+architecture_catalog = "docs/specs/rune-kit-extended-architecture/v9/interfaces.toml"
+package = "rune-kit-extended-sim"
+feature = "particles"
+
+[particles]
+Emitter = "new(direction, life) -> Result<Emitter<S>, SimError>; life, spread, speed, area, pull, drag, spin, sizes, shades, rate"
+Particles = "new(seed); burst(&Emitter<S>, count, at, now), flow(&Emitter<S>, (start, end), (before, now)), at(time) -> Iterator<Particle<S>>, len(), is_empty(), clear()"
+Particle = "{ at, size, turn, shade: [f32; 4] }"
+S = "[f32; 2] or [f32; 3]"
+
+[limits]
+MAX_PARTICLES = 100000
+
+[errors]
+codes = ["invalid_number"]
+
+# What the names mean. Times are times of the simulation, as Duration.
+[meaning]
+Emitter = "new(): particles that are white, have the size 1, start at one place and stand still; rate is 10. The direction may have any length but zero. Each of the other functions takes the emitter and gives the changed one or an error."
+life = "(shortest, longest), each time between them equally likely"
+spread = "The largest angle from the direction in radians, from 0 to half a turn. In the plane every angle is equally likely, in space every part of the cap of the ball."
+speed = "(low, high) at the start, in units for each second"
+area = "Starts anywhere within this radius of the place, each part of the disc or ball equally likely"
+pull = "An acceleration, in units for each second squared"
+drag = "With the drag k, the first speed v, the pull a and the time t since the start, a particle has moved by v * L + a * (t - L) / k with L = (1 - exp(-k * t)) / k. Without drag it is v * t + a * t * t / 2."
+spin = "(low, high) in radians for each second. With a spin a particle starts at any angle, without one at 0."
+sizes = "(stops, [low, high]): stops at equal distances over the life, the first at the start and the last at the end, with straight changes between them. Each particle multiplies them by a number between low and high. One stop holds for the whole life."
+shades = "Stops as with sizes: red, green, blue in sRGB and opacity, each from 0 to 1"
+rate = "How many start in each second of a flow"
+burst = "Starts count particles at now"
+flow = "From before to now, while the emitter moves from start to end, it starts floor(rate * now) - floor(rate * before) particles, the times in seconds. The n-th of N starts at the part n / N of the way and of the time."
+at = "The particles whose life has begun and not ended at this time, in the order in which they were started: call by call, and within a flow the oldest first. This is also the order in which they make room. A life ends at its start plus its length."
+len = "How many are kept. Those at the end of their life leave with the next start of others."
+harmless = "A place that is not finite starts nothing. A flow whose now is not after before starts nothing."
+
+# Code of SimError: everything here is invalid_number.
+[refusals]
+direction = "zero or not finite"
+life = "zero, the shortest over the longest, or over 86,400 s"
+spread = "under 0 or over half a turn"
+ranges = "speed and spin: low over high; the range of sizes: also low under 0"
+drag = "under 0 or over 1,000"
+stops = "none or more than 16; a size under 0; a part of a color outside of 0 to 1"
+numbers = "not finite or beyond 1,000,000; area and rate under 0"

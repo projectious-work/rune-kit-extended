@@ -1,0 +1,25 @@
+[package]
+name = "rune-kit-extended-devices"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99.1"
+license = "MIT"
+publish = false
+description = "Speakers and gamepads for games and simulations. Both are options."
+repository = "https://github.com/projectious-work/rune-kit-extended"
+
+[lints]
+workspace = true
+
+# Each opens a device of the computer, so neither is on by default.
+[features]
+default = []
+sound = ["dep:kira"]
+gamepad = ["dep:gilrs"]
+
+[dependencies]
+rune-kit-extended-sim = { path = "../sim", features = ["game"] }
+thiserror = "2"
+# Without the decoders, whose library has a license that we do not take (MPL-2.0).
+kira = { version = "0.12", optional = true, default-features = false, features = ["cpal"] }
+gilrs = { version = "0.11", optional = true }

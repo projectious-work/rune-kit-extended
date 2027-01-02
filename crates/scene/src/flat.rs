@@ -3,8 +3,11 @@
 //! x grows to the right and y grows down, as on the screen. The unit is the host's.
 
 mod camera;
-mod pick;
+mod light;
+pub(crate) mod pick;
 mod polygon;
+mod sparks;
+mod tiles;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -12,7 +15,10 @@ use std::sync::Arc;
 use rune_kit_extended::model::base::Id;
 
 pub use camera::Camera2;
+pub use light::{Light2, Lighting, MAX_LIGHTS};
 pub use polygon::{MAX_CORNERS, Polygon};
+pub use sparks::{MAX_SPARKS, Spark, Sparks};
+pub use tiles::{MAX_TILES, Tiles};
 
 use crate::error::{SceneError, check};
 use crate::solid::next_revision;
@@ -73,6 +79,18 @@ impl Picture {
         self.number
     }
 
+    /// Refuses a part, as left, top, width and height, that is empty or lies outside.
+    fn holds(&self, [x, y, wide, high]: [u32; 4]) -> Result<(), SceneError> {
+        let inside = |from: u32, size: u32, all: u32| {
+            size > 0 && from.checked_add(size).is_some_and(|end| end <= all)
+        };
+        if inside(x, wide, self.width) && inside(y, high, self.height) {
+            return Ok(());
+        }
+        let reason = "the part lies outside its picture";
+        Err(SceneError::BadShape { reason })
+    }
+
     /// The color at a pixel, not multiplied by its opacity.
     pub(crate) fn at(&self, x: u32, y: u32) -> [f32; 4] {
         let (x, y) = (x.min(self.width - 1), y.min(self.height - 1));
@@ -122,6 +140,10 @@ pub enum Figure {
         /// Whether left and right change places, such as for a figure that walks the other way.
         mirrored: bool,
     },
+    /// A map of tiles. Its left top corner, not its middle, is at the place of the object.
+    Tiles(Arc<Tiles>),
+    /// Many small things, such as particles. People cannot choose them.
+    Sparks(Arc<Sparks>),
 }
 
 impl Figure {
@@ -144,8 +166,8 @@ impl Figure {
                 check(&[*corner], "a figure")?;
                 positive(&[*width, *height])
             }
-            // Its corners were checked when it was made.
-            Figure::Polygon(_) => Ok(()),
+            // They were checked when they were made.
+            Figure::Polygon(_) | Figure::Tiles(_) | Figure::Sparks(_) => Ok(()),
             Figure::Line { points, width } => {
                 positive(&[*width])?;
                 check(points.as_flattened(), "a figure")?;
@@ -161,20 +183,13 @@ impl Figure {
             }
             Figure::Sprite {
                 picture,
-                part: [x, y, w, h],
+                part,
                 width,
                 height,
                 ..
             } => {
                 positive(&[*width, *height])?;
-                let inside = |from: u32, size: u32, all: u32| {
-                    size > 0 && from.checked_add(size).is_some_and(|end| end <= all)
-                };
-                if inside(*x, *w, picture.width) && inside(*y, *h, picture.height) {
-                    return Ok(());
-                }
-                let reason = "the part lies outside its picture";
-                Err(SceneError::BadShape { reason })
+                picture.holds(*part)
             }
         }
     }
@@ -194,8 +209,15 @@ impl Figure {
             }
             Figure::Polygon(polygon) => far(polygon.corners()),
             Figure::Line { points, width } => far(points) + width / 2.0,
+            Figure::Tiles(tiles) => far(&[tiles.end()]),
+            Figure::Sparks(sparks) => far(&corners(sparks.bounds)),
         }
     }
+}
+
+/// The corners of a box of left, top, right and bottom, in order around it.
+pub(crate) fn corners([left, top, right, bottom]: [f32; 4]) -> [[f32; 2]; 4] {
+    [[left, top], [right, top], [right, bottom], [left, bottom]]
 }
 
 /// One object of a [`Scene2`].
@@ -223,6 +245,10 @@ pub struct Object2 {
     pub movable: bool,
     /// Whether its name stands in the scene.
     pub labelled: bool,
+    /// Whether it shows its own color where the scene is dark.
+    pub glows: bool,
+    /// Whether it stops the light of lamps.
+    pub casts: bool,
 }
 
 impl Object2 {
@@ -240,6 +266,8 @@ impl Object2 {
             choosable: true,
             movable: false,
             labelled: false,
+            glows: false,
+            casts: false,
         }
     }
 
@@ -291,6 +319,19 @@ impl Object2 {
         self
     }
 
+    /// Shows it in its own color where the scene is dark, such as a lamp or a sign.
+    pub fn glowing(mut self) -> Object2 {
+        self.glows = true;
+        self
+    }
+
+    /// Lets it stop the light of lamps. It is lit itself, and its shadow begins behind it. A lamp
+    /// within it shines out of it.
+    pub fn casting(mut self) -> Object2 {
+        self.casts = true;
+        self
+    }
+
     /// The box around it: left, top, right and bottom.
     pub fn bounds(&self) -> [f32; 4] {
         let ([x, y], (sin, cos)) = (self.at, self.turn.sin_cos());
@@ -323,6 +364,11 @@ impl Object2 {
             ]),
             Figure::Polygon(polygon) => of_points(polygon.corners(), 0.0),
             Figure::Line { points, width } => of_points(points, width / 2.0),
+            Figure::Tiles(tiles) => {
+                let [right, bottom] = tiles.end();
+                of_points(&corners([0.0, 0.0, right, bottom]), 0.0)
+            }
+            Figure::Sparks(sparks) => of_points(&corners(sparks.bounds), 0.0),
         }
     }
 
@@ -339,6 +385,7 @@ pub struct Scene2 {
     places: BTreeMap<Id, usize>,
     order: Vec<usize>,
     grid: Option<f32>,
+    lighting: Option<Lighting>,
     revision: u64,
 }
 
@@ -349,6 +396,7 @@ impl Default for Scene2 {
             places: BTreeMap::new(),
             order: Vec::new(),
             grid: None,
+            lighting: None,
             revision: next_revision(),
         }
     }
@@ -368,6 +416,17 @@ impl Scene2 {
         self.grid = (distance > 0.0).then_some(distance);
         self.revision = next_revision();
         Ok(self)
+    }
+
+    /// Lights the scene, or shows it again without light and shadow.
+    pub fn set_lighting(&mut self, lighting: Option<Lighting>) {
+        self.lighting = lighting;
+        self.revision = next_revision();
+    }
+
+    /// The light of the scene.
+    pub fn lighting(&self) -> Option<&Lighting> {
+        self.lighting.as_ref()
     }
 
     /// Replaces all objects. On an error the scene stays as it was.
